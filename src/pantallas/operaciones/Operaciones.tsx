@@ -19,14 +19,16 @@ import {
   MENSAJE_GENERICO,
   MENSAJE_NO_SE_ENCONTRO,
   MENSAJES_DE_COLUMNA,
+  traducirError,
 } from '../../datos/errores.ts'
 import type { Fila } from '../../datos/repositorio.ts'
 import { hoy } from '../../dominio/fechas.ts'
 import { formatearCantidad, formatearFecha } from '../../dominio/formato.ts'
-import { NOMBRE_DE_MONEDA } from '../../dominio/moneda.ts'
+import { MONEDAS, NOMBRE_DE_MONEDA, type Moneda } from '../../dominio/moneda.ts'
 import { compararTextos, nombreDeCuentaConDueno, porNombre } from '../../dominio/nombres.ts'
 import { leerNumero, type NumeroLeido, type ReglasDeNumero } from '../../dominio/numeros.ts'
 import { RUTAS, rutaDeOperacion } from '../../rutas.ts'
+import { ACTIVO_VACIO, CamposDelActivo, datosDeActivo, validarActivo } from '../instrumentos/campos.tsx'
 import { confirmarFecha } from '../movimientos.tsx'
 
 // Los códigos fijos de tipo_operacion. La posición de la base los usa.
@@ -72,6 +74,18 @@ const REGLAS: Record<CampoNumerico, ReglasDeNumero> = {
   comision: { decimales: 2, admiteCero: true },
 }
 
+// En el campo del activo, la opción de cargar uno que todavía no existe.
+const NUEVO = 'nuevo'
+
+/**
+ * Si la operación es sobre un activo que se carga ahí mismo: se eligió
+ * "Nuevo", o el tipo todavía no tiene ninguno (C78).
+ */
+function esActivoNuevo(valores: Valores, instrumentos: Fila<'instrumento'>[]): boolean {
+  if (!valores.tipo_activo) return false
+  return valores.instrumento_id === NUEVO || !instrumentos.some((i) => i.tipo === valores.tipo_activo)
+}
+
 const ELEGI_EL_TIPO_DE_ACTIVO = 'Elegí el tipo de activo'
 const ELEGI_EL_ACTIVO = 'Elegí el activo'
 
@@ -81,6 +95,17 @@ function leer(valores: Valores, campo: CampoNumerico): NumeroLeido {
   if (campo === 'comision' && !texto.trim()) return { ok: true, valor: '0' }
   return leerNumero(texto, REGLAS[campo])
 }
+
+/** Con un activo nuevo se validan también sus datos. Al editar no hay activo nuevo. */
+const validarCon =
+  (instrumentos: Fila<'instrumento'>[], admiteNuevo: boolean) =>
+  (valores: Valores): Errores => {
+    const nuevo = admiteNuevo && esActivoNuevo(valores, instrumentos)
+    return {
+      ...validar(valores),
+      ...(nuevo ? { instrumento_id: undefined, ...validarActivo(valores.tipo_activo, valores) } : {}),
+    }
+  }
 
 function validar(valores: Valores): Errores {
   const falta = (campo: string) => (valores[campo]?.trim() ? undefined : MENSAJES_DE_COLUMNA[campo])
@@ -102,12 +127,8 @@ function validar(valores: Valores): Errores {
   }
 }
 
-function datosDe(valores: ValoresDeOperacion, instrumentos: Fila<'instrumento'>[]) {
-  const instrumento = instrumentos.find((i) => i.id === valores.instrumento_id)
-  if (!instrumento) {
-    const mensaje = CLAVES_FORANEAS.operacion_instrumento_fk?.alGuardar.mensaje ?? MENSAJE_GENERICO
-    throw new ErrorDeLaApp(mensaje, 'instrumento_id')
-  }
+/** La operación sin su instrumento: lo que se guarda igual con un activo cargado o con uno nuevo. */
+function operacionDe(valores: ValoresDeOperacion) {
   const numero = (campo: CampoNumerico) => {
     const leido = leer(valores, campo)
     if (!leido.ok) throw new ErrorDeLaApp(leido.error, campo)
@@ -116,27 +137,46 @@ function datosDe(valores: ValoresDeOperacion, instrumentos: Fila<'instrumento'>[
   return {
     tipo: valores.tipo,
     cuenta_id: valores.cuenta_id,
-    instrumento_id: instrumento.id,
     fecha: valores.fecha,
     cantidad: numero('cantidad'),
     precio_unitario: numero('precio_unitario'),
     comision: numero('comision'),
+  }
+}
+
+function datosDe(valores: ValoresDeOperacion, instrumentos: Fila<'instrumento'>[]) {
+  const instrumento = instrumentos.find((i) => i.id === valores.instrumento_id)
+  if (!instrumento) {
+    const mensaje = CLAVES_FORANEAS.operacion_instrumento_fk?.alGuardar.mensaje ?? MENSAJE_GENERICO
+    throw new ErrorDeLaApp(mensaje, 'instrumento_id')
+  }
+  return {
+    ...operacionDe(valores),
+    instrumento_id: instrumento.id,
     // La de su instrumento. La base no acepta otra.
     moneda: instrumento.moneda,
   }
 }
 
+// El formulario llama "tipo" a compra o venta. Un error sobre el tipo del
+// activo nuevo tiene que marcar su campo, no ese.
+const RESTRICCION_DEL_TIPO_DE_ACTIVO = 'instrumento_tipo_fk'
+
+function conElTipoEnSuCampo(error: unknown): unknown {
+  const mensaje = typeof error === 'object' && error !== null && 'message' in error ? String(error.message) : ''
+  if (!mensaje.includes(RESTRICCION_DEL_TIPO_DE_ACTIVO)) return error
+  return new ErrorDeLaApp(traducirError(error).mensaje, 'tipo_activo')
+}
+
 /** Lo que se paga en una compra o se cobra en una venta, antes de guardar. */
-function Total({ instrumento, precioCada }: { instrumento?: Fila<'instrumento'>; precioCada: number }) {
+function Total({ moneda, falta, precioCada }: { moneda?: Moneda; falta: string; precioCada: number }) {
   const { valores } = useFormulario()
   const cantidad = leer(valores, 'cantidad')
   const precio = leer(valores, 'precio_unitario')
   const comision = leer(valores, 'comision')
 
-  if (!instrumento || !cantidad.ok || !precio.ok || !comision.ok) {
-    return (
-      <p className="total-operacion campo-ayuda">El total aparece cuando elegís el activo y ponés cantidad y precio.</p>
-    )
+  if (!moneda || !cantidad.ok || !precio.ok || !comision.ok) {
+    return <p className="total-operacion campo-ayuda">{`El total aparece cuando ${falta} y ponés cantidad y precio.`}</p>
   }
   // Solo para mostrar: el costo que vale es el que calcula la base.
   const monto = (Number(cantidad.valor) * Number(precio.valor)) / precioCada
@@ -147,18 +187,34 @@ function Total({ instrumento, precioCada }: { instrumento?: Fila<'instrumento'>;
     <div className="total-operacion">
       <p className="total-operacion-cifra">
         <span>Total</span>
-        <Monto valor={total} moneda={instrumento.moneda} />
+        <Monto valor={total} moneda={moneda} />
       </p>
       <p className="campo-ayuda">{`${cuenta}, ${esVenta ? 'menos' : 'más'} la comisión`}</p>
     </div>
   )
 }
 
-function CamposDeOperacion({ cuentas, personas, instrumentos, tiposDeInstrumento, tiposDeOperacion }: Catalogos) {
+type PropsCampos = Catalogos & {
+  /** En el alta se puede cargar un activo que todavía no existe. Al editar, no. */
+  admiteNuevo?: boolean
+}
+
+function CamposDeOperacion({
+  cuentas,
+  personas,
+  instrumentos,
+  tiposDeInstrumento,
+  tiposDeOperacion,
+  admiteNuevo = false,
+}: PropsCampos) {
   const { valores, cambiar } = useFormulario()
   const tipoDeActivo = valores.tipo_activo
   const deEsteTipo = instrumentos.filter((i) => i.tipo === tipoDeActivo)
   const instrumento = deEsteTipo.find((i) => i.id === valores.instrumento_id)
+  const nuevo = admiteNuevo && esActivoNuevo(valores, instrumentos)
+  // La de un activo nuevo es la que se está eligiendo para él (C80).
+  const monedaNueva = MONEDAS.find((moneda) => moneda === valores.moneda)
+  const moneda = nuevo ? monedaNueva : instrumento?.moneda
   // Una ON cotiza cada 100 de valor nominal. El resto, por unidad.
   const precioCada = tiposDeInstrumento.find((t) => t.codigo === tipoDeActivo)?.precio_cada ?? 1
   const enNominales = precioCada !== 1
@@ -169,6 +225,7 @@ function CamposDeOperacion({ cuentas, personas, instrumentos, tiposDeInstrumento
   const opcionesDeInstrumento = deEsteTipo
     .sort((a, b) => compararTextos(a.ticker, b.ticker))
     .map((i) => ({ valor: i.id, texto: `${i.ticker} · ${i.nombre} · ${NOMBRE_DE_MONEDA[i.moneda]}` }))
+  if (admiteNuevo) opcionesDeInstrumento.push({ valor: NUEVO, texto: 'Nuevo' })
 
   return (
     <>
@@ -187,7 +244,7 @@ function CamposDeOperacion({ cuentas, personas, instrumentos, tiposDeInstrumento
         // El activo elegido era del tipo anterior (C79).
         alCambiar={() => cambiar('instrumento_id', '')}
       />
-      {tipoDeActivo && (
+      {tipoDeActivo && deEsteTipo.length > 0 && (
         <Campo
           nombre="instrumento_id"
           etiqueta="Activo"
@@ -197,6 +254,16 @@ function CamposDeOperacion({ cuentas, personas, instrumentos, tiposDeInstrumento
             instrumento ? `Se opera en ${NOMBRE_DE_MONEDA[instrumento.moneda].toLowerCase()}` : 'La moneda sale del activo'
           }
         />
+      )}
+      {nuevo && (
+        <>
+          {deEsteTipo.length === 0 && (
+            <p className="campo-ayuda">
+              Todavía no hay ninguno de este tipo cargado. Poné sus datos y se guarda con la operación.
+            </p>
+          )}
+          <CamposDelActivo tipo={tipoDeActivo} />
+        </>
       )}
       <Campo nombre="fecha" etiqueta="Fecha" type="date" />
       <Campo
@@ -214,7 +281,7 @@ function CamposDeOperacion({ cuentas, personas, instrumentos, tiposDeInstrumento
         ayuda={enNominales ? `Cada ${formatearCantidad(precioCada)} de valor nominal` : undefined}
       />
       <Campo nombre="comision" etiqueta="Comisión (opcional)" inputMode="decimal" autoComplete="off" />
-      <Total instrumento={instrumento} precioCada={precioCada} />
+      <Total moneda={moneda} falta={nuevo ? 'elegís la moneda' : 'elegís el activo'} precioCada={precioCada} />
     </>
   )
 }
@@ -378,7 +445,7 @@ function FaltaCargar({ cuentas, instrumentos }: Pick<Catalogos, 'cuentas' | 'ins
 
 export function NuevaOperacion() {
   const cargado = useListas(CATALOGOS)
-  const { crear } = useCambios()
+  const { crear, guardarOperacionConInstrumento } = useCambios()
   const navegar = useNavigate()
   const [busqueda] = useSearchParams()
 
@@ -406,15 +473,24 @@ export function NuevaOperacion() {
                 cantidad: '',
                 precio_unitario: '',
                 comision: '',
+                ...ACTIVO_VACIO,
               }}
-              validar={validar}
+              validar={validarCon(instrumentos, true)}
               confirmar={confirmarFecha()}
               guardar={async (valores) => {
-                await crear('operacion', datosDe(valores, instrumentos))
+                if (!esActivoNuevo(valores, instrumentos)) {
+                  await crear('operacion', datosDe(valores, instrumentos))
+                  return
+                }
+                // El activo y su operación se guardan juntos, o ninguno (C83).
+                const activo = datosDeActivo(valores.tipo_activo, valores)
+                await guardarOperacionConInstrumento(operacionDe(valores), activo).catch((error: unknown) => {
+                  throw conElTipoEnSuCampo(error)
+                })
               }}
               alGuardar={() => navegar(RUTAS.operaciones)}
             >
-              <CamposDeOperacion {...catalogos} />
+              <CamposDeOperacion {...catalogos} admiteNuevo />
             </Formulario>
           )
         }}

@@ -235,6 +235,158 @@ describe('operaciones', () => {
     })
   })
 
+  describe('compra de un activo nuevo (cambio instrumento-en-la-operacion)', () => {
+    const escribir = async (usuario: Usuario, etiqueta: string, texto: string) => {
+      await usuario.clear(screen.getByLabelText(etiqueta))
+      await usuario.type(screen.getByLabelText(etiqueta), texto)
+    }
+
+    /** Abre "Nueva operación" y elige "Nuevo" en un tipo que ya tiene activos, o el tipo solo si no tiene. */
+    async function conNuevo(tipo: string) {
+      const ejemplo = await conEjemplo()
+      const conjunto = vi.spyOn(ejemplo.repositorio, 'guardarOperacionConInstrumento')
+      const { usuario } = abrirApp('/operaciones/nueva', ejemplo.repositorio)
+      await usuario.selectOptions(await screen.findByLabelText('Tipo de activo'), tipo)
+      if (screen.queryByLabelText('Activo')) await usuario.selectOptions(screen.getByLabelText('Activo'), 'nuevo')
+      return { ...ejemplo, usuario, conjunto }
+    }
+
+    it('con "Nuevo" se piden ticker, nombre y moneda, y el total sale en esa moneda (C80)', async () => {
+      const { usuario } = await conNuevo('CEDEAR')
+
+      expect(within(screen.getByLabelText('Activo')).getAllByRole('option').at(-1)).toHaveTextContent('Nuevo')
+      expect(screen.getByLabelText('Ticker')).toBeInTheDocument()
+      expect(screen.getByLabelText('Nombre')).toBeInTheDocument()
+      // El tipo del activo ya se eligió: no hay un segundo campo para elegirlo.
+      expect(screen.getAllByRole('combobox', { name: /Tipo/ })).toHaveLength(2)
+      expect(screen.getByLabelText('Ratio (opcional)')).toBeInTheDocument()
+
+      await completar(usuario, { cantidad: '10', precio: '15,5' })
+      expect(screen.queryByText(/155,00/)).not.toBeInTheDocument()
+      await usuario.selectOptions(screen.getByLabelText('Moneda'), 'USD')
+      expect(screen.getByText('US$ 155,00')).toBeInTheDocument()
+      await usuario.selectOptions(screen.getByLabelText('Moneda'), 'ARS')
+      expect(screen.getByText('$ 155,00')).toBeInTheDocument()
+    })
+
+    it('un tipo sin activos dibuja los campos directo, sin lista (C78)', async () => {
+      await conNuevo('ETF')
+      expect(screen.queryByLabelText('Activo')).not.toBeInTheDocument()
+      expect(screen.getByLabelText('Ticker')).toBeInTheDocument()
+      expect(screen.getByLabelText('Moneda')).toBeInTheDocument()
+    })
+
+    it('al guardar quedan el activo y la operación, y el activo dice quién lo cargó (C83, C85)', async () => {
+      const { usuario, repositorio, cuenta } = await conNuevo('ETF')
+
+      await escribir(usuario, 'Ticker', 'ejm')
+      await escribir(usuario, 'Nombre', 'Fondo Cotizado Ejemplo')
+      await usuario.selectOptions(screen.getByLabelText('Moneda'), 'USD')
+      await completar(usuario, { fecha: '2026-03-15', cantidad: '10', precio: '15,5', comision: '1' })
+      await usuario.click(guardar())
+
+      expect(await screen.findByRole('link', { name: /^Compra · EJM/ })).toHaveTextContent('10 a US$ 15,50')
+      const nuevo = (await repositorio.listar('instrumento')).find((i) => i.ticker === 'EJM')
+      expect(nuevo).toMatchObject({ tipo: 'ETF', nombre: 'Fondo Cotizado Ejemplo', moneda: 'USD' })
+      expect(await repositorio.listar('operacion')).toEqual([
+        expect.objectContaining({
+          tipo: 'COMPRA',
+          cuenta_id: cuenta.id,
+          instrumento_id: nuevo!.id,
+          fecha: '2026-03-15',
+          cantidad: 10,
+          precio_unitario: 15.5,
+          comision: 1,
+          moneda: 'USD',
+        }),
+      ])
+
+      await usuario.click(menu().getByRole('link', { name: 'Instrumentos' }))
+      await usuario.click(await screen.findByRole('link', { name: /^EJM/ }))
+      expect(await screen.findByText(/^Cargado por Ana el /)).toBeInTheDocument()
+    })
+
+    it('una ON nueva sin vencimiento no se envía y lo pide en su campo (C81)', async () => {
+      const { usuario, conjunto } = await conNuevo('ON')
+
+      await escribir(usuario, 'Ticker', 'ONEJ2D')
+      await escribir(usuario, 'Nombre', 'ON Ejemplo Dos')
+      await usuario.selectOptions(screen.getByLabelText('Moneda'), 'USD')
+      await completar(usuario, { cantidad: '1.000', precio: '102,50' })
+      await usuario.click(guardar())
+
+      expect(screen.getByLabelText('Vencimiento')).toHaveAccessibleDescription('Una ON necesita fecha de vencimiento')
+      expect(conjunto).not.toHaveBeenCalled()
+
+      await escribir(usuario, 'Vencimiento', '2029-06-01')
+      await usuario.click(guardar())
+      await screen.findByRole('link', { name: /^Compra · ONEJ2D/ })
+      expect(conjunto).toHaveBeenCalledWith(
+        expect.objectContaining({ cantidad: '1000', precio_unitario: '102.50' }),
+        expect.objectContaining({ tipo: 'ON', ticker: 'ONEJ2D', vencimiento: '2029-06-01' }),
+      )
+    })
+
+    it('un CEDEAR nuevo se guarda con su ratio y su subyacente, y un ratio con punto queda marcado (C82)', async () => {
+      const { usuario, repositorio, conjunto } = await conNuevo('CEDEAR')
+
+      await escribir(usuario, 'Ticker', 'EJM')
+      await escribir(usuario, 'Nombre', 'Empresa Ejemplo')
+      await usuario.selectOptions(screen.getByLabelText('Moneda'), 'ARS')
+      await escribir(usuario, 'Ratio (opcional)', '20.5')
+      await escribir(usuario, 'Subyacente (opcional)', 'ejmus')
+      await completar(usuario, { cantidad: '10', precio: '100' })
+      await usuario.click(guardar())
+
+      expect(screen.getByLabelText('Ratio (opcional)')).toHaveAccessibleDescription(/Usá coma para los decimales/)
+      expect(conjunto).not.toHaveBeenCalled()
+
+      await escribir(usuario, 'Ratio (opcional)', '20,5')
+      await usuario.click(guardar())
+      await screen.findByRole('link', { name: /^Compra · EJM/ })
+      const nuevo = (await repositorio.listar('instrumento')).find((i) => i.ticker === 'EJM')
+      expect(await repositorio.listar('instrumento_cedear')).toMatchObject([
+        { instrumento_id: nuevo!.id, ratio: 20.5, subyacente: 'EJMUS' },
+      ])
+    })
+
+    it('si la operación no se puede guardar, sigue lo escrito y no queda el activo (C83)', async () => {
+      const { usuario, repositorio } = await conNuevo('ETF')
+      const crear = repositorio.crear.bind(repositorio)
+      vi.spyOn(repositorio, 'crear').mockImplementation(((tabla: string, datos: never) =>
+        tabla === 'operacion'
+          ? Promise.reject({ code: '23514', message: 'violates check constraint "operacion_precio_decimales"' })
+          : crear(tabla as 'instrumento', datos)) as Repositorio['crear'])
+
+      await escribir(usuario, 'Ticker', 'EJM')
+      await escribir(usuario, 'Nombre', 'Fondo Cotizado Ejemplo')
+      await usuario.selectOptions(screen.getByLabelText('Moneda'), 'USD')
+      await completar(usuario, { cantidad: '10', precio: '15,5' })
+      await usuario.click(guardar())
+
+      expect(await screen.findByText('Usá hasta 8 decimales')).toBeInTheDocument()
+      expect(screen.getByLabelText('Precio unitario')).toHaveAttribute('aria-invalid', 'true')
+      expect(screen.getByRole('heading', { name: 'Nueva operación' })).toBeInTheDocument()
+      expect(screen.getByLabelText('Ticker')).toHaveValue('EJM')
+      expect(screen.getByLabelText('Nombre')).toHaveValue('Fondo Cotizado Ejemplo')
+      expect(screen.queryByText('Guardado')).not.toBeInTheDocument()
+      expect((await repositorio.listar('instrumento')).map((i) => i.ticker)).not.toContain('EJM')
+    })
+
+    it('si se pasa de "Nuevo" a un activo ya cargado, lo escrito del activo no se guarda', async () => {
+      const { usuario, repositorio, conjunto, aapl } = await conNuevo('CEDEAR')
+
+      await escribir(usuario, 'Ticker', 'EJM')
+      await completar(usuario, { instrumento: aapl, cantidad: '10', precio: '100' })
+      expect(screen.queryByLabelText('Ticker')).not.toBeInTheDocument()
+      await usuario.click(guardar())
+
+      await screen.findByRole('link', { name: /^Compra · AAPL/ })
+      expect(conjunto).not.toHaveBeenCalled()
+      expect(await repositorio.listar('instrumento')).toHaveLength(3)
+    })
+  })
+
   it('una venta rechazada dice cuánto tiene la cuenta y el formulario no se cierra (C14)', async () => {
     const { repositorio, aapl } = await conUnaCompra()
     vi.spyOn(repositorio, 'crear').mockRejectedValueOnce({
