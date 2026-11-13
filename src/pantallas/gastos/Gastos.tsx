@@ -116,7 +116,7 @@ export function NuevoGasto() {
         {(catalogos) => (
           <Formulario
             clave="gasto-nuevo"
-            inicial={{ tipo_gasto_id: '', moneda: '', monto: '', fecha: hoy(), persona_id: '', descripcion: '' }}
+            inicial={{ tipo_gasto_id: '', moneda: 'ARS', monto: '', fecha: hoy(), persona_id: '', descripcion: '' }}
             validar={validar}
             confirmar={confirmarFecha()}
             guardar={async (valores) => {

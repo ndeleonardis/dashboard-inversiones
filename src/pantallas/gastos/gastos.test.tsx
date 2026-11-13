@@ -77,7 +77,19 @@ describe('gastos', () => {
     expect((await repositorio.listar('gasto'))[0]).toMatchObject({ persona_id: beto.id, moneda: 'USD', descripcion: 'Suscripción' })
   })
 
-  it('pide categoría, moneda, monto y fecha, y un monto en cero o negativo queda marcado', async () => {
+  it('la moneda arranca en pesos al cargar un gasto nuevo', async () => {
+    const { repositorio } = await conEjemplo()
+    const { usuario } = abrirApp('/gastos/nuevo', repositorio)
+
+    expect(await screen.findByLabelText('Moneda')).toHaveDisplayValue('Pesos')
+    await completar(usuario, { categoria: 'Comida', monto: '250' })
+    await usuario.click(guardar())
+
+    expect(await screen.findByRole('link', { name: /^Comida/ })).toHaveTextContent('$ 250,00')
+    expect(await repositorio.listar('gasto')).toEqual([expect.objectContaining({ moneda: 'ARS' })])
+  })
+
+  it('pide categoría, monto y fecha, y un monto en cero o negativo queda marcado', async () => {
     const { repositorio } = await conEjemplo()
     const crear = vi.spyOn(repositorio, 'crear')
     const { usuario } = abrirApp('/gastos/nuevo', repositorio)
@@ -86,7 +98,6 @@ describe('gastos', () => {
     await usuario.click(guardar())
 
     expect(screen.getByLabelText('Categoría')).toHaveAccessibleDescription('Elegí la categoría')
-    expect(screen.getByLabelText('Moneda')).toHaveAccessibleDescription('Elegí la moneda')
     expect(screen.getByLabelText('Monto')).toHaveAccessibleDescription(/Poné el monto/)
     expect(screen.getByLabelText('Fecha')).toHaveAccessibleDescription('Poné la fecha')
     expect(screen.getByLabelText('Persona (opcional)')).not.toHaveAttribute('aria-invalid')
