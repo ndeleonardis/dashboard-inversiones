@@ -255,6 +255,7 @@ describe('operaciones', () => {
       const { usuario } = await conNuevo('CEDEAR')
 
       expect(within(screen.getByLabelText('Activo')).getAllByRole('option').at(-1)).toHaveTextContent('Nuevo')
+      expect(screen.getByLabelText('Activo')).toHaveAccessibleDescription('Poné sus datos acá abajo. Se guarda junto con la operación')
       expect(screen.getByLabelText('Ticker')).toBeInTheDocument()
       expect(screen.getByLabelText('Nombre')).toBeInTheDocument()
       // El tipo del activo ya se eligió: no hay un segundo campo para elegirlo.
@@ -382,7 +383,10 @@ describe('operaciones', () => {
       await escribir(usuario, 'Nombre', 'Apple')
       expect(screen.queryByText(/ya está cargado/)).not.toBeInTheDocument()
       await usuario.selectOptions(screen.getByLabelText('Moneda'), 'ARS')
-      expect(screen.getByText('AAPL en pesos ya está cargado: Apple (CEDEAR).')).toBeInTheDocument()
+      const aviso = screen.getByText('AAPL en pesos ya está cargado: Apple (CEDEAR).')
+      // Va pegado al ticker y la moneda, antes de los datos opcionales, para que se vea al escribirlos.
+      expect(screen.getByLabelText('Moneda').compareDocumentPosition(aviso)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+      expect(screen.getByLabelText('Fecha').compareDocumentPosition(aviso)).toBe(Node.DOCUMENT_POSITION_PRECEDING)
 
       await completar(usuario, { cantidad: '10', precio: '100' })
       await usuario.click(guardar())

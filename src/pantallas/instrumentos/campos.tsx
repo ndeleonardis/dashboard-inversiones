@@ -2,6 +2,7 @@
 // vencimiento de la ON (C9) y los datos propios de cada tipo (C10). Los usan
 // la edición del instrumento y la compra de uno nuevo, así las reglas están en
 // un solo lugar.
+import type { ReactNode } from 'react'
 import { Campo } from '../../componentes/Campo.tsx'
 import type { Errores, Valores } from '../../componentes/Formulario.tsx'
 import { ErrorDeLaApp, MENSAJES_DE_COLUMNA, MENSAJES_DE_RESTRICCION } from '../../datos/errores.ts'
@@ -80,8 +81,14 @@ export function datosDeActivo(tipo: string, valores: ValoresDeActivo): DatosDeIn
   }
 }
 
+type PropsCamposDelActivo = {
+  tipo: string | undefined
+  /** Un aviso sobre el ticker y la moneda, que va pegado a ellos y antes de los datos opcionales. */
+  aviso?: ReactNode
+}
+
 /** Los campos del instrumento, sin el del tipo. Los propios aparecen según el tipo. */
-export function CamposDelActivo({ tipo }: { tipo: string | undefined }) {
+export function CamposDelActivo({ tipo, aviso }: PropsCamposDelActivo) {
   return (
     <>
       <Campo
@@ -93,6 +100,7 @@ export function CamposDelActivo({ tipo }: { tipo: string | undefined }) {
       />
       <Campo nombre="nombre" etiqueta="Nombre" autoComplete="off" />
       <Campo nombre="moneda" etiqueta="Moneda" opciones={OPCIONES_DE_MONEDA} sinElegir="Elegí la moneda" />
+      {aviso}
       {tipo === ON && <Campo nombre="vencimiento" etiqueta="Vencimiento" type="date" />}
       {tipo === FCI && (
         <Campo

@@ -278,7 +278,11 @@ function CamposDeOperacion({
           opciones={opcionesDeInstrumento}
           sinElegir={ELEGI_EL_ACTIVO}
           ayuda={
-            instrumento ? `Se opera en ${NOMBRE_DE_MONEDA[instrumento.moneda].toLowerCase()}` : 'La moneda sale del activo'
+            instrumento
+              ? `Se opera en ${NOMBRE_DE_MONEDA[instrumento.moneda].toLowerCase()}`
+              : nuevo
+                ? 'Poné sus datos acá abajo. Se guarda junto con la operación'
+                : 'La moneda sale del activo'
           }
         />
       )}
@@ -289,24 +293,28 @@ function CamposDeOperacion({
               Todavía no hay ninguno de este tipo cargado. Poné sus datos y se guarda con la operación.
             </p>
           )}
-          <CamposDelActivo tipo={tipoDeActivo} />
-          {repetido && (
-            <div role="status" className="formulario-aviso">
-              <p>
-                {`${repetido.ticker} en ${NOMBRE_DE_MONEDA[repetido.moneda].toLowerCase()} ya está cargado: ${repetido.nombre} (${nombreDelTipo(repetido.tipo)}).`}
-              </p>
-              <button
-                type="button"
-                className="boton boton-secundario"
-                onClick={() => {
-                  cambiar('tipo_activo', repetido.tipo)
-                  cambiar('instrumento_id', repetido.id)
-                }}
-              >
-                Elegir el que ya está
-              </button>
-            </div>
-          )}
+          <CamposDelActivo
+            tipo={tipoDeActivo}
+            aviso={
+              repetido && (
+                <div role="status" className="formulario-aviso">
+                  <p>
+                    {`${repetido.ticker} en ${NOMBRE_DE_MONEDA[repetido.moneda].toLowerCase()} ya está cargado: ${repetido.nombre} (${nombreDelTipo(repetido.tipo)}).`}
+                  </p>
+                  <button
+                    type="button"
+                    className="boton boton-secundario"
+                    onClick={() => {
+                      cambiar('tipo_activo', repetido.tipo)
+                      cambiar('instrumento_id', repetido.id)
+                    }}
+                  >
+                    Elegir el que ya está
+                  </button>
+                </div>
+              )
+            }
+          />
         </>
       )}
       <Campo nombre="fecha" etiqueta="Fecha" type="date" />
