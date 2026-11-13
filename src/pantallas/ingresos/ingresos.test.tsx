@@ -33,6 +33,19 @@ async function completar(usuario: Usuario, carga: Carga) {
 const guardar = () => screen.getByRole('button', { name: 'Guardar' })
 
 describe('ingresos', () => {
+  it('la moneda arranca en pesos al cargar un ingreso nuevo', async () => {
+    const { repositorio, ana } = await conEjemplo()
+    const { usuario } = abrirApp('/ingresos/nuevo', repositorio)
+
+    expect(await screen.findByLabelText('Moneda')).toHaveDisplayValue('Pesos')
+    await completar(usuario, { categoria: 'Salario', persona: 'Ana', monto: '1000' })
+    await usuario.click(guardar())
+
+    expect(await repositorio.listar('ingreso')).toEqual([
+      expect.objectContaining({ persona_id: ana.id, moneda: 'ARS' }),
+    ])
+  })
+
   it('el ingreso pide persona y no pide cuenta (C17)', async () => {
     const { repositorio, ana, salario } = await conEjemplo()
     const crear = vi.spyOn(repositorio, 'crear')
@@ -41,7 +54,6 @@ describe('ingresos', () => {
     await usuario.click(await screen.findByRole('button', { name: 'Guardar' }))
     expect(screen.getByLabelText('Persona')).toHaveAccessibleDescription('Elegí una persona')
     expect(screen.getByLabelText('Categoría')).toHaveAccessibleDescription('Elegí la categoría')
-    expect(screen.getByLabelText('Moneda')).toHaveAccessibleDescription('Elegí la moneda')
     expect(screen.getByLabelText('Monto')).toHaveAccessibleDescription(/Poné el monto/)
     expect(screen.getByLabelText(CUENTA)).not.toHaveAttribute('aria-invalid')
     expect(crear).not.toHaveBeenCalled()

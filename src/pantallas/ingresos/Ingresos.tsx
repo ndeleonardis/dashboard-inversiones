@@ -138,7 +138,7 @@ export function NuevoIngreso() {
                 tipo_ingreso_id: '',
                 // Con una sola persona, ya queda elegida.
                 persona_id: catalogos.personas.length === 1 ? catalogos.personas[0]!.id : '',
-                moneda: '',
+                moneda: 'ARS',
                 monto: '',
                 fecha: hoy(),
                 cuenta_id: '',
