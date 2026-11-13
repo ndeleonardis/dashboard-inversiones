@@ -65,6 +65,9 @@ export type DatosDeInstrumento = {
   valor_nominal_residual: string | null
 }
 
+/** Una operación sin su instrumento, que todavía no existe. La moneda es la del instrumento. */
+export type OperacionSinInstrumento = Omit<Alta<'operacion'>, 'instrumento_id' | 'moneda'>
+
 /** Un peso de la carga de un pesaje. El peso va como texto exacto, igual que los montos. */
 export type PesoParaGuardar = { pesaje_integrante_id: string; peso: string; observaciones: string | null }
 
@@ -86,6 +89,11 @@ export interface Repositorio {
    */
   guardarInstrumento(datos: DatosDeInstrumento, id?: string): Promise<string>
   /**
+   * Guarda un instrumento nuevo y su primera operación juntos, o ninguno
+   * (C83). Devuelve el id de la operación.
+   */
+  guardarOperacionConInstrumento(operacion: OperacionSinInstrumento, instrumento: DatosDeInstrumento): Promise<string>
+  /**
    * Guarda la carga de un pesaje, todos juntos en una fecha (C50). Se guarda
    * entera o no se guarda. Devuelve cuántos pesos guardó.
    */
@@ -104,6 +112,11 @@ export function crearRepositorioSupabase(cliente: Cliente): Repositorio {
   // supabase-js no sigue los tipos cuando la tabla llega como parámetro, así
   // que las consultas genéricas van sin tipos y la interfaz pone los suyos.
   const sinTipos = cliente as unknown as SupabaseClient
+
+  // Lo que va en null no se manda, y la base lo toma como vacío. Los números
+  // van como texto exacto, igual que en las tablas.
+  const argumentos = (datos: object) =>
+    Object.fromEntries(Object.entries(datos).flatMap(([campo, valor]) => (valor == null ? [] : [[`p_${campo}`, valor]])))
 
   return {
     // Trae todo. La API corta en 1.000 filas: gastos e ingresos se leen de a
@@ -150,12 +163,17 @@ export function crearRepositorioSupabase(cliente: Cliente): Repositorio {
     },
 
     async guardarInstrumento(datos, id) {
-      // Lo que va en null no se manda, y la base lo toma como vacío. Los
-      // números van como texto exacto, igual que en las tablas.
-      const argumentos = Object.fromEntries(
-        Object.entries({ ...datos, id }).flatMap(([campo, valor]) => (valor == null ? [] : [[`p_${campo}`, valor]])),
+      const { data, error } = await sinTipos.rpc('guardar_instrumento', argumentos({ ...datos, id }))
+      if (error) throw error
+      return data as string
+    },
+
+    async guardarOperacionConInstrumento({ tipo, ...operacion }, instrumento) {
+      // "tipo" es el del instrumento. El de la operación viaja con su nombre.
+      const { data, error } = await sinTipos.rpc(
+        'guardar_operacion_con_instrumento',
+        argumentos({ ...operacion, tipo_operacion: tipo, ...instrumento }),
       )
-      const { data, error } = await sinTipos.rpc('guardar_instrumento', argumentos)
       if (error) throw error
       return data as string
     },

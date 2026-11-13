@@ -10,6 +10,7 @@ import type {
   DatosDeInstrumento,
   Fila,
   FilaResumenMes,
+  OperacionSinInstrumento,
   Origen,
   PesoParaGuardar,
   TablaConId,
@@ -97,6 +98,9 @@ export function useCambios() {
 
     guardarInstrumento: (datos: DatosDeInstrumento, id?: string) =>
       yRefrescar(repositorio.guardarInstrumento(datos, id)),
+
+    guardarOperacionConInstrumento: (operacion: OperacionSinInstrumento, instrumento: DatosDeInstrumento) =>
+      yRefrescar(repositorio.guardarOperacionConInstrumento(operacion, instrumento)),
 
     guardarPesajes: (fecha: string, pesos: PesoParaGuardar[]) => yRefrescar(repositorio.guardarPesajes(fecha, pesos)),
 

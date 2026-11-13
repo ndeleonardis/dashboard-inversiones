@@ -1,5 +1,5 @@
 import { createClient } from '@supabase/supabase-js'
-import { describe, expect, expectTypeOf, it } from 'vitest'
+import { describe, expect, expectTypeOf, it, vi } from 'vitest'
 import { crearRepositorioFalso } from '../../tests/interfaz/repositorio-falso.ts'
 import { MONEDAS } from '../dominio/moneda.ts'
 import { ErrorDeLaApp, traducirError } from './errores.ts'
@@ -8,6 +8,20 @@ import { Constants, type Database } from './tipos-base.ts'
 
 const ID = '0b6c1f4e-7a52-4c3e-9d1a-2f8e5b7c9a10'
 const NO_SE_ENCONTRO = 'No se encontró. Puede que alguien lo haya borrado'
+
+// Un FCI de ejemplo que todavía no está cargado, para la compra con instrumento nuevo.
+const FCI_NUEVO = {
+  tipo: 'FCI',
+  ticker: 'FCIEJ',
+  nombre: 'Fondo Ejemplo',
+  moneda: 'USD',
+  vencimiento: null,
+  codigo_cafci: '1234',
+  ratio: null,
+  subyacente: null,
+  emisor: null,
+  valor_nominal_residual: null,
+} as const
 
 type Pedido = { metodo: string; url: string }
 
@@ -101,6 +115,30 @@ describe('repositorio con Supabase', () => {
     ])
   })
 
+  it('una compra con un instrumento nuevo va en una sola llamada, con los datos de los dos (C83)', async () => {
+    const { repositorio, pedidos, enviados } = conRespuesta(200, ID)
+    const operacion = { cuenta_id: ID, tipo: 'COMPRA', fecha: '2026-03-15', cantidad: '10', precio_unitario: '100.5', comision: '0' }
+    await expect(repositorio.guardarOperacionConInstrumento(operacion, FCI_NUEVO)).resolves.toBe(ID)
+    expect(pedidos).toEqual([
+      { metodo: 'POST', url: expect.stringContaining('/rest/v1/rpc/guardar_operacion_con_instrumento') },
+    ])
+    expect(enviados).toEqual([
+      {
+        p_cuenta_id: ID,
+        p_tipo_operacion: 'COMPRA',
+        p_fecha: '2026-03-15',
+        p_cantidad: '10',
+        p_precio_unitario: '100.5',
+        p_comision: '0',
+        p_tipo: 'FCI',
+        p_ticker: 'FCIEJ',
+        p_nombre: 'Fondo Ejemplo',
+        p_moneda: 'USD',
+        p_codigo_cafci: '1234',
+      },
+    ])
+  })
+
   it('el resumen del mes se pide para el grupo o para una persona (C25)', async () => {
     const { repositorio, pedidos, enviados } = conRespuesta(200, [])
     await repositorio.resumenMes('2026-10-01')
@@ -178,6 +216,35 @@ describe('repositorio falso', () => {
     const ana = await repositorio.crear('persona', { nombre: 'Ana Ejemplo' })
     ana.nombre = 'Otro'
     expect(await repositorio.listar('persona')).toMatchObject([{ nombre: 'Ana Ejemplo' }])
+  })
+
+  describe('compra con un instrumento nuevo (cambio instrumento-en-la-operacion)', () => {
+    const operacion = { cuenta_id: ID, tipo: 'COMPRA', fecha: '2026-03-15', cantidad: '10', precio_unitario: '100' }
+
+    it('guarda el instrumento con sus datos propios y la operación en su moneda', async () => {
+      const repositorio = crearRepositorioFalso()
+      const id = await repositorio.guardarOperacionConInstrumento(operacion, FCI_NUEVO)
+      const [guardado] = await repositorio.listar('instrumento')
+      expect(guardado).toMatchObject({ tipo: 'FCI', ticker: 'FCIEJ', moneda: 'USD' })
+      expect(await repositorio.listar('instrumento_fci')).toMatchObject([{ instrumento_id: guardado!.id, codigo_cafci: '1234' }])
+      expect(await repositorio.obtener('operacion', id)).toMatchObject({
+        instrumento_id: guardado!.id,
+        moneda: 'USD',
+        cantidad: 10,
+        comision: 0,
+      })
+    })
+
+    it('si la operación falla, no queda el instrumento, igual que en la base (C83)', async () => {
+      const repositorio = crearRepositorioFalso()
+      const crear = repositorio.crear.bind(repositorio)
+      const rechazo = { code: '23514', message: 'violates check constraint "operacion_cantidad_positiva"' }
+      vi.spyOn(repositorio, 'crear').mockImplementation(((tabla: string, datos: never) =>
+        tabla === 'operacion' ? Promise.reject(rechazo) : crear(tabla as 'instrumento', datos)) as typeof repositorio.crear)
+      await expect(repositorio.guardarOperacionConInstrumento(operacion, FCI_NUEVO)).rejects.toBe(rechazo)
+      expect(await repositorio.listar('instrumento')).toEqual([])
+      expect(await repositorio.listar('instrumento_fci')).toEqual([])
+    })
   })
 
   describe('pesaje (T8)', () => {

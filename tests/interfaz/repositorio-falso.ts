@@ -168,6 +168,28 @@ export function crearRepositorioFalso(datos: DatosFalsos = {}): Repositorio {
       return guardado.id
     },
 
+    // Como la función de la base: el instrumento y su operación, o ninguno (C83).
+    async guardarOperacionConInstrumento(operacion, instrumento) {
+      const instrumentoId = await repositorio.guardarInstrumento(instrumento)
+      try {
+        const guardada = await repositorio.crear('operacion', {
+          ...operacion,
+          instrumento_id: instrumentoId,
+          moneda: instrumento.moneda,
+        })
+        return guardada.id
+      } catch (error) {
+        for (const tabla of Object.keys(DETALLES)) {
+          const filas = filasDe(tabla as Origen)
+          const detalle = filas.find((fila) => fila.instrumento_id === instrumentoId)
+          if (detalle) filas.splice(filas.indexOf(detalle), 1)
+        }
+        const instrumentos = filasDe('instrumento')
+        instrumentos.splice(instrumentos.indexOf(buscar('instrumento', instrumentoId)), 1)
+        throw error
+      }
+    },
+
     // Como la función de la base: todos o ninguno.
     async guardarPesajes(fecha: string, pesos: PesoParaGuardar[]) {
       if (pesos.length === 0) throw SIN_PESOS
