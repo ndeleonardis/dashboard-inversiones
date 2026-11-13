@@ -469,20 +469,13 @@ export function ListaDeOperaciones() {
   )
 }
 
-function FaltaCargar({ cuentas, instrumentos }: Pick<Catalogos, 'cuentas' | 'instrumentos'>) {
+/** Toda operación sale de una cuenta (regla 4). El activo, en cambio, se puede cargar con ella (C89). */
+function FaltaLaCuenta() {
   return (
     <div className="detalle">
-      {cuentas.length === 0 && (
-        <p className="vacio">
-          Para cargar una operación, primero cargá la cuenta de donde sale. <Link to={RUTAS.cuentaNueva}>Nueva cuenta</Link>
-        </p>
-      )}
-      {instrumentos.length === 0 && (
-        <p className="vacio">
-          Para cargar una operación, primero cargá el instrumento.{' '}
-          <Link to={RUTAS.instrumentoNuevo}>Nuevo instrumento</Link>
-        </p>
-      )}
+      <p className="vacio">
+        Para cargar una operación, primero cargá la cuenta de donde sale. <Link to={RUTAS.cuentaNueva}>Nueva cuenta</Link>
+      </p>
     </div>
   )
 }
@@ -499,9 +492,7 @@ export function NuevaOperacion() {
       <Carga cargado={cargado}>
         {(catalogos) => {
           const { cuentas, instrumentos } = catalogos
-          if (cuentas.length === 0 || instrumentos.length === 0) {
-            return <FaltaCargar cuentas={cuentas} instrumentos={instrumentos} />
-          }
+          if (cuentas.length === 0) return <FaltaLaCuenta />
           // Desde el detalle de una cuenta llega elegida. Si hay una sola, también.
           const pedida = cuentas.find((c) => c.id === busqueda.get('cuenta'))
           const cuenta = pedida ?? (cuentas.length === 1 ? cuentas[0] : undefined)

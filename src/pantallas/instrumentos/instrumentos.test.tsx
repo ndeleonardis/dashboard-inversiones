@@ -31,20 +31,41 @@ describe('instrumentos', () => {
     expect(within(on).getByText('Vence el 01/03/2028')).toBeInTheDocument()
   })
 
-  it('se cargan tipo, ticker en mayúsculas, nombre y moneda (C8)', async () => {
+  it('no se da de alta acá: los activos nacen al cargar una operación (C88)', async () => {
     const { repositorio } = await conEjemplo()
-    const { usuario } = abrirApp('/instrumentos/nuevo', repositorio)
+    abrirApp('/instrumentos', repositorio)
+    await screen.findByRole('link', { name: /AAPL/ })
+    expect(screen.queryByRole('link', { name: 'Nuevo instrumento' })).not.toBeInTheDocument()
+  })
 
-    await usuario.selectOptions(await screen.findByLabelText('Tipo'), 'CEDEAR')
+  it('sin instrumentos, dice que se cargan con una operación y lleva ahí (C88)', async () => {
+    abrirApp('/instrumentos')
+    expect(await screen.findByText(/Se cargan al cargar una operación/)).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Nueva operación' })).toHaveAttribute('href', '/operaciones/nueva')
+  })
+
+  it('la dirección del alta ya no existe (C88)', async () => {
+    const { repositorio } = await conEjemplo()
+    abrirApp('/instrumentos/nuevo', repositorio)
+    expect(await screen.findByRole('alert')).toHaveTextContent('No se encontró. Puede que alguien lo haya borrado')
+    expect(screen.queryByRole('heading', { name: 'Nuevo instrumento' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Guardar' })).not.toBeInTheDocument()
+  })
+
+  it('se corrigen el ticker, que queda en mayúsculas, el nombre y la moneda (C8)', async () => {
+    const { repositorio, cedear } = await conEjemplo()
+    const { usuario } = abrirApp(`/instrumentos/${cedear.id}`, repositorio)
+
+    await usuario.clear(await screen.findByLabelText('Ticker'))
     await usuario.type(screen.getByLabelText('Ticker'), 'aapld')
     expect(screen.getByLabelText('Ticker')).toHaveValue('AAPLD')
-    await usuario.type(screen.getByLabelText('Nombre'), 'Apple')
     await usuario.selectOptions(screen.getByLabelText('Moneda'), 'Dólares')
     await usuario.click(screen.getByRole('button', { name: 'Guardar' }))
 
     expect(await screen.findByRole('link', { name: /AAPLD/ })).toHaveTextContent('CEDEAR · Dólares')
-    expect((await repositorio.listar('instrumento')).find((i) => i.ticker === 'AAPLD')).toMatchObject({
+    expect(await repositorio.obtener('instrumento', cedear.id)).toMatchObject({
       tipo: 'CEDEAR',
+      ticker: 'AAPLD',
       nombre: 'Apple',
       moneda: 'USD',
       vencimiento: null,
@@ -52,11 +73,15 @@ describe('instrumentos', () => {
   })
 
   it('pide tipo, ticker, nombre y moneda antes de enviar', async () => {
-    const { repositorio } = await conEjemplo()
+    const { repositorio, cedear } = await conEjemplo()
     const guardar = vi.spyOn(repositorio, 'guardarInstrumento')
-    const { usuario } = abrirApp('/instrumentos/nuevo', repositorio)
+    const { usuario } = abrirApp(`/instrumentos/${cedear.id}`, repositorio)
 
-    await usuario.click(await screen.findByRole('button', { name: 'Guardar' }))
+    await usuario.selectOptions(await screen.findByLabelText('Tipo'), '')
+    await usuario.clear(screen.getByLabelText('Ticker'))
+    await usuario.clear(screen.getByLabelText('Nombre'))
+    await usuario.selectOptions(screen.getByLabelText('Moneda'), '')
+    await usuario.click(screen.getByRole('button', { name: 'Guardar' }))
 
     expect(screen.getByLabelText('Tipo')).toHaveAccessibleDescription('Elegí el tipo')
     expect(screen.getByLabelText('Ticker')).toHaveAccessibleDescription(/Poné el ticker/)
@@ -66,16 +91,15 @@ describe('instrumentos', () => {
   })
 
   it('el mismo ticker en la misma moneda se rechaza en el campo del ticker (C8)', async () => {
-    const { repositorio } = await conEjemplo()
+    const { repositorio, on } = await conEjemplo()
     vi.spyOn(repositorio, 'guardarInstrumento').mockRejectedValueOnce({
       code: '23505',
       message: 'duplicate key value violates unique constraint "instrumento_ticker_moneda_unico"',
     })
-    const { usuario } = abrirApp('/instrumentos/nuevo', repositorio)
+    const { usuario } = abrirApp(`/instrumentos/${on.id}`, repositorio)
 
-    await usuario.selectOptions(await screen.findByLabelText('Tipo'), 'CEDEAR')
+    await usuario.clear(await screen.findByLabelText('Ticker'))
     await usuario.type(screen.getByLabelText('Ticker'), 'AAPL')
-    await usuario.type(screen.getByLabelText('Nombre'), 'Apple')
     await usuario.selectOptions(screen.getByLabelText('Moneda'), 'Pesos')
     await usuario.click(screen.getByRole('button', { name: 'Guardar' }))
 
@@ -96,18 +120,15 @@ describe('instrumentos', () => {
     expect(screen.getByLabelText('Tipo')).toHaveAttribute('aria-invalid', 'true')
   })
 
-  it('al elegir ON aparece el vencimiento, y sin él el formulario no se envía (C9)', async () => {
-    const { repositorio } = await conEjemplo()
+  it('al pasarlo a ON aparece el vencimiento, y sin él el formulario no se envía (C9)', async () => {
+    const { repositorio, cedear } = await conEjemplo()
     const guardar = vi.spyOn(repositorio, 'guardarInstrumento')
-    const { usuario } = abrirApp('/instrumentos/nuevo', repositorio)
+    const { usuario } = abrirApp(`/instrumentos/${cedear.id}`, repositorio)
 
     expect(await screen.findByLabelText('Tipo')).toBeInTheDocument()
     expect(screen.queryByLabelText('Vencimiento')).not.toBeInTheDocument()
 
     await usuario.selectOptions(screen.getByLabelText('Tipo'), 'ON')
-    await usuario.type(screen.getByLabelText('Ticker'), 'onx2d')
-    await usuario.type(screen.getByLabelText('Nombre'), 'Otra ON')
-    await usuario.selectOptions(screen.getByLabelText('Moneda'), 'Dólares')
     await usuario.click(screen.getByRole('button', { name: 'Guardar' }))
 
     expect(screen.getByLabelText('Vencimiento')).toHaveAccessibleDescription('Una ON necesita fecha de vencimiento')
@@ -116,24 +137,20 @@ describe('instrumentos', () => {
     await usuario.type(screen.getByLabelText('Vencimiento'), '2029-06-15')
     await usuario.click(screen.getByRole('button', { name: 'Guardar' }))
 
-    expect(await screen.findByRole('link', { name: /ONX2D/ })).toHaveTextContent('Vence el 15/06/2029')
+    expect(await screen.findByRole('link', { name: /AAPL/ })).toHaveTextContent('Vence el 15/06/2029')
   })
 
   it('si deja de ser ON, el vencimiento no se guarda', async () => {
-    const { repositorio } = await conEjemplo()
-    const { usuario } = abrirApp('/instrumentos/nuevo', repositorio)
+    const { repositorio, on } = await conEjemplo()
+    const { usuario } = abrirApp(`/instrumentos/${on.id}`, repositorio)
 
-    await usuario.selectOptions(await screen.findByLabelText('Tipo'), 'ON')
-    await usuario.type(screen.getByLabelText('Vencimiento'), '2029-06-15')
+    expect(await screen.findByLabelText('Vencimiento')).toHaveValue('2028-03-01')
     await usuario.selectOptions(screen.getByLabelText('Tipo'), 'ACCION')
     expect(screen.queryByLabelText('Vencimiento')).not.toBeInTheDocument()
-    await usuario.type(screen.getByLabelText('Ticker'), 'DEMO2')
-    await usuario.type(screen.getByLabelText('Nombre'), 'Demo')
-    await usuario.selectOptions(screen.getByLabelText('Moneda'), 'Pesos')
     await usuario.click(screen.getByRole('button', { name: 'Guardar' }))
 
-    await screen.findByRole('link', { name: /DEMO2/ })
-    expect((await repositorio.listar('instrumento')).find((i) => i.ticker === 'DEMO2')).toMatchObject({ vencimiento: null })
+    await screen.findByRole('link', { name: /ONX1D/ })
+    expect(await repositorio.obtener('instrumento', on.id)).toMatchObject({ tipo: 'ACCION', vencimiento: null })
   })
 
   it('se edita, el detalle dice quién lo cargó (C27), y en uso no se borra (C7)', async () => {
@@ -173,15 +190,13 @@ const datosPropiosVisibles = () => DATOS_PROPIOS.filter((etiqueta) => screen.que
 
 describe('datos propios de cada instrumento (C10)', () => {
   it('los campos aparecen según el tipo', async () => {
-    const { repositorio } = await conEjemplo()
-    const { usuario } = abrirApp('/instrumentos/nuevo', repositorio)
+    const { repositorio, cedear } = await conEjemplo()
+    const { usuario } = abrirApp(`/instrumentos/${cedear.id}`, repositorio)
     const tipo = await screen.findByLabelText('Tipo')
 
-    expect(datosPropiosVisibles()).toEqual([])
+    expect(datosPropiosVisibles()).toEqual(['Ratio (opcional)', 'Subyacente (opcional)'])
     await usuario.selectOptions(tipo, 'FCI')
     expect(datosPropiosVisibles()).toEqual(['Código CAFCI (opcional)'])
-    await usuario.selectOptions(tipo, 'CEDEAR')
-    expect(datosPropiosVisibles()).toEqual(['Ratio (opcional)', 'Subyacente (opcional)'])
     await usuario.selectOptions(tipo, 'ON')
     expect(datosPropiosVisibles()).toEqual(['Emisor (opcional)', 'Valor residual (opcional)'])
     await usuario.selectOptions(tipo, 'ACCION')
@@ -189,31 +204,25 @@ describe('datos propios de cada instrumento (C10)', () => {
   })
 
   it('un CEDEAR se guarda con su ratio y su subyacente, y la lista los muestra', async () => {
-    const { repositorio } = await conEjemplo()
-    const { usuario } = abrirApp('/instrumentos/nuevo', repositorio)
+    const { repositorio, cedear } = await conEjemplo()
+    const { usuario } = abrirApp(`/instrumentos/${cedear.id}`, repositorio)
 
-    await usuario.selectOptions(await screen.findByLabelText('Tipo'), 'CEDEAR')
-    await usuario.type(screen.getByLabelText('Ticker'), 'msft')
-    await usuario.type(screen.getByLabelText('Nombre'), 'Microsoft')
-    await usuario.selectOptions(screen.getByLabelText('Moneda'), 'Pesos')
-    await usuario.type(screen.getByLabelText('Ratio (opcional)'), '30')
-    await usuario.type(screen.getByLabelText('Subyacente (opcional)'), 'msft')
+    await usuario.type(await screen.findByLabelText('Ratio (opcional)'), '30')
+    await usuario.type(screen.getByLabelText('Subyacente (opcional)'), 'ejm')
     await usuario.click(screen.getByRole('button', { name: 'Guardar' }))
 
-    expect(await screen.findByRole('link', { name: /MSFT/ })).toHaveTextContent('Ratio 30 · Subyacente MSFT')
-    const [msft] = (await repositorio.listar('instrumento')).filter((i) => i.ticker === 'MSFT')
+    expect(await screen.findByRole('link', { name: /AAPL/ })).toHaveTextContent('Ratio 30 · Subyacente EJM')
     expect(await repositorio.listar('instrumento_cedear')).toEqual([
-      expect.objectContaining({ instrumento_id: msft!.id, ratio: 30, subyacente: 'MSFT' }),
+      expect.objectContaining({ instrumento_id: cedear.id, ratio: 30, subyacente: 'EJM' }),
     ])
   })
 
   it('un ratio con punto decimal o un valor residual de más de 100 quedan marcados', async () => {
-    const { repositorio } = await conEjemplo()
+    const { repositorio, cedear } = await conEjemplo()
     const guardar = vi.spyOn(repositorio, 'guardarInstrumento')
-    const { usuario } = abrirApp('/instrumentos/nuevo', repositorio)
+    const { usuario } = abrirApp(`/instrumentos/${cedear.id}`, repositorio)
 
-    await usuario.selectOptions(await screen.findByLabelText('Tipo'), 'CEDEAR')
-    await usuario.type(screen.getByLabelText('Ratio (opcional)'), '0.5')
+    await usuario.type(await screen.findByLabelText('Ratio (opcional)'), '0.5')
     await usuario.click(screen.getByRole('button', { name: 'Guardar' }))
     expect(screen.getByLabelText('Ratio (opcional)')).toHaveAccessibleDescription(/Usá coma para los decimales/)
 

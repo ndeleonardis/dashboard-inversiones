@@ -14,7 +14,6 @@ export const RUTAS = {
   personas: '/personas',
   personaNueva: '/personas/nueva',
   instrumentos: '/instrumentos',
-  instrumentoNuevo: '/instrumentos/nuevo',
   categorias: '/categorias',
   // Pesaje, el módulo opcional fuera de lo financiero (C43).
   pesaje: '/pesaje',

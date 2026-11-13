@@ -1,4 +1,5 @@
-// Instrumentos: la especie exacta que se opera (C8). El ticker define la
+// Instrumentos: la especie exacta que se opera (C8). Acá se ven, se corrigen y
+// se borran. Nacen al cargar su primera operación (C88). El ticker define la
 // moneda: AAPL en pesos y AAPLD en dólares son dos instrumentos. Una ON
 // necesita vencimiento, y los demás tipos no lo llevan (C9). El FCI, el CEDEAR
 // y la ON tienen además sus datos propios, que son opcionales (C10).
@@ -16,7 +17,7 @@ import { formatearCantidad, formatearFecha } from '../../dominio/formato.ts'
 import { NOMBRE_DE_MONEDA } from '../../dominio/moneda.ts'
 import { compararTextos, porNombre } from '../../dominio/nombres.ts'
 import { RUTAS, rutaDeInstrumento } from '../../rutas.ts'
-import { ACTIVO_VACIO, CamposDelActivo, datosDeActivo, validarActivo, type ValoresDeActivo } from './campos.tsx'
+import { CamposDelActivo, datosDeActivo, validarActivo, type ValoresDeActivo } from './campos.tsx'
 
 const volverALaLista = { a: RUTAS.instrumentos, texto: 'Instrumentos' }
 
@@ -82,10 +83,17 @@ export function ListaDeInstrumentos() {
 
   return (
     <>
-      <Encabezado titulo="Instrumentos" accion={{ a: RUTAS.instrumentoNuevo, texto: 'Nuevo instrumento' }} />
+      <Encabezado titulo="Instrumentos" />
       <Carga cargado={cargado}>
         {({ instrumentos, tipos, ...detalles }) => {
-          if (instrumentos.length === 0) return <p className="vacio">Todavía no hay instrumentos cargados.</p>
+          if (instrumentos.length === 0) {
+            return (
+              <p className="vacio">
+                Todavía no hay instrumentos cargados. Se cargan al cargar una operación.{' '}
+                <Link to={RUTAS.operacionNueva}>Nueva operación</Link>
+              </p>
+            )
+          }
           const tipo = (instrumento: Fila<'instrumento'>) => tipos.find((t) => t.codigo === instrumento.tipo)?.nombre ?? ''
           return (
             <ul className="grilla">
@@ -110,33 +118,6 @@ export function ListaDeInstrumentos() {
             </ul>
           )
         }}
-      </Carga>
-    </>
-  )
-}
-
-export function NuevoInstrumento() {
-  const cargado = useListas({ tipos: 'tipo_instrumento' })
-  const { guardarInstrumento } = useCambios()
-  const navegar = useNavigate()
-
-  return (
-    <>
-      <Encabezado titulo="Nuevo instrumento" volver={volverALaLista} />
-      <Carga cargado={cargado}>
-        {({ tipos }) => (
-          <Formulario
-            clave="instrumento-nuevo"
-            inicial={{ tipo: '', ...ACTIVO_VACIO }}
-            validar={validar}
-            guardar={async (valores) => {
-              await guardarInstrumento(datosDe(valores))
-            }}
-            alGuardar={() => navegar(RUTAS.instrumentos)}
-          >
-            <CamposDeInstrumento tipos={tipos} />
-          </Formulario>
-        )}
       </Carga>
     </>
   )

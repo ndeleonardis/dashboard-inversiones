@@ -13,7 +13,7 @@ import { DetalleDeCuenta, ListaDeCuentas, NuevaCuenta } from './pantallas/cuenta
 import { Entrar } from './pantallas/Entrar.tsx'
 import { EditarGasto, ListaDeGastos, NuevoGasto } from './pantallas/gastos/Gastos.tsx'
 import { EditarIngreso, ListaDeIngresos, NuevoIngreso } from './pantallas/ingresos/Ingresos.tsx'
-import { EditarInstrumento, ListaDeInstrumentos, NuevoInstrumento } from './pantallas/instrumentos/Instrumentos.tsx'
+import { EditarInstrumento, ListaDeInstrumentos } from './pantallas/instrumentos/Instrumentos.tsx'
 import { EditarOperacion, ListaDeOperaciones, NuevaOperacion } from './pantallas/operaciones/Operaciones.tsx'
 import { EditarPersona, ListaDePersonas, NuevaPersona } from './pantallas/personas/Personas.tsx'
 import { CargarPesaje } from './pantallas/pesaje/CargarPesaje.tsx'
@@ -68,7 +68,6 @@ export default function App({ autenticacion, repositorio, avisoInicial = null, p
                   <Route path={RUTAS.cuentaNueva} element={<NuevaCuenta />} />
                   <Route path={`${RUTAS.cuentas}/:id`} element={<DetalleDeCuenta />} />
                   <Route path={RUTAS.instrumentos} element={<ListaDeInstrumentos />} />
-                  <Route path={RUTAS.instrumentoNuevo} element={<NuevoInstrumento />} />
                   <Route path={`${RUTAS.instrumentos}/:id`} element={<EditarInstrumento />} />
                   <Route path={RUTAS.operaciones} element={<ListaDeOperaciones />} />
                   <Route path={RUTAS.operacionNueva} element={<NuevaOperacion />} />

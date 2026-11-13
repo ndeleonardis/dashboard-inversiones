@@ -736,13 +736,23 @@ describe('operaciones', () => {
     expect(await screen.findByText('Sin inversiones en esta cuenta.')).toBeInTheDocument()
   })
 
-  it('sin cuentas o sin instrumentos, pide cargarlos antes', async () => {
+  it('sin cuentas, pide cargar una antes', async () => {
     abrirApp('/operaciones/nueva')
     expect(await screen.findByText(/primero cargá la cuenta/)).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Nueva cuenta' })).toHaveAttribute('href', '/cuentas/nueva')
-    expect(screen.getByText(/primero cargá el instrumento/)).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Nuevo instrumento' })).toHaveAttribute('href', '/instrumentos/nuevo')
+    expect(screen.queryByText(/primero cargá el instrumento/)).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Guardar' })).not.toBeInTheDocument()
+  })
+
+  it('con cuentas y sin ningún activo se ve el formulario, y la primera compra carga el suyo (C89)', async () => {
+    const repositorio = crearRepositorioFalso({ tipo_instrumento: TIPOS_DE_INSTRUMENTO, tipo_operacion: TIPOS_DE_OPERACION })
+    await cargarEjemplo(repositorio)
+    const { usuario } = abrirApp('/operaciones/nueva', repositorio)
+
+    expect(await screen.findByRole('button', { name: 'Guardar' })).toBeInTheDocument()
+    expect(screen.queryByText(/primero cargá/)).not.toBeInTheDocument()
+    await usuario.selectOptions(screen.getByLabelText('Tipo de activo'), 'ACCION')
+    expect(screen.getByLabelText('Ticker')).toBeInTheDocument()
   })
 
   it('si la operación ya no existe, lo dice', async () => {
