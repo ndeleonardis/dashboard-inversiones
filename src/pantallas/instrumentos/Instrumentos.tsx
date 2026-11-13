@@ -10,18 +10,13 @@ import { Carga } from '../../componentes/Carga.tsx'
 import { Encabezado } from '../../componentes/Encabezado.tsx'
 import { Formulario, useFormulario, type Errores, type Valores } from '../../componentes/Formulario.tsx'
 import { useCambios, useListas } from '../../datos/consultas.ts'
-import { ErrorDeLaApp, MENSAJE_NO_SE_ENCONTRO, MENSAJES_DE_COLUMNA, MENSAJES_DE_RESTRICCION } from '../../datos/errores.ts'
-import type { DatosDeInstrumento, Fila } from '../../datos/repositorio.ts'
+import { MENSAJE_NO_SE_ENCONTRO, MENSAJES_DE_COLUMNA } from '../../datos/errores.ts'
+import type { Fila } from '../../datos/repositorio.ts'
 import { formatearCantidad, formatearFecha } from '../../dominio/formato.ts'
-import { NOMBRE_DE_MONEDA, OPCIONES_DE_MONEDA, type Moneda } from '../../dominio/moneda.ts'
+import { NOMBRE_DE_MONEDA } from '../../dominio/moneda.ts'
 import { compararTextos, porNombre } from '../../dominio/nombres.ts'
-import { leerNumero } from '../../dominio/numeros.ts'
 import { RUTAS, rutaDeInstrumento } from '../../rutas.ts'
-
-// Los códigos fijos de tipo_instrumento que usan las reglas de la base.
-const ON = 'ON'
-const FCI = 'FCI'
-const CEDEAR = 'CEDEAR'
+import { ACTIVO_VACIO, CamposDelActivo, datosDeActivo, validarActivo, type ValoresDeActivo } from './campos.tsx'
 
 const volverALaLista = { a: RUTAS.instrumentos, texto: 'Instrumentos' }
 
@@ -33,70 +28,16 @@ type Detalles = {
   on: Fila<'instrumento_on'>[]
 }
 
-type ValoresDeInstrumento = {
-  tipo: string
-  ticker: string
-  nombre: string
-  moneda: string
-  vencimiento: string
-  codigo_cafci: string
-  ratio: string
-  subyacente: string
-  emisor: string
-  valor_nominal_residual: string
-}
-
-const SIN_DATOS_PROPIOS = { codigo_cafci: '', ratio: '', subyacente: '', emisor: '', valor_nominal_residual: '' }
-
-// El ratio y el valor residual admiten hasta 8 decimales, como en la base.
-const REGLAS_DE_DETALLE = { decimales: 8 }
-const RESIDUAL_FUERA_DE_RANGO = MENSAJES_DE_RESTRICCION.instrumento_on_valor_residual_valido?.mensaje
+type ValoresDeInstrumento = ValoresDeActivo & { tipo: string }
 
 function validar(valores: Valores): Errores {
-  const falta = (campo: string) => (valores[campo]?.trim() ? undefined : MENSAJES_DE_COLUMNA[campo])
-  const numero = (campo: string) => {
-    const texto = valores[campo]?.trim()
-    if (!texto) return undefined
-    const leido = leerNumero(texto, REGLAS_DE_DETALLE)
-    if (!leido.ok) return leido.error
-    return campo === 'valor_nominal_residual' && Number(leido.valor) > 100 ? RESIDUAL_FUERA_DE_RANGO : undefined
-  }
-  const sinVencimiento = valores.tipo === ON && !valores.vencimiento
   return {
-    tipo: falta('tipo'),
-    ticker: falta('ticker'),
-    nombre: falta('nombre'),
-    moneda: falta('moneda'),
-    vencimiento: sinVencimiento ? MENSAJES_DE_RESTRICCION.instrumento_on_con_vencimiento?.mensaje : undefined,
-    // Solo cuentan los datos propios del tipo elegido. Los otros no se guardan.
-    ratio: valores.tipo === CEDEAR ? numero('ratio') : undefined,
-    valor_nominal_residual: valores.tipo === ON ? numero('valor_nominal_residual') : undefined,
+    tipo: valores.tipo?.trim() ? undefined : MENSAJES_DE_COLUMNA.tipo,
+    ...validarActivo(valores.tipo, valores),
   }
 }
 
-function datosDe(valores: ValoresDeInstrumento): DatosDeInstrumento {
-  const { tipo } = valores
-  const texto = (campo: keyof ValoresDeInstrumento) => valores[campo].trim() || null
-  const numero = (campo: 'ratio' | 'valor_nominal_residual') => {
-    if (!valores[campo].trim()) return null
-    const leido = leerNumero(valores[campo], REGLAS_DE_DETALLE)
-    if (!leido.ok) throw new ErrorDeLaApp(leido.error, campo)
-    return leido.valor
-  }
-  return {
-    tipo,
-    ticker: valores.ticker.trim(),
-    nombre: valores.nombre.trim(),
-    moneda: valores.moneda as Moneda,
-    // Si se eligió un tipo y después otro, lo que quedó escrito del primero no va.
-    vencimiento: tipo === ON ? valores.vencimiento : null,
-    codigo_cafci: tipo === FCI ? texto('codigo_cafci') : null,
-    ratio: tipo === CEDEAR ? numero('ratio') : null,
-    subyacente: tipo === CEDEAR ? texto('subyacente') : null,
-    emisor: tipo === ON ? texto('emisor') : null,
-    valor_nominal_residual: tipo === ON ? numero('valor_nominal_residual') : null,
-  }
-}
+const datosDe = (valores: ValoresDeInstrumento) => datosDeActivo(valores.tipo, valores)
 
 /** Los datos propios del instrumento en una línea, o null si no tiene. */
 function datosPropios(instrumento: Fila<'instrumento'>, { fci, cedear, on }: Detalles): string | null {
@@ -131,54 +72,7 @@ function CamposDeInstrumento({ tipos }: { tipos: Fila<'tipo_instrumento'>[] }) {
         opciones={porNombre(tipos).map((tipo) => ({ valor: tipo.codigo, texto: tipo.nombre }))}
         sinElegir="Elegí el tipo"
       />
-      <Campo
-        nombre="ticker"
-        etiqueta="Ticker"
-        ayuda="Con su sufijo: AAPL en pesos y AAPLD en dólares son dos instrumentos"
-        transformar={(valor) => valor.toUpperCase()}
-        autoComplete="off"
-      />
-      <Campo nombre="nombre" etiqueta="Nombre" autoComplete="off" />
-      <Campo nombre="moneda" etiqueta="Moneda" opciones={OPCIONES_DE_MONEDA} sinElegir="Elegí la moneda" />
-      {valores.tipo === ON && <Campo nombre="vencimiento" etiqueta="Vencimiento" type="date" />}
-      {valores.tipo === FCI && (
-        <Campo
-          nombre="codigo_cafci"
-          etiqueta="Código CAFCI (opcional)"
-          ayuda="Va a servir para traer el valor de la cuotaparte"
-          autoComplete="off"
-        />
-      )}
-      {valores.tipo === CEDEAR && (
-        <>
-          <Campo
-            nombre="ratio"
-            etiqueta="Ratio (opcional)"
-            ayuda="Cuántos CEDEAR equivalen a una acción. Por ejemplo, 20"
-            inputMode="decimal"
-            autoComplete="off"
-          />
-          <Campo
-            nombre="subyacente"
-            etiqueta="Subyacente (opcional)"
-            ayuda="El ticker de la acción en su mercado de origen"
-            transformar={(valor) => valor.toUpperCase()}
-            autoComplete="off"
-          />
-        </>
-      )}
-      {valores.tipo === ON && (
-        <>
-          <Campo nombre="emisor" etiqueta="Emisor (opcional)" autoComplete="off" />
-          <Campo
-            nombre="valor_nominal_residual"
-            etiqueta="Valor residual (opcional)"
-            ayuda="El porcentaje del valor nominal que queda después de las amortizaciones: 100 si todavía no amortizó"
-            inputMode="decimal"
-            autoComplete="off"
-          />
-        </>
-      )}
+      <CamposDelActivo tipo={valores.tipo} />
     </>
   )
 }
@@ -233,7 +127,7 @@ export function NuevoInstrumento() {
         {({ tipos }) => (
           <Formulario
             clave="instrumento-nuevo"
-            inicial={{ tipo: '', ticker: '', nombre: '', moneda: '', vencimiento: '', ...SIN_DATOS_PROPIOS }}
+            inicial={{ tipo: '', ...ACTIVO_VACIO }}
             validar={validar}
             guardar={async (valores) => {
               await guardarInstrumento(datosDe(valores))
