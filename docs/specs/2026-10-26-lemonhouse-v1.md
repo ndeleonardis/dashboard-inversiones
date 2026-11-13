@@ -13,6 +13,8 @@
 > Actualizada el 2026-11-03 al cerrar el cambio `docs/changes/2026-11-03-valor-actual/`, el primero de la v2: valor actual de las posiciones y de lo invertido (C34 a C42). C40 reemplaza a C23 y C29 sale de "Futuro". Se suman las aclaraciones de la verificación (C39, C40, C41, C42 y la tabla de errores).
 >
 > Actualizada el 2026-11-03 al cerrar el cambio `docs/changes/2026-11-03-pesaje/`: Pesaje, un módulo opcional fuera de lo financiero (C43 a C62). Se suman las decisiones de la verificación (C50, C54 y C56).
+>
+> Actualizada el 2026-11-13 al cerrar el cambio `docs/changes/2026-11-13-instrumento-en-la-operacion/`: el instrumento se elige por su tipo y uno nuevo se carga en la misma operación (C76 a C89). C76 reemplaza a C11, C80 y C88 a C8, C81 a C9 y C82 a C10.
 
 ## 1. Overview
 
@@ -38,7 +40,8 @@ Hoy los gastos están en una planilla o en la cabeza, las inversiones repartidas
 
 - Entrar con la cuenta de Google, solo para los emails invitados. Salir.
 - Invitar un email lo hace quien administra la copia, fuera de la app.
-- Alta, edición y baja de personas, cuentas, instrumentos, operaciones (compra y venta), gastos e ingresos.
+- Alta, edición y baja de personas, cuentas, operaciones (compra y venta), gastos e ingresos.
+- Instrumentos: el alta se hace en la compra de uno nuevo, en la misma pantalla de la operación. En Instrumentos se ven, se corrigen y se borran (cambio del 2026-11-13).
 - Categorías de gastos e ingresos precargadas.
 - Posición actual por cuenta e instrumento, calculada de las operaciones.
 - Resumen con dos bloques: el mes (ingresos, gastos, lo que queda) y lo invertido a costo de compra, por persona y del grupo.
@@ -78,6 +81,10 @@ Hoy los gastos están en una planilla o en la cabeza, las inversiones repartidas
 | Pesaje: recordatorio semanal para pesarse | Poco impacto. El pesaje ya es una rutina |
 | Pesaje: libras u otras unidades | Poco impacto. Todo se anota en kilogramos |
 | Pesaje: relacionarlo con lo financiero (personas, cuentas, gastos) | Fuera del producto. Son cosas separadas a propósito |
+| Escribir el ticker y que la app reconozca si ya existe | Descartado el 2026-11-13. El instrumento se elige de una lista por tipo |
+| Crear un instrumento nuevo al editar una operación o en una venta | Poco impacto al editar, y no tiene sentido en una venta: no se vende lo que la cuenta no tiene (C14) |
+| Crear la cuenta desde la operación | No se pidió. Las cuentas se cargan una sola vez |
+| Sugerir tickers o nombres desde una fuente del mercado | Muy complejo. Quien carga conoce los tickers |
 | Instalar la app en un iPhone y entrar con Google desde ahí | Poco impacto. El primer grupo usa celulares Samsung (Android) y una Mac, donde LemonHouse se usa desde Safari como página. Si otro grupo lo necesita, se suma como cambio |
 
 ## 6. Comportamiento esperado
@@ -98,16 +105,31 @@ Hoy los gastos están en una planilla o en la cabeza, las inversiones repartidas
 
 ### Instrumentos
 
-- **C8 (P0).** DADO un usuario, CUANDO da de alta un instrumento, ENTONCES indica tipo (acción, CEDEAR, ON, ETF, FCI, cripto), ticker con su sufijo, nombre y moneda (pesos o dólares). AAPL y AAPLD son dos instrumentos distintos.
-- **C9 (P0).** DADO una ON, CUANDO se intenta guardar sin fecha de vencimiento, ENTONCES no se guarda y se pide la fecha.
-- **C10 (P1).** DADO un FCI o un CEDEAR, CUANDO se carga, ENTONCES se pueden indicar sus datos propios (código CAFCI del FCI, ratio y subyacente del CEDEAR, emisor y valor nominal de la ON).
+Desde el 2026-11-13 un instrumento nace en la compra de uno nuevo (C80). En Instrumentos se ven, se corrigen y se borran (C88). El tipo es acción, CEDEAR, ON, ETF, FCI o cripto, y sale de los datos, no del código.
+
+- **C80 (P0).** DADO una compra con "Nuevo" elegido, CUANDO se mira el formulario, ENTONCES se piden ticker con su sufijo, nombre y moneda (pesos o dólares) del activo, debajo del tipo. El tipo es el que ya se eligió y no se vuelve a pedir. La moneda de la operación es la del activo y el total aparece con esa moneda. AAPL y AAPLD son dos instrumentos distintos. Reemplaza a C8.
+- **C81 (P0).** DADO una ON nueva, CUANDO se intenta guardar la operación sin fecha de vencimiento, ENTONCES no se guarda nada y se pide la fecha. Reemplaza a C9, que vale igual al corregirla en Instrumentos.
+- **C82 (P1).** DADO un FCI, un CEDEAR o una ON nuevos, CUANDO se dibujan sus campos, ENTONCES se pueden indicar sus datos propios (código CAFCI del FCI, ratio y subyacente del CEDEAR, emisor y valor residual de la ON). Reemplaza a C10, que vale igual al corregirlos en Instrumentos.
   - Los datos propios son opcionales, y solo se guardan los del tipo del instrumento. Si se le cambia el tipo, los del tipo anterior se borran.
   - El ratio del CEDEAR es cuántos CEDEAR equivalen a una acción del subyacente. Por ejemplo, 20 si 20 CEDEAR son una acción. Tiene que ser mayor que cero, con hasta 8 decimales.
   - El valor nominal de la ON es el residual: el porcentaje del valor nominal original que queda después de las amortizaciones. Vale 100 si todavía no amortizó, y tiene que ser mayor que 0 y no pasar de 100.
+- **C83 (P0).** DADO una compra con un activo nuevo, CUANDO se guarda, ENTONCES quedan el activo y la operación. Si alguno de los dos no se puede guardar, no queda ninguno: nunca un activo sin su operación ni una operación sin activo. Lo escrito no se pierde y el error marca el campo que falló.
+- **C84 (P0).** DADO un activo nuevo con un ticker y una moneda que ya existen, CUANDO se intenta guardar, ENTONCES no se guarda nada, se avisa que ese activo ya está cargado y se lo ofrece para elegirlo.
+- **C85 (P0).** DADO un activo creado desde una operación, CUANDO se lo mira en Instrumentos, ENTONCES está igual que si se hubiera cargado ahí, con quién lo cargó y cuándo (C27).
+- **C88 (P1).** DADO la pantalla Instrumentos, CUANDO se la abre, ENTONCES no ofrece "Nuevo instrumento", y la dirección de esa pantalla ya no existe. Editar y borrar un activo siguen igual. Si no hay activos, dice que se cargan al cargar una operación, con el enlace a "Nueva operación".
 
 ### Operaciones y posición
 
-- **C11 (P0).** DADO una cuenta y un instrumento, CUANDO se carga una compra o venta, ENTONCES se exige cuenta, instrumento, fecha, cantidad mayor que cero, precio unitario y moneda. La comisión es opcional. Sin cuenta no se guarda.
+- **C76 (P0).** DADO "Nueva operación", CUANDO se mira el formulario, ENTONCES se exige cuenta, tipo de activo (acción, CEDEAR, cripto, ETF, FCI, ON), el activo, fecha, cantidad mayor que cero y precio unitario. La comisión es opcional. Sin cuenta no se guarda. La moneda sale del activo. Reemplaza a C11.
+- **C77 (P0).** DADO un tipo de activo elegido, CUANDO hay activos cargados de ese tipo, ENTONCES aparece una lista con solo esos (ticker, nombre y moneda) y, en una compra, la opción "Nuevo" al final. Al elegir uno ya cargado se ve en qué moneda se opera y no se pide ningún dato del activo.
+- **C78 (P1).** DADO un tipo de activo sin ningún activo cargado, CUANDO se lo elige en una compra, ENTONCES se dibujan directamente los campos del activo nuevo, sin pasar por una lista de una sola opción.
+- **C79 (P1).** DADO un activo elegido o a medio escribir, CUANDO se cambia el tipo de activo, ENTONCES la elección se suelta y los campos se redibujan para el tipo nuevo. Lo escrito en fecha, cantidad, precio y comisión no se pierde.
+  - Lo escrito para el activo nuevo (ticker, nombre, moneda y datos propios) sí se borra, para que no quede arrastrado a otro activo. Lo mismo al elegir el que ya está (C84). Decidido el 2026-11-13, al verificar.
+  - El segundo campo se llama "Activo". Decidido el 2026-11-13, al verificar.
+- **C86 (P1).** DADO una venta, CUANDO se elige el tipo de activo, ENTONCES la lista no ofrece "Nuevo". Si no hay activos de ese tipo, dice que no hay nada de ese tipo para vender. Si se pasa de compra a venta con "Nuevo" elegido, la elección se suelta.
+- **C87 (P1).** DADO una operación ya cargada, CUANDO se la edita, ENTONCES el tipo de activo y el activo llegan elegidos, y se puede cambiar a otro ya cargado. No se ofrece "Nuevo".
+  - En una venta o al editar, elegir un tipo sin activos no deja guardar: se pide un tipo que tenga activos cargados. Decidido el 2026-11-13, al verificar.
+- **C89 (P1).** DADO una copia con cuentas y sin ningún activo, CUANDO se abre "Nueva operación", ENTONCES se ve el formulario, sin pedir que se cargue antes un instrumento. Si no hay cuentas, se pide cargar una.
 - **C12 (P0).** DADO operaciones cargadas, CUANDO se mira la posición, ENTONCES cada cuenta muestra por instrumento la cantidad (compras menos ventas) y el costo de compra en la moneda de las operaciones. El costo se calcula con precio promedio: cada compra suma su monto más su comisión, y cada venta descuenta la cantidad vendida al promedio vigente, sin cambiarlo. Ejemplo: 10 a $ 100 y 10 a $ 200 dan un promedio de $ 150, y si después se venden 5 quedan 15 con un costo de $ 2.250. El método es provisorio y se revisa después de usarlo.
 - **C13 (P0).** DADO una operación cargada, CUANDO se edita o se borra, ENTONCES la posición y el resumen reflejan el cambio sin ningún paso extra.
 - **C14 (P0).** DADO una posición de 10 unidades, CUANDO se carga una venta de 15, ENTONCES la app no la guarda y avisa que la cuenta solo tiene 10.
@@ -214,6 +236,11 @@ Pesaje no es parte del propósito financiero. Es un registro semanal del peso de
 | Operación en una moneda distinta a la del instrumento | No puede pasar. La moneda de la operación sale del instrumento y se ve apenas se lo elige, así un error de especie (AAPL contra AAPLD) se nota antes de guardar |
 | Cambiar el tipo de un instrumento con operaciones | No se guarda, igual que la moneda, porque cambiaría el costo de todas sus operaciones (una ON cotiza cada 100). Para corregirlo se borran las operaciones o se crea otro instrumento. Decidido el 2026-10-29, en la revisión de código |
 | Monto, cantidad o precio en cero o negativo | No se guarda y se marca el campo |
+| Se elige el tipo equivocado al crear un activo en la operación | Se corrige en Instrumentos. Si ya tiene operaciones, el tipo no se cambia: se borran las operaciones o se crea otro activo |
+| Falla la operación después de escribir un activo nuevo | No se guarda nada (C83), no se pierde lo escrito y al reintentar no aparece un activo duplicado |
+| Otra persona borra el activo elegido mientras se carga la operación | No se guarda. El error se ve en el campo del activo, y el formulario no pasa a pedir uno nuevo. Decidido el 2026-11-13, en la revisión de código |
+| Con un activo ya cargado, la base rechaza la operación por la moneda | El error se ve arriba del botón, porque la moneda no tiene campo en ese caso. Decidido el 2026-11-13, en la revisión de código |
+| Se abre la dirección vieja `/instrumentos/nuevo` | Dice "No se encontró" (C88). Se dejó así a propósito el 2026-11-13 |
 | Fecha futura en una operación, gasto o ingreso | Se avisa y se pide confirmar |
 | Venta mayor que la posición | No se guarda (C14) |
 | Editar una compra vieja deja una venta posterior sin respaldo | No se guarda la edición y se dice qué venta quedaría sin respaldo |

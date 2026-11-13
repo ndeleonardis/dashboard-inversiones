@@ -52,6 +52,8 @@ Hoy, para cargar la compra de un activo nuevo hay que salir de la operación, ir
 - **C77 (P0) AGREGA.** DADO un tipo de activo elegido, CUANDO hay activos cargados de ese tipo, ENTONCES aparece una lista con solo esos (ticker, nombre y moneda) y, en una compra, la opción "Nuevo" al final. Al elegir uno ya cargado se ve en qué moneda se opera, como hoy, y no se pide ningún dato del activo.
 - **C78 (P1) AGREGA.** DADO un tipo de activo sin ningún activo cargado, CUANDO se lo elige en una compra, ENTONCES se dibujan directamente los campos del activo nuevo, sin pasar por una lista de una sola opción.
 - **C79 (P1) AGREGA.** DADO un activo elegido o a medio escribir, CUANDO se cambia el tipo de activo, ENTONCES la elección se suelta y los campos se redibujan para el tipo nuevo. Lo escrito en fecha, cantidad, precio y comisión no se pierde.
+  - Lo escrito para el activo nuevo (ticker, nombre, moneda y datos propios) sí se borra, para que no quede arrastrado a otro activo. Lo mismo al elegir el que ya está con "Elegir el que ya está" (C84). Decidido el 2026-11-13, al verificar.
+  - El segundo campo se llama "Activo". Decidido el 2026-11-13, al verificar.
 
 ### Activo nuevo
 
@@ -66,6 +68,7 @@ Hoy, para cargar la compra de un activo nuevo hay que salir de la operación, ir
 
 - **C86 (P1) AGREGA.** DADO una venta, CUANDO se elige el tipo de activo, ENTONCES la lista no ofrece "Nuevo". Si no hay activos de ese tipo, dice que no hay nada de ese tipo para vender. Si se pasa de compra a venta con "Nuevo" elegido, la elección se suelta.
 - **C87 (P1) AGREGA.** DADO una operación ya cargada, CUANDO se la edita, ENTONCES el tipo de activo y el activo llegan elegidos, y se puede cambiar a otro ya cargado. No se ofrece "Nuevo".
+  - En una venta o al editar, elegir un tipo sin activos no deja guardar: se pide un tipo que tenga activos cargados. Decidido el 2026-11-13, al verificar.
 
 ### Pantalla Instrumentos
 
@@ -84,9 +87,12 @@ Hoy, para cargar la compra de un activo nuevo hay que salir de la operación, ir
 | Se cambia de "Nuevo" a un activo ya cargado con campos del activo escritos | Lo escrito del activo nuevo no se guarda. Solo cuenta el activo elegido |
 | Se abre "Nueva operación" sin ninguna cuenta | Sigue el aviso de cargar primero la cuenta |
 | Venta de un tipo sin activos | Se avisa que no hay nada de ese tipo para vender (C86) |
+| Otra persona borra el activo elegido mientras se carga la operación | No se guarda. El error se ve en el campo del activo, y el formulario no pasa a pedir un activo nuevo. Decidido el 2026-11-13, en la revisión de código |
+| Con un activo ya cargado, la base rechaza la operación por la moneda (alguien la cambió en Instrumentos) | El error se ve arriba del botón, porque la moneda no tiene campo en ese caso. Decidido el 2026-11-13, en la revisión de código |
+| Se abre la dirección vieja `/instrumentos/nuevo` | Dice "No se encontró" (C88). Se dejó así a propósito el 2026-11-13: nadie tiene esa dirección guardada |
 | Fecha futura, cantidad o precio inválidos | Igual que hoy |
 
 ## 8. Preguntas abiertas
 
-- **No bloqueante.** ¿Cómo se llama el segundo campo: el nombre del tipo ("CEDEAR") o siempre "Activo"? Se decide al verlo en pantalla.
+- **Resuelta el 2026-11-13.** El segundo campo se llama siempre "Activo" (C79).
 - **No bloqueante.** El cambio `2026-11-13-moneda-por-defecto` usó los ids C60 a C64, que ya existen en la spec principal (Pesaje) y en el borrador de FCI. Hay que renumerarlos al fusionarlo.
