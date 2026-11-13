@@ -373,6 +373,49 @@ describe('operaciones', () => {
       expect((await repositorio.listar('instrumento')).map((i) => i.ticker)).not.toContain('EJM')
     })
 
+    it('un ticker que ya está cargado en esa moneda se avisa y se ofrece para elegirlo (C84)', async () => {
+      const { usuario, repositorio, conjunto, aapl } = await conNuevo('ETF')
+      const crear = vi.spyOn(repositorio, 'crear')
+
+      // AAPL está cargado como CEDEAR en pesos. Acá se lo quiere cargar de nuevo, como ETF.
+      await escribir(usuario, 'Ticker', 'aapl')
+      await escribir(usuario, 'Nombre', 'Apple')
+      expect(screen.queryByText(/ya está cargado/)).not.toBeInTheDocument()
+      await usuario.selectOptions(screen.getByLabelText('Moneda'), 'ARS')
+      expect(screen.getByText('AAPL en pesos ya está cargado: Apple (CEDEAR).')).toBeInTheDocument()
+
+      await completar(usuario, { cantidad: '10', precio: '100' })
+      await usuario.click(guardar())
+      expect(screen.getByLabelText('Ticker')).toHaveAccessibleDescription(/Ya existe ese ticker en esa moneda/)
+      expect(conjunto).not.toHaveBeenCalled()
+      expect(crear).not.toHaveBeenCalled()
+
+      await usuario.click(screen.getByRole('button', { name: 'Elegir el que ya está' }))
+      expect(screen.getByLabelText('Tipo de activo')).toHaveValue('CEDEAR')
+      expect(screen.getByLabelText('Activo')).toHaveValue(aapl.id)
+      expect(screen.queryByLabelText('Ticker')).not.toBeInTheDocument()
+      expect(screen.getByText('$ 1.000,00')).toBeInTheDocument()
+
+      await usuario.click(guardar())
+      await screen.findByRole('link', { name: /^Compra · AAPL/ })
+      expect(await repositorio.listar('instrumento')).toHaveLength(3)
+      expect(await repositorio.listar('operacion')).toMatchObject([{ instrumento_id: aapl.id, moneda: 'ARS' }])
+    })
+
+    it('el mismo ticker en la otra moneda es otro activo: no avisa y se guarda (C8)', async () => {
+      const { usuario, repositorio } = await conNuevo('CEDEAR')
+
+      await escribir(usuario, 'Ticker', 'AAPL')
+      await escribir(usuario, 'Nombre', 'Apple')
+      await usuario.selectOptions(screen.getByLabelText('Moneda'), 'USD')
+      expect(screen.queryByText(/ya está cargado/)).not.toBeInTheDocument()
+
+      await completar(usuario, { cantidad: '10', precio: '15' })
+      await usuario.click(guardar())
+      await screen.findByRole('link', { name: /^Compra · AAPL/ })
+      expect((await repositorio.listar('instrumento')).filter((i) => i.ticker === 'AAPL')).toHaveLength(2)
+    })
+
     it('si se pasa de "Nuevo" a un activo ya cargado, lo escrito del activo no se guarda', async () => {
       const { usuario, repositorio, conjunto, aapl } = await conNuevo('CEDEAR')
 

@@ -19,6 +19,7 @@ import {
   MENSAJE_GENERICO,
   MENSAJE_NO_SE_ENCONTRO,
   MENSAJES_DE_COLUMNA,
+  MENSAJES_DE_RESTRICCION,
   traducirError,
 } from '../../datos/errores.ts'
 import type { Fila } from '../../datos/repositorio.ts'
@@ -86,6 +87,12 @@ function esActivoNuevo(valores: Valores, instrumentos: Fila<'instrumento'>[]): b
   return valores.instrumento_id === NUEVO || !instrumentos.some((i) => i.tipo === valores.tipo_activo)
 }
 
+/** El activo ya cargado con el ticker y la moneda que se están escribiendo para uno nuevo (C84). */
+function activoRepetido(valores: Valores, instrumentos: Fila<'instrumento'>[]): Fila<'instrumento'> | undefined {
+  const ticker = valores.ticker?.trim().toUpperCase()
+  return instrumentos.find((i) => i.ticker === ticker && i.moneda === valores.moneda)
+}
+
 const ELEGI_EL_TIPO_DE_ACTIVO = 'Elegí el tipo de activo'
 const ELEGI_EL_ACTIVO = 'Elegí el activo'
 
@@ -100,11 +107,11 @@ function leer(valores: Valores, campo: CampoNumerico): NumeroLeido {
 const validarCon =
   (instrumentos: Fila<'instrumento'>[], admiteNuevo: boolean) =>
   (valores: Valores): Errores => {
-    const nuevo = admiteNuevo && esActivoNuevo(valores, instrumentos)
-    return {
-      ...validar(valores),
-      ...(nuevo ? { instrumento_id: undefined, ...validarActivo(valores.tipo_activo, valores) } : {}),
-    }
+    if (!admiteNuevo || !esActivoNuevo(valores, instrumentos)) return validar(valores)
+    const delActivo = validarActivo(valores.tipo_activo, valores)
+    // La base también lo rechaza. Acá se avisa antes y con el activo a mano para elegirlo.
+    const repetido = activoRepetido(valores, instrumentos) && MENSAJES_DE_RESTRICCION.instrumento_ticker_moneda_unico?.mensaje
+    return { ...validar(valores), instrumento_id: undefined, ...delActivo, ticker: delActivo.ticker ?? repetido }
   }
 
 function validar(valores: Valores): Errores {
@@ -215,6 +222,8 @@ function CamposDeOperacion({
   // La de un activo nuevo es la que se está eligiendo para él (C80).
   const monedaNueva = MONEDAS.find((moneda) => moneda === valores.moneda)
   const moneda = nuevo ? monedaNueva : instrumento?.moneda
+  const repetido = nuevo ? activoRepetido(valores, instrumentos) : undefined
+  const nombreDelTipo = (codigo: string) => tiposDeInstrumento.find((t) => t.codigo === codigo)?.nombre ?? codigo
   // Una ON cotiza cada 100 de valor nominal. El resto, por unidad.
   const precioCada = tiposDeInstrumento.find((t) => t.codigo === tipoDeActivo)?.precio_cada ?? 1
   const enNominales = precioCada !== 1
@@ -263,6 +272,23 @@ function CamposDeOperacion({
             </p>
           )}
           <CamposDelActivo tipo={tipoDeActivo} />
+          {repetido && (
+            <div role="status" className="formulario-aviso">
+              <p>
+                {`${repetido.ticker} en ${NOMBRE_DE_MONEDA[repetido.moneda].toLowerCase()} ya está cargado: ${repetido.nombre} (${nombreDelTipo(repetido.tipo)}).`}
+              </p>
+              <button
+                type="button"
+                className="boton boton-secundario"
+                onClick={() => {
+                  cambiar('tipo_activo', repetido.tipo)
+                  cambiar('instrumento_id', repetido.id)
+                }}
+              >
+                Elegir el que ya está
+              </button>
+            </div>
+          )}
         </>
       )}
       <Campo nombre="fecha" etiqueta="Fecha" type="date" />
