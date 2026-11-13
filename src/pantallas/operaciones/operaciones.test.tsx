@@ -459,7 +459,7 @@ describe('operaciones', () => {
 
       await completar(usuario, { tipo: 'VENTA', cantidad: '10', precio: '100' })
       await usuario.selectOptions(screen.getByLabelText('Tipo de activo'), 'ETF')
-      expect(screen.getByLabelText('Tipo de activo')).toHaveAccessibleDescription('No hay ningún ETF cargado para vender')
+      expect(screen.getByLabelText('Tipo de activo')).toHaveAccessibleDescription('No hay activos de tipo ETF cargados para vender')
       expect(screen.queryByLabelText('Ticker')).not.toBeInTheDocument()
       expect(screen.queryByLabelText('Activo')).not.toBeInTheDocument()
 
@@ -518,6 +518,97 @@ describe('operaciones', () => {
       await screen.findByRole('link', { name: /^Compra · ONX1D/ })
       expect(await repositorio.obtener('operacion', compra.id)).toMatchObject({ instrumento_id: on.id, moneda: 'USD' })
       expect(conjunto).not.toHaveBeenCalled()
+    })
+  })
+
+  describe('casos de la revisión de código (cambio instrumento-en-la-operacion)', () => {
+    const rechazoDeLaBase = (restriccion: string, tabla = 'operacion') => ({
+      code: '23503',
+      message: `insert or update on table "${tabla}" violates foreign key constraint "${restriccion}"`,
+    })
+
+    it('con un activo ya cargado, un error de la base sobre la moneda se ve, aunque la moneda no tenga campo', async () => {
+      const { repositorio, aapl } = await conEjemplo()
+      vi.spyOn(repositorio, 'crear').mockRejectedValueOnce(rechazoDeLaBase('operacion_moneda_instrumento_fk'))
+      const { usuario } = abrirApp('/operaciones/nueva', repositorio)
+
+      await completar(usuario, { instrumento: aapl, cantidad: '10', precio: '100' })
+      await usuario.click(guardar())
+
+      expect(await screen.findByRole('alert')).toHaveTextContent('La moneda tiene que ser la del instrumento')
+      expect(screen.queryByLabelText('Moneda')).not.toBeInTheDocument()
+    })
+
+    it('si borran el activo elegido mientras se carga, lo dice en su campo y no pasa a pedir uno nuevo', async () => {
+      const { repositorio, on } = await conEjemplo()
+      vi.spyOn(repositorio, 'crear').mockImplementationOnce(async () => {
+        // Otra persona lo borró: la base rechaza la operación y al refrescar ya no está.
+        await repositorio.borrar('instrumento', on.id)
+        throw rechazoDeLaBase('operacion_instrumento_fk')
+      })
+      const { usuario } = abrirApp('/operaciones/nueva', repositorio)
+
+      await completar(usuario, { instrumento: on, cantidad: '1.000', precio: '102,50' })
+      await usuario.click(guardar())
+
+      expect(await screen.findByText(/El instrumento elegido ya no existe/)).toBeInTheDocument()
+      expect(screen.getByLabelText('Activo')).toHaveAttribute('aria-invalid', 'true')
+      expect(screen.queryByLabelText('Ticker')).not.toBeInTheDocument()
+    })
+
+    it('al cambiar el tipo de activo, lo escrito para el activo nuevo se borra (C79)', async () => {
+      const { repositorio } = await conEjemplo()
+      const { usuario } = abrirApp('/operaciones/nueva', repositorio)
+
+      await usuario.selectOptions(await screen.findByLabelText('Tipo de activo'), 'CEDEAR')
+      await usuario.selectOptions(screen.getByLabelText('Activo'), 'nuevo')
+      await usuario.type(screen.getByLabelText('Ticker'), 'EJM')
+      await usuario.type(screen.getByLabelText('Nombre'), 'Empresa Ejemplo')
+      await usuario.selectOptions(screen.getByLabelText('Moneda'), 'USD')
+      await usuario.type(screen.getByLabelText('Ratio (opcional)'), '20')
+
+      // ETF no tiene activos: los campos del nuevo aparecen directo, vacíos.
+      await usuario.selectOptions(screen.getByLabelText('Tipo de activo'), 'ETF')
+      expect(screen.getByLabelText('Ticker')).toHaveValue('')
+      expect(screen.getByLabelText('Nombre')).toHaveValue('')
+      expect(screen.getByLabelText('Moneda')).toHaveValue('')
+
+      await usuario.selectOptions(screen.getByLabelText('Tipo de activo'), 'CEDEAR')
+      await usuario.selectOptions(screen.getByLabelText('Activo'), 'nuevo')
+      expect(screen.getByLabelText('Ratio (opcional)')).toHaveValue('')
+    })
+
+    it('al editar, un activo que no es del tipo elegido no se guarda', async () => {
+      const { repositorio, compra, on } = await conUnaCompra()
+      const editar = vi.spyOn(repositorio, 'editar')
+      // Un borrador de antes de este cambio: tiene el activo, pero no su tipo.
+      localStorage.setItem(`lemonhouse:borrador:operacion-${compra.id}`, JSON.stringify({ instrumento_id: on.id }))
+      const { usuario } = abrirApp(`/operaciones/${compra.id}`, repositorio)
+
+      expect(await screen.findByLabelText('Tipo de activo')).toHaveValue('CEDEAR')
+      await usuario.click(guardar())
+
+      expect(screen.getByLabelText('Activo')).toHaveAccessibleDescription(/Elegí el activo/)
+      expect(editar).not.toHaveBeenCalled()
+    })
+
+    it('un error de la base sobre el tipo del activo nuevo marca "Tipo de activo", no compra o venta', async () => {
+      const { repositorio } = await conEjemplo()
+      vi.spyOn(repositorio, 'guardarOperacionConInstrumento').mockRejectedValueOnce(
+        rechazoDeLaBase('instrumento_tipo_fk', 'instrumento'),
+      )
+      const { usuario } = abrirApp('/operaciones/nueva', repositorio)
+
+      await usuario.selectOptions(await screen.findByLabelText('Tipo de activo'), 'ETF')
+      await usuario.type(screen.getByLabelText('Ticker'), 'EJM')
+      await usuario.type(screen.getByLabelText('Nombre'), 'Fondo Cotizado Ejemplo')
+      await usuario.selectOptions(screen.getByLabelText('Moneda'), 'USD')
+      await completar(usuario, { cantidad: '10', precio: '15' })
+      await usuario.click(guardar())
+
+      expect(await screen.findByText('El tipo de instrumento elegido no existe')).toBeInTheDocument()
+      expect(screen.getByLabelText('Tipo de activo')).toHaveAttribute('aria-invalid', 'true')
+      expect(screen.getByLabelText('Tipo')).not.toHaveAttribute('aria-invalid')
     })
   })
 

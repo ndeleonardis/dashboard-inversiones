@@ -62,7 +62,15 @@ export function Campo({
           ))}
         </select>
       ) : (
-        <input {...atributos} {...comunes} onChange={(evento) => cambiar(nombre, transformar(evento.target.value))} />
+        <input
+          {...atributos}
+          {...comunes}
+          onChange={(evento) => {
+            const valor = transformar(evento.target.value)
+            cambiar(nombre, valor)
+            alCambiar?.(valor)
+          }}
+        />
       )}
       {ayuda && (
         <p id={`${id}-ayuda`} className="campo-ayuda">

@@ -80,16 +80,25 @@ const NUEVO = 'nuevo'
 
 /**
  * Si la operación es sobre un activo que se carga ahí mismo: se eligió
- * "Nuevo", o el tipo todavía no tiene ninguno (C78). Nunca en una venta: no
- * se puede vender lo que la cuenta no tiene (C86).
+ * "Nuevo", o el tipo todavía no tiene ninguno y no hay nada elegido (C78).
+ * Nunca en una venta: no se puede vender lo que la cuenta no tiene (C86). Si
+ * hay un activo elegido que dejó de existir, no pasa a ser uno nuevo: se avisa.
  */
 function esActivoNuevo(valores: Valores, instrumentos: Fila<'instrumento'>[]): boolean {
   if (!valores.tipo_activo || valores.tipo === VENTA) return false
-  return valores.instrumento_id === NUEVO || !hayActivosDelTipo(valores, instrumentos)
+  if (valores.instrumento_id === NUEVO) return true
+  return !valores.instrumento_id && !hayActivosDelTipo(valores, instrumentos)
 }
 
 const hayActivosDelTipo = (valores: Valores, instrumentos: Fila<'instrumento'>[]) =>
   instrumentos.some((i) => i.tipo === valores.tipo_activo)
+
+/** Hay un activo elegido (no "Nuevo"), exista todavía o no. */
+const hayUnoElegido = (valores: Valores) => Boolean(valores.instrumento_id) && valores.instrumento_id !== NUEVO
+
+/** El activo elegido, solo si es del tipo elegido. */
+const elegidoDelTipo = (valores: Valores, instrumentos: Fila<'instrumento'>[]) =>
+  instrumentos.find((i) => i.id === valores.instrumento_id && i.tipo === valores.tipo_activo)
 
 const SIN_ACTIVOS_DE_ESE_TIPO = 'Elegí un tipo que tenga activos cargados'
 
@@ -114,9 +123,17 @@ const validarCon =
   (instrumentos: Fila<'instrumento'>[], admiteNuevo: boolean) =>
   (valores: Valores): Errores => {
     if (!admiteNuevo || !esActivoNuevo(valores, instrumentos)) {
+      const base = validar(valores)
+      if (!valores.tipo_activo) return base
       // Un tipo sin activos, en una venta o al editar: no hay de dónde elegir (C86, C87).
-      const sinActivos = valores.tipo_activo && !hayActivosDelTipo(valores, instrumentos)
-      return sinActivos ? { ...validar(valores), instrumento_id: undefined, tipo_activo: SIN_ACTIVOS_DE_ESE_TIPO } : validar(valores)
+      if (!hayUnoElegido(valores) && !hayActivosDelTipo(valores, instrumentos)) {
+        return { ...base, instrumento_id: undefined, tipo_activo: SIN_ACTIVOS_DE_ESE_TIPO }
+      }
+      // Uno que no es del tipo elegido (un borrador viejo) o que ya no existe.
+      if (hayUnoElegido(valores) && !elegidoDelTipo(valores, instrumentos)) {
+        return { ...base, instrumento_id: ELEGI_EL_ACTIVO }
+      }
+      return base
     }
     const delActivo = validarActivo(valores.tipo_activo, valores)
     // La base también lo rechaza. Acá se avisa antes y con el activo a mano para elegirlo.
@@ -162,7 +179,8 @@ function operacionDe(valores: ValoresDeOperacion) {
 }
 
 function datosDe(valores: ValoresDeOperacion, instrumentos: Fila<'instrumento'>[]) {
-  const instrumento = instrumentos.find((i) => i.id === valores.instrumento_id)
+  // Solo el que se ve elegido en la pantalla: el de ese tipo.
+  const instrumento = elegidoDelTipo(valores, instrumentos)
   if (!instrumento) {
     const mensaje = CLAVES_FORANEAS.operacion_instrumento_fk?.alGuardar.mensaje ?? MENSAJE_GENERICO
     throw new ErrorDeLaApp(mensaje, 'instrumento_id')
@@ -175,14 +193,21 @@ function datosDe(valores: ValoresDeOperacion, instrumentos: Fila<'instrumento'>[
   }
 }
 
-// El formulario llama "tipo" a compra o venta. Un error sobre el tipo del
-// activo nuevo tiene que marcar su campo, no ese.
-const RESTRICCION_DEL_TIPO_DE_ACTIVO = 'instrumento_tipo_fk'
+const CAMPOS_DEL_ACTIVO = new Set(Object.keys(ACTIVO_VACIO))
+const TIPO_DE_OPERACION_INEXISTENTE = CLAVES_FORANEAS.operacion_tipo_fk?.alGuardar.mensaje
 
-function conElTipoEnSuCampo(error: unknown): unknown {
-  const mensaje = typeof error === 'object' && error !== null && 'message' in error ? String(error.message) : ''
-  if (!mensaje.includes(RESTRICCION_DEL_TIPO_DE_ACTIVO)) return error
-  return new ErrorDeLaApp(traducirError(error).mensaje, 'tipo_activo')
+/**
+ * Lleva el error de la base a un campo que se ve. El formulario llama "tipo" a
+ * compra o venta: un error sobre el tipo del activo nuevo va a "Tipo de
+ * activo". Y con un activo ya cargado los campos del activo no están, así que
+ * un error de esos (la moneda, por ejemplo) se muestra arriba del botón.
+ */
+function enUnCampoQueSeVe(error: unknown, nuevo: boolean): unknown {
+  const { mensaje, campo } = traducirError(error)
+  if (!campo) return error
+  if (nuevo && campo === 'tipo' && mensaje !== TIPO_DE_OPERACION_INEXISTENTE) return new ErrorDeLaApp(mensaje, 'tipo_activo')
+  if (!nuevo && CAMPOS_DEL_ACTIVO.has(campo)) return new ErrorDeLaApp(mensaje)
+  return error
 }
 
 /** Lo que se paga en una compra o se cobra en una venta, antes de guardar. */
@@ -247,7 +272,13 @@ function CamposDeOperacion({
   const esVenta = valores.tipo === VENTA
   if (admiteNuevo && !esVenta) opcionesDeInstrumento.push({ valor: NUEVO, texto: 'Nuevo' })
   const sinActivos = Boolean(tipoDeActivo) && deEsteTipo.length === 0 && !nuevo
-  const ningunoCargado = `No hay ningún ${nombreDelTipo(tipoDeActivo ?? '')} cargado`
+  // El nombre del tipo es un dato: la frase no puede suponer su género.
+  const ningunoCargado = `No hay activos de tipo ${nombreDelTipo(tipoDeActivo ?? '')} cargados`
+  // Lo escrito para un activo nuevo no sigue si cambia el tipo o se elige uno ya cargado (C79).
+  const soltarElActivo = () => {
+    cambiar('instrumento_id', '')
+    if (admiteNuevo) for (const [campo, vacio] of Object.entries(ACTIVO_VACIO)) cambiar(campo, vacio)
+  }
 
   return (
     <>
@@ -269,9 +300,10 @@ function CamposDeOperacion({
         sinElegir={ELEGI_EL_TIPO_DE_ACTIVO}
         ayuda={sinActivos ? (esVenta ? `${ningunoCargado} para vender` : ningunoCargado) : undefined}
         // El activo elegido era del tipo anterior (C79).
-        alCambiar={() => cambiar('instrumento_id', '')}
+        alCambiar={soltarElActivo}
       />
-      {tipoDeActivo && deEsteTipo.length > 0 && (
+      {/* Con uno elegido que dejó de existir, el campo sigue para mostrar por qué. */}
+      {tipoDeActivo && (deEsteTipo.length > 0 || hayUnoElegido(valores)) && (
         <Campo
           nombre="instrumento_id"
           etiqueta="Activo"
@@ -305,6 +337,7 @@ function CamposDeOperacion({
                     type="button"
                     className="boton boton-secundario"
                     onClick={() => {
+                      soltarElActivo()
                       cambiar('tipo_activo', repetido.tipo)
                       cambiar('instrumento_id', repetido.id)
                     }}
@@ -521,15 +554,18 @@ export function NuevaOperacion() {
               validar={validarCon(instrumentos, true)}
               confirmar={confirmarFecha()}
               guardar={async (valores) => {
-                if (!esActivoNuevo(valores, instrumentos)) {
-                  await crear('operacion', datosDe(valores, instrumentos))
-                  return
+                const nuevo = esActivoNuevo(valores, instrumentos)
+                try {
+                  if (nuevo) {
+                    // El activo y su operación se guardan juntos, o ninguno (C83).
+                    const activo = datosDeActivo(valores.tipo_activo, valores)
+                    await guardarOperacionConInstrumento(operacionDe(valores), activo)
+                  } else {
+                    await crear('operacion', datosDe(valores, instrumentos))
+                  }
+                } catch (error) {
+                  throw enUnCampoQueSeVe(error, nuevo)
                 }
-                // El activo y su operación se guardan juntos, o ninguno (C83).
-                const activo = datosDeActivo(valores.tipo_activo, valores)
-                await guardarOperacionConInstrumento(operacionDe(valores), activo).catch((error: unknown) => {
-                  throw conElTipoEnSuCampo(error)
-                })
               }}
               alGuardar={() => navegar(RUTAS.operaciones)}
             >

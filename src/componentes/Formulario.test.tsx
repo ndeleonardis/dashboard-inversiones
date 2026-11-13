@@ -177,4 +177,22 @@ describe('Campo', () => {
     expect(screen.getByRole('option', { name: 'Elegí una opción' })).toBeInTheDocument()
     expect(categoria).toHaveValue('')
   })
+
+  it('avisa cada cambio, en una lista y en un campo de texto, con el valor ya transformado', async () => {
+    const usuario = userEvent.setup()
+    const enLista = vi.fn()
+    const enTexto = vi.fn()
+    render(
+      <Formulario clave="prueba" inicial={{ ticker: '', categoria: '' }} guardar={async () => {}}>
+        <Campo nombre="ticker" etiqueta="Ticker" transformar={(v) => v.toUpperCase()} alCambiar={enTexto} />
+        <Campo nombre="categoria" etiqueta="Categoría" opciones={CATEGORIAS} alCambiar={enLista} />
+      </Formulario>,
+    )
+
+    await usuario.type(screen.getByLabelText('Ticker'), 'ab')
+    await usuario.selectOptions(screen.getByLabelText('Categoría'), 'c1')
+
+    expect(enTexto).toHaveBeenLastCalledWith('AB')
+    expect(enLista).toHaveBeenCalledWith('c1')
+  })
 })
