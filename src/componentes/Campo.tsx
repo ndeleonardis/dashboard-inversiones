@@ -15,6 +15,8 @@ type PropsCampo = {
   sinElegir?: string
   /** Cambia lo que se escribe mientras se escribe, como pasar un ticker a mayúsculas. */
   transformar?: (valor: string) => string
+  /** Algo más que hacer cuando cambia el valor, como soltar lo que dependía de él. */
+  alCambiar?: (valor: string) => void
 } & Pick<InputHTMLAttributes<HTMLInputElement>, 'type' | 'inputMode' | 'autoComplete' | 'max' | 'disabled'>
 
 export function Campo({
@@ -24,6 +26,7 @@ export function Campo({
   opciones,
   sinElegir = 'Elegí una opción',
   transformar = (valor) => valor,
+  alCambiar,
   ...atributos
 }: PropsCampo) {
   const { valores, errores, cambiar } = useFormulario()
@@ -44,7 +47,13 @@ export function Campo({
     <div className="campo">
       <label htmlFor={id}>{etiqueta}</label>
       {opciones ? (
-        <select {...comunes} onChange={(evento) => cambiar(nombre, evento.target.value)}>
+        <select
+          {...comunes}
+          onChange={(evento) => {
+            cambiar(nombre, evento.target.value)
+            alCambiar?.(evento.target.value)
+          }}
+        >
           <option value="">{sinElegir}</option>
           {opciones.map((opcion) => (
             <option key={opcion.valor} value={opcion.valor}>

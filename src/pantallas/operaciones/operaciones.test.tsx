@@ -50,7 +50,7 @@ function conPosicion(repositorio: Repositorio, calcular: () => Promise<Fila<'pos
 }
 
 type Usuario = ReturnType<typeof abrirApp>['usuario']
-type Carga = { tipo?: string; cuenta?: string; instrumento?: string; fecha?: string; cantidad?: string; precio?: string; comision?: string }
+type Carga = { tipo?: string; cuenta?: string; instrumento?: { id: string; tipo: string }; fecha?: string; cantidad?: string; precio?: string; comision?: string }
 
 async function completar(usuario: Usuario, carga: Carga) {
   const escribir = async (etiqueta: string, texto: string) => {
@@ -60,7 +60,11 @@ async function completar(usuario: Usuario, carga: Carga) {
   }
   if (carga.tipo) await usuario.selectOptions(await screen.findByLabelText('Tipo'), carga.tipo)
   if (carga.cuenta) await usuario.selectOptions(await screen.findByLabelText('Cuenta'), carga.cuenta)
-  if (carga.instrumento) await usuario.selectOptions(await screen.findByLabelText('Instrumento'), carga.instrumento)
+  // El activo se elige en dos pasos: primero su tipo, después el activo de ese tipo.
+  if (carga.instrumento) {
+    await usuario.selectOptions(await screen.findByLabelText('Tipo de activo'), carga.instrumento.tipo)
+    await usuario.selectOptions(screen.getByLabelText('Activo'), carga.instrumento.id)
+  }
   if (carga.fecha) await escribir('Fecha', carga.fecha)
   if (carga.cantidad) await escribir('Cantidad', carga.cantidad)
   if (carga.precio) await escribir('Precio unitario', carga.precio)
@@ -84,14 +88,14 @@ describe('operaciones', () => {
     await usuario.click(guardar())
 
     expect(screen.getByLabelText('Cuenta')).toHaveAccessibleDescription('Elegí la cuenta')
-    expect(screen.getByLabelText('Instrumento')).toHaveAccessibleDescription(/Elegí el instrumento/)
+    expect(screen.getByLabelText('Tipo de activo')).toHaveAccessibleDescription(/Elegí el tipo de activo/)
     expect(screen.getByLabelText('Fecha')).toHaveAccessibleDescription('Poné la fecha')
     expect(screen.getByLabelText('Cantidad')).toHaveAccessibleDescription(/Poné la cantidad/)
     expect(screen.getByLabelText('Precio unitario')).toHaveAccessibleDescription(/Poné el precio/)
     expect(screen.getByLabelText('Comisión (opcional)')).not.toHaveAttribute('aria-invalid')
     expect(crear).not.toHaveBeenCalled()
 
-    await completar(usuario, { cuenta: cuenta.id, instrumento: aapl.id, fecha: '2026-03-15', cantidad: '10', precio: '100' })
+    await completar(usuario, { cuenta: cuenta.id, instrumento: aapl, fecha: '2026-03-15', cantidad: '10', precio: '100' })
     await usuario.click(guardar())
 
     expect(await screen.findByRole('link', { name: /^Compra · AAPL/ })).toBeInTheDocument()
@@ -114,7 +118,7 @@ describe('operaciones', () => {
     const crear = vi.spyOn(repositorio, 'crear')
     const { usuario } = abrirApp('/operaciones/nueva', repositorio)
 
-    await completar(usuario, { instrumento: aapl.id, cantidad: '0', precio: '0.5', comision: '-1' })
+    await completar(usuario, { instrumento: aapl, cantidad: '0', precio: '0.5', comision: '-1' })
     await usuario.click(guardar())
 
     expect(screen.getByLabelText('Cantidad')).toHaveAccessibleDescription(/Tiene que ser mayor que cero/)
@@ -127,13 +131,14 @@ describe('operaciones', () => {
     const { repositorio, aapld, on } = await conEjemplo()
     const { usuario } = abrirApp('/operaciones/nueva', repositorio)
 
-    expect(await screen.findByLabelText('Instrumento')).toHaveAccessibleDescription('La moneda sale del instrumento')
-    await completar(usuario, { instrumento: aapld.id, cantidad: '10', precio: '15,5', comision: '1' })
-    expect(screen.getByLabelText('Instrumento')).toHaveAccessibleDescription('Se opera en dólares')
+    await usuario.selectOptions(await screen.findByLabelText('Tipo de activo'), 'CEDEAR')
+    expect(screen.getByLabelText('Activo')).toHaveAccessibleDescription('La moneda sale del activo')
+    await completar(usuario, { instrumento: aapld, cantidad: '10', precio: '15,5', comision: '1' })
+    expect(screen.getByLabelText('Activo')).toHaveAccessibleDescription('Se opera en dólares')
     expect(screen.getByText('US$ 156,00')).toBeInTheDocument()
 
     // Una ON cotiza cada 100 de valor nominal: 1.000 a 102,50 son 1.025, más la comisión.
-    await completar(usuario, { instrumento: on.id, cantidad: '1.000', precio: '102,50' })
+    await completar(usuario, { instrumento: on, cantidad: '1.000', precio: '102,50' })
     expect(screen.getByText('US$ 1.026,00')).toBeInTheDocument()
 
     // En una venta la comisión se resta.
@@ -148,6 +153,88 @@ describe('operaciones', () => {
     ])
   })
 
+  describe('el activo se elige por su tipo (cambio instrumento-en-la-operacion)', () => {
+    const opcionesDe = (etiqueta: string) =>
+      within(screen.getByLabelText(etiqueta))
+        .getAllByRole('option')
+        .map((opcion) => opcion.textContent)
+
+    it('en lugar de Instrumento hay un tipo de activo, con los tipos que tiene la base (C76)', async () => {
+      const { repositorio } = await conEjemplo()
+      // Un tipo que no está en el código: los tipos son datos (regla 6).
+      await repositorio.crear('instrumento', { tipo: 'BONO', ticker: 'BONOEJ', nombre: 'Bono Ejemplo', moneda: 'ARS' })
+      const tipos = await repositorio.listar('tipo_instrumento')
+      const listar = repositorio.listar.bind(repositorio)
+      vi.spyOn(repositorio, 'listar').mockImplementation(((origen: Origen) =>
+        origen === 'tipo_instrumento'
+          ? Promise.resolve([...tipos, { ...tipos[0]!, codigo: 'BONO', nombre: 'Bono' }])
+          : listar(origen)) as Repositorio['listar'])
+      abrirApp('/operaciones/nueva', repositorio)
+
+      await screen.findByLabelText('Tipo de activo')
+      expect(opcionesDe('Tipo de activo')).toEqual([
+        'Elegí el tipo de activo',
+        'Acción',
+        'Bono',
+        'CEDEAR',
+        'Cripto',
+        'ETF',
+        'FCI',
+        'ON',
+      ])
+      expect(screen.queryByLabelText('Instrumento')).not.toBeInTheDocument()
+      // Hasta elegir el tipo no hay de dónde elegir el activo.
+      expect(screen.queryByLabelText('Activo')).not.toBeInTheDocument()
+    })
+
+    it('la lista trae solo los activos del tipo elegido, con su nombre y su moneda (C77)', async () => {
+      const { repositorio } = await conEjemplo()
+      const { usuario } = abrirApp('/operaciones/nueva', repositorio)
+
+      await usuario.selectOptions(await screen.findByLabelText('Tipo de activo'), 'CEDEAR')
+      expect(opcionesDe('Activo').slice(0, 3)).toEqual(['Elegí el activo', 'AAPL · Apple · Pesos', 'AAPLD · Apple · Dólares'])
+
+      await usuario.selectOptions(screen.getByLabelText('Tipo de activo'), 'ON')
+      expect(opcionesDe('Activo').slice(0, 2)).toEqual(['Elegí el activo', 'ONX1D · ON Ejemplo · Dólares'])
+    })
+
+    it('sin elegir el activo no se guarda y lo pide en su campo', async () => {
+      const { repositorio } = await conEjemplo()
+      const crear = vi.spyOn(repositorio, 'crear')
+      const { usuario } = abrirApp('/operaciones/nueva', repositorio)
+
+      await usuario.selectOptions(await screen.findByLabelText('Tipo de activo'), 'CEDEAR')
+      await completar(usuario, { cantidad: '10', precio: '100' })
+      await usuario.click(guardar())
+
+      expect(screen.getByLabelText('Activo')).toHaveAccessibleDescription(/Elegí el activo/)
+      expect(crear).not.toHaveBeenCalled()
+    })
+
+    it('al cambiar el tipo se suelta el activo elegido, y lo demás queda escrito (C79)', async () => {
+      const { repositorio, aapl } = await conEjemplo()
+      const crear = vi.spyOn(repositorio, 'crear')
+      const { usuario } = abrirApp('/operaciones/nueva', repositorio)
+
+      await completar(usuario, { instrumento: aapl, fecha: '2026-03-15', cantidad: '10', precio: '100', comision: '2' })
+      expect(screen.getByText('$ 1.002,00')).toBeInTheDocument()
+
+      await usuario.selectOptions(screen.getByLabelText('Tipo de activo'), 'ON')
+      expect(screen.getByLabelText('Activo')).toHaveValue('')
+      expect(screen.queryByText('$ 1.002,00')).not.toBeInTheDocument()
+      expect(screen.getByLabelText('Fecha')).toHaveValue('2026-03-15')
+      expect(screen.getByLabelText('Cantidad')).toHaveValue('10')
+      expect(screen.getByLabelText('Precio unitario')).toHaveValue('100')
+      expect(screen.getByLabelText('Comisión (opcional)')).toHaveValue('2')
+
+      // Volver al tipo anterior no trae de vuelta el activo que se soltó.
+      await usuario.selectOptions(screen.getByLabelText('Tipo de activo'), 'CEDEAR')
+      expect(screen.getByLabelText('Activo')).toHaveValue('')
+      await usuario.click(guardar())
+      expect(crear).not.toHaveBeenCalled()
+    })
+  })
+
   it('una venta rechazada dice cuánto tiene la cuenta y el formulario no se cierra (C14)', async () => {
     const { repositorio, aapl } = await conUnaCompra()
     vi.spyOn(repositorio, 'crear').mockRejectedValueOnce({
@@ -157,7 +244,7 @@ describe('operaciones', () => {
     })
     const { usuario } = abrirApp('/operaciones/nueva', repositorio)
 
-    await completar(usuario, { tipo: 'VENTA', instrumento: aapl.id, fecha: '2026-03-20', cantidad: '15', precio: '120' })
+    await completar(usuario, { tipo: 'VENTA', instrumento: aapl, fecha: '2026-03-20', cantidad: '15', precio: '120' })
     await usuario.click(guardar())
 
     expect(await screen.findByText('La cuenta solo tiene 10 AAPL al 20/03/2026 y la venta es de 15')).toBeInTheDocument()
@@ -173,7 +260,7 @@ describe('operaciones', () => {
     const crear = vi.spyOn(repositorio, 'crear')
     const { usuario } = abrirApp('/operaciones/nueva', repositorio)
 
-    await completar(usuario, { instrumento: aapl.id, fecha: '2099-01-15', cantidad: '10', precio: '100' })
+    await completar(usuario, { instrumento: aapl, fecha: '2099-01-15', cantidad: '10', precio: '100' })
     await usuario.click(guardar())
 
     expect(screen.getByRole('alertdialog')).toHaveTextContent('La fecha 15/01/2099 es posterior a hoy.')

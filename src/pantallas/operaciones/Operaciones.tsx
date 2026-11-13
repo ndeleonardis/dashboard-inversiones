@@ -54,6 +54,8 @@ type Catalogos = {
 type ValoresDeOperacion = {
   tipo: string
   cuenta_id: string
+  // El activo se elige en dos pasos: su tipo, y uno de ese tipo.
+  tipo_activo: string
   instrumento_id: string
   fecha: string
   cantidad: string
@@ -69,6 +71,9 @@ const REGLAS: Record<CampoNumerico, ReglasDeNumero> = {
   precio_unitario: { decimales: 8 },
   comision: { decimales: 2, admiteCero: true },
 }
+
+const ELEGI_EL_TIPO_DE_ACTIVO = 'Elegí el tipo de activo'
+const ELEGI_EL_ACTIVO = 'Elegí el activo'
 
 /** Lee un número del formulario. La comisión vacía es cero. */
 function leer(valores: Valores, campo: CampoNumerico): NumeroLeido {
@@ -87,7 +92,9 @@ function validar(valores: Valores): Errores {
   return {
     tipo: falta('tipo'),
     cuenta_id: falta('cuenta_id'),
-    instrumento_id: falta('instrumento_id'),
+    tipo_activo: valores.tipo_activo ? undefined : ELEGI_EL_TIPO_DE_ACTIVO,
+    // Sin tipo todavía no hay de dónde elegirlo: alcanza con pedir el tipo.
+    instrumento_id: !valores.tipo_activo || valores.instrumento_id ? undefined : ELEGI_EL_ACTIVO,
     fecha: falta('fecha'),
     cantidad: numero('cantidad'),
     precio_unitario: numero('precio_unitario'),
@@ -128,7 +135,7 @@ function Total({ instrumento, precioCada }: { instrumento?: Fila<'instrumento'>;
 
   if (!instrumento || !cantidad.ok || !precio.ok || !comision.ok) {
     return (
-      <p className="total-operacion campo-ayuda">El total aparece cuando elegís el instrumento y ponés cantidad y precio.</p>
+      <p className="total-operacion campo-ayuda">El total aparece cuando elegís el activo y ponés cantidad y precio.</p>
     )
   }
   // Solo para mostrar: el costo que vale es el que calcula la base.
@@ -148,16 +155,18 @@ function Total({ instrumento, precioCada }: { instrumento?: Fila<'instrumento'>;
 }
 
 function CamposDeOperacion({ cuentas, personas, instrumentos, tiposDeInstrumento, tiposDeOperacion }: Catalogos) {
-  const { valores } = useFormulario()
-  const instrumento = instrumentos.find((i) => i.id === valores.instrumento_id)
+  const { valores, cambiar } = useFormulario()
+  const tipoDeActivo = valores.tipo_activo
+  const deEsteTipo = instrumentos.filter((i) => i.tipo === tipoDeActivo)
+  const instrumento = deEsteTipo.find((i) => i.id === valores.instrumento_id)
   // Una ON cotiza cada 100 de valor nominal. El resto, por unidad.
-  const precioCada = tiposDeInstrumento.find((t) => t.codigo === instrumento?.tipo)?.precio_cada ?? 1
+  const precioCada = tiposDeInstrumento.find((t) => t.codigo === tipoDeActivo)?.precio_cada ?? 1
   const enNominales = precioCada !== 1
 
   const opcionesDeCuenta = cuentas
     .map((cuenta) => ({ valor: cuenta.id, texto: nombreDeCuentaConDueno(cuenta, personas) }))
     .sort((a, b) => compararTextos(a.texto, b.texto))
-  const opcionesDeInstrumento = [...instrumentos]
+  const opcionesDeInstrumento = deEsteTipo
     .sort((a, b) => compararTextos(a.ticker, b.ticker))
     .map((i) => ({ valor: i.id, texto: `${i.ticker} · ${i.nombre} · ${NOMBRE_DE_MONEDA[i.moneda]}` }))
 
@@ -171,16 +180,24 @@ function CamposDeOperacion({ cuentas, personas, instrumentos, tiposDeInstrumento
       />
       <Campo nombre="cuenta_id" etiqueta="Cuenta" opciones={opcionesDeCuenta} sinElegir="Elegí la cuenta" />
       <Campo
-        nombre="instrumento_id"
-        etiqueta="Instrumento"
-        opciones={opcionesDeInstrumento}
-        sinElegir="Elegí el instrumento"
-        ayuda={
-          instrumento
-            ? `Se opera en ${NOMBRE_DE_MONEDA[instrumento.moneda].toLowerCase()}`
-            : 'La moneda sale del instrumento'
-        }
+        nombre="tipo_activo"
+        etiqueta="Tipo de activo"
+        opciones={porNombre(tiposDeInstrumento).map((tipo) => ({ valor: tipo.codigo, texto: tipo.nombre }))}
+        sinElegir={ELEGI_EL_TIPO_DE_ACTIVO}
+        // El activo elegido era del tipo anterior (C79).
+        alCambiar={() => cambiar('instrumento_id', '')}
       />
+      {tipoDeActivo && (
+        <Campo
+          nombre="instrumento_id"
+          etiqueta="Activo"
+          opciones={opcionesDeInstrumento}
+          sinElegir={ELEGI_EL_ACTIVO}
+          ayuda={
+            instrumento ? `Se opera en ${NOMBRE_DE_MONEDA[instrumento.moneda].toLowerCase()}` : 'La moneda sale del activo'
+          }
+        />
+      )}
       <Campo nombre="fecha" etiqueta="Fecha" type="date" />
       <Campo
         nombre="cantidad"
@@ -383,6 +400,7 @@ export function NuevaOperacion() {
               inicial={{
                 tipo: COMPRA,
                 cuenta_id: cuenta?.id ?? '',
+                tipo_activo: '',
                 instrumento_id: '',
                 fecha: hoy(),
                 cantidad: '',
@@ -436,6 +454,7 @@ export function EditarOperacion() {
                     inicial={{
                       tipo: operacion.tipo,
                       cuenta_id: operacion.cuenta_id,
+                      tipo_activo: catalogos.instrumentos.find((i) => i.id === operacion.instrumento_id)?.tipo ?? '',
                       instrumento_id: operacion.instrumento_id,
                       fecha: operacion.fecha,
                       // En formato argentino, que es lo que lee el formulario.
