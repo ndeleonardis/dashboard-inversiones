@@ -430,6 +430,93 @@ describe('operaciones', () => {
     })
   })
 
+  describe('venta y edición no cargan activos nuevos (cambio instrumento-en-la-operacion)', () => {
+    const opcionesDeActivo = () =>
+      within(screen.getByLabelText('Activo'))
+        .getAllByRole('option')
+        .map((opcion) => opcion.textContent)
+
+    it('en una venta la lista no ofrece "Nuevo" (C86)', async () => {
+      const { repositorio } = await conEjemplo()
+      const { usuario } = abrirApp('/operaciones/nueva', repositorio)
+
+      await completar(usuario, { tipo: 'VENTA' })
+      await usuario.selectOptions(screen.getByLabelText('Tipo de activo'), 'CEDEAR')
+      expect(opcionesDeActivo()).toEqual(['Elegí el activo', 'AAPL · Apple · Pesos', 'AAPLD · Apple · Dólares'])
+
+      await completar(usuario, { tipo: 'COMPRA' })
+      expect(opcionesDeActivo().at(-1)).toBe('Nuevo')
+    })
+
+    it('en una venta, un tipo sin activos dice que no hay nada para vender y no se guarda (C86)', async () => {
+      const { repositorio } = await conEjemplo()
+      const conjunto = vi.spyOn(repositorio, 'guardarOperacionConInstrumento')
+      const { usuario } = abrirApp('/operaciones/nueva', repositorio)
+
+      await completar(usuario, { tipo: 'VENTA', cantidad: '10', precio: '100' })
+      await usuario.selectOptions(screen.getByLabelText('Tipo de activo'), 'ETF')
+      expect(screen.getByLabelText('Tipo de activo')).toHaveAccessibleDescription('No hay ningún ETF cargado para vender')
+      expect(screen.queryByLabelText('Ticker')).not.toBeInTheDocument()
+      expect(screen.queryByLabelText('Activo')).not.toBeInTheDocument()
+
+      await usuario.click(guardar())
+      expect(screen.getByLabelText('Tipo de activo')).toHaveAttribute('aria-invalid', 'true')
+      expect(conjunto).not.toHaveBeenCalled()
+
+      // En una compra, ese mismo tipo pide los datos del activo nuevo.
+      await completar(usuario, { tipo: 'COMPRA' })
+      expect(screen.getByLabelText('Ticker')).toBeInTheDocument()
+    })
+
+    it('al pasar de compra a venta con "Nuevo" elegido, la elección se suelta (C86)', async () => {
+      const { repositorio } = await conEjemplo()
+      const { usuario } = abrirApp('/operaciones/nueva', repositorio)
+
+      await usuario.selectOptions(await screen.findByLabelText('Tipo de activo'), 'CEDEAR')
+      await usuario.selectOptions(screen.getByLabelText('Activo'), 'nuevo')
+      expect(screen.getByLabelText('Ticker')).toBeInTheDocument()
+
+      await completar(usuario, { tipo: 'VENTA' })
+      expect(screen.queryByLabelText('Ticker')).not.toBeInTheDocument()
+      expect(screen.getByLabelText('Activo')).toHaveValue('')
+
+      // Volver a compra no trae de vuelta el "Nuevo" que se soltó.
+      await completar(usuario, { tipo: 'COMPRA' })
+      expect(screen.getByLabelText('Activo')).toHaveValue('')
+    })
+
+    it('al pasar de compra a venta, un activo ya cargado sigue elegido', async () => {
+      const { repositorio, aapl } = await conEjemplo()
+      const { usuario } = abrirApp('/operaciones/nueva', repositorio)
+
+      await completar(usuario, { instrumento: aapl })
+      await completar(usuario, { tipo: 'VENTA' })
+      expect(screen.getByLabelText('Activo')).toHaveValue(aapl.id)
+    })
+
+    it('al editar, el tipo de activo y el activo llegan elegidos, sin "Nuevo", y se puede cambiar a otro (C87)', async () => {
+      const { repositorio, compra, aapl, on } = await conUnaCompra()
+      const conjunto = vi.spyOn(repositorio, 'guardarOperacionConInstrumento')
+      const { usuario } = abrirApp(`/operaciones/${compra.id}`, repositorio)
+
+      expect(await screen.findByLabelText('Tipo de activo')).toHaveValue('CEDEAR')
+      expect(screen.getByLabelText('Activo')).toHaveValue(aapl.id)
+      expect(opcionesDeActivo()).toEqual(['Elegí el activo', 'AAPL · Apple · Pesos', 'AAPLD · Apple · Dólares'])
+
+      // Un tipo sin activos no dibuja los campos de uno nuevo.
+      await usuario.selectOptions(screen.getByLabelText('Tipo de activo'), 'ETF')
+      expect(screen.queryByLabelText('Ticker')).not.toBeInTheDocument()
+      await usuario.click(guardar())
+      expect(screen.getByLabelText('Tipo de activo')).toHaveAttribute('aria-invalid', 'true')
+
+      await completar(usuario, { instrumento: on })
+      await usuario.click(guardar())
+      await screen.findByRole('link', { name: /^Compra · ONX1D/ })
+      expect(await repositorio.obtener('operacion', compra.id)).toMatchObject({ instrumento_id: on.id, moneda: 'USD' })
+      expect(conjunto).not.toHaveBeenCalled()
+    })
+  })
+
   it('una venta rechazada dice cuánto tiene la cuenta y el formulario no se cierra (C14)', async () => {
     const { repositorio, aapl } = await conUnaCompra()
     vi.spyOn(repositorio, 'crear').mockRejectedValueOnce({

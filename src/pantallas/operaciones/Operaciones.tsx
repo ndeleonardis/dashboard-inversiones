@@ -80,12 +80,18 @@ const NUEVO = 'nuevo'
 
 /**
  * Si la operación es sobre un activo que se carga ahí mismo: se eligió
- * "Nuevo", o el tipo todavía no tiene ninguno (C78).
+ * "Nuevo", o el tipo todavía no tiene ninguno (C78). Nunca en una venta: no
+ * se puede vender lo que la cuenta no tiene (C86).
  */
 function esActivoNuevo(valores: Valores, instrumentos: Fila<'instrumento'>[]): boolean {
-  if (!valores.tipo_activo) return false
-  return valores.instrumento_id === NUEVO || !instrumentos.some((i) => i.tipo === valores.tipo_activo)
+  if (!valores.tipo_activo || valores.tipo === VENTA) return false
+  return valores.instrumento_id === NUEVO || !hayActivosDelTipo(valores, instrumentos)
 }
+
+const hayActivosDelTipo = (valores: Valores, instrumentos: Fila<'instrumento'>[]) =>
+  instrumentos.some((i) => i.tipo === valores.tipo_activo)
+
+const SIN_ACTIVOS_DE_ESE_TIPO = 'Elegí un tipo que tenga activos cargados'
 
 /** El activo ya cargado con el ticker y la moneda que se están escribiendo para uno nuevo (C84). */
 function activoRepetido(valores: Valores, instrumentos: Fila<'instrumento'>[]): Fila<'instrumento'> | undefined {
@@ -107,7 +113,11 @@ function leer(valores: Valores, campo: CampoNumerico): NumeroLeido {
 const validarCon =
   (instrumentos: Fila<'instrumento'>[], admiteNuevo: boolean) =>
   (valores: Valores): Errores => {
-    if (!admiteNuevo || !esActivoNuevo(valores, instrumentos)) return validar(valores)
+    if (!admiteNuevo || !esActivoNuevo(valores, instrumentos)) {
+      // Un tipo sin activos, en una venta o al editar: no hay de dónde elegir (C86, C87).
+      const sinActivos = valores.tipo_activo && !hayActivosDelTipo(valores, instrumentos)
+      return sinActivos ? { ...validar(valores), instrumento_id: undefined, tipo_activo: SIN_ACTIVOS_DE_ESE_TIPO } : validar(valores)
+    }
     const delActivo = validarActivo(valores.tipo_activo, valores)
     // La base también lo rechaza. Acá se avisa antes y con el activo a mano para elegirlo.
     const repetido = activoRepetido(valores, instrumentos) && MENSAJES_DE_RESTRICCION.instrumento_ticker_moneda_unico?.mensaje
@@ -234,7 +244,10 @@ function CamposDeOperacion({
   const opcionesDeInstrumento = deEsteTipo
     .sort((a, b) => compararTextos(a.ticker, b.ticker))
     .map((i) => ({ valor: i.id, texto: `${i.ticker} · ${i.nombre} · ${NOMBRE_DE_MONEDA[i.moneda]}` }))
-  if (admiteNuevo) opcionesDeInstrumento.push({ valor: NUEVO, texto: 'Nuevo' })
+  const esVenta = valores.tipo === VENTA
+  if (admiteNuevo && !esVenta) opcionesDeInstrumento.push({ valor: NUEVO, texto: 'Nuevo' })
+  const sinActivos = Boolean(tipoDeActivo) && deEsteTipo.length === 0 && !nuevo
+  const ningunoCargado = `No hay ningún ${nombreDelTipo(tipoDeActivo ?? '')} cargado`
 
   return (
     <>
@@ -243,6 +256,10 @@ function CamposDeOperacion({
         etiqueta="Tipo"
         opciones={porNombre(tiposDeOperacion).map((tipo) => ({ valor: tipo.codigo, texto: tipo.nombre }))}
         sinElegir="Elegí el tipo"
+        // Un activo nuevo no se puede vender (C86).
+        alCambiar={(tipo) => {
+          if (tipo === VENTA && valores.instrumento_id === NUEVO) cambiar('instrumento_id', '')
+        }}
       />
       <Campo nombre="cuenta_id" etiqueta="Cuenta" opciones={opcionesDeCuenta} sinElegir="Elegí la cuenta" />
       <Campo
@@ -250,6 +267,7 @@ function CamposDeOperacion({
         etiqueta="Tipo de activo"
         opciones={porNombre(tiposDeInstrumento).map((tipo) => ({ valor: tipo.codigo, texto: tipo.nombre }))}
         sinElegir={ELEGI_EL_TIPO_DE_ACTIVO}
+        ayuda={sinActivos ? (esVenta ? `${ningunoCargado} para vender` : ningunoCargado) : undefined}
         // El activo elegido era del tipo anterior (C79).
         alCambiar={() => cambiar('instrumento_id', '')}
       />
@@ -564,7 +582,7 @@ export function EditarOperacion() {
                       precio_unitario: formatearCantidad(operacion.precio_unitario),
                       comision: operacion.comision ? formatearCantidad(operacion.comision) : '',
                     }}
-                    validar={validar}
+                    validar={validarCon(catalogos.instrumentos, false)}
                     confirmar={confirmarFecha(operacion.fecha)}
                     guardar={async (valores) => {
                       await editar('operacion', operacion.id, datosDe(valores, catalogos.instrumentos))
