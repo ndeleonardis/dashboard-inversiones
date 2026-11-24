@@ -45,7 +45,7 @@ Hoy la pantalla de Gastos es una grilla de tarjetas, una por gasto. Para saber c
 
 ### Gráfico del mes
 
-- **C90 (P0) AGREGA.** DADO un mes con gastos, CUANDO se abre Gastos, ENTONCES arriba de la grilla se ve una barra por cada categoría con gastos en ese mes y en la moneda elegida, ordenadas de mayor a menor. Cada barra muestra el nombre de la categoría, el total con su moneda (`$ 320.000` o `US$ 150`) y el porcentaje sobre el total del mes en esa moneda.
+- **C90 (P0) AGREGA.** DADO un mes con gastos, CUANDO se abre Gastos, ENTONCES arriba de la grilla se ve una barra por cada categoría con gastos en ese mes y en la moneda elegida, ordenadas de mayor a menor. Cada barra muestra el nombre de la categoría, el total con su moneda y sus centavos, como en el resto de la app (`$ 320.000,00` o `US$ 150,00`) y el porcentaje sobre el total del mes en esa moneda.
 - **C91 (P0) AGREGA.** DADO un mes con gastos en pesos y en dólares, CUANDO se mira el gráfico, ENTONCES muestra una sola moneda, y un selector Pesos / Dólares permite cambiarla. Ninguna barra, monto ni porcentaje mezcla las dos monedas.
 - **C92 (P1) AGREGA.** DADO un mes, CUANDO se abre Gastos, ENTONCES el gráfico arranca en Pesos si hay gastos en pesos, y si no en Dólares. Si el mes tiene gastos en una sola moneda, el selector no aparece y se ve cuál es la moneda del gráfico.
 - **C93 (P0) AGREGA.** DADO un mes sin gastos, CUANDO se abre Gastos, ENTONCES no hay gráfico ni selector, y se ve el mensaje de siempre ("No hay gastos en noviembre de 2026.").
@@ -59,7 +59,7 @@ Hoy la pantalla de Gastos es una grilla de tarjetas, una por gasto. Para saber c
 - **C98 (P1) AGREGA.** DADO el gráfico de un mes, CUANDO se toca la barra de una categoría, ENTONCES la grilla muestra solo los gastos de esa categoría en la moneda del gráfico, y la barra queda marcada como elegida. La suma de esas tarjetas es el total de la barra.
 - **C99 (P1) AGREGA.** DADO la grilla filtrada, CUANDO se mira arriba de la grilla, ENTONCES se lee qué filtro está puesto ("Súper, en pesos") y hay una forma de quitarlo. Tocar otra vez la misma barra también lo quita. Sin filtro, la grilla muestra todos los gastos del mes, como hoy.
 - **C100 (P1) AGREGA.** DADO la grilla filtrada, CUANDO se cambia de mes o de moneda, ENTONCES el filtro se quita y la grilla vuelve a mostrar todos los gastos del mes.
-- **C101 (P1) AGREGA.** DADO la grilla filtrada, CUANDO se entra a un gasto y se vuelve a la lista, ENTONCES se vuelve al mismo mes. El filtro puede quitarse al volver.
+- **C101 (P1) AGREGA.** DADO la grilla filtrada, CUANDO se entra a un gasto y se vuelve a la lista, ENTONCES se vuelve al mismo mes, sin el filtro. Con el botón de atrás del navegador o del celular, el filtro se conserva.
 
 ### Futuro
 
@@ -81,4 +81,9 @@ Hoy la pantalla de Gastos es una grilla de tarjetas, una por gasto. Para saber c
 
 ## 8. Preguntas abiertas
 
-- **No bloqueante.** Al volver de un gasto con la grilla filtrada (C101), ¿se mantiene el filtro? Se decide al implementar según lo que resulte simple; lo mínimo es volver al mismo mes.
+Ninguna.
+
+### Decisiones al verificar (2026-11-24)
+
+- **Montos con centavos.** Los ejemplos de C90 decían `$ 320.000` y `US$ 150`. El gráfico muestra los centavos como el resto de la app, y Noelia decidió que manda el código.
+- **El filtro al volver de un gasto (C101).** La pregunta abierta se cerró: "Volver a Gastos" lleva al mes del gasto sin el filtro, y el botón de atrás lo conserva porque va en la dirección.
