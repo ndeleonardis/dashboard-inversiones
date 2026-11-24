@@ -1,4 +1,4 @@
-import { screen } from '@testing-library/react'
+import { screen, within } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import { abrirApp, cargarEjemplo } from '../../../tests/interfaz/abrir-app.tsx'
 import { crearRepositorioFalso } from '../../../tests/interfaz/repositorio-falso.ts'
@@ -188,5 +188,131 @@ describe('gastos', () => {
   it('si el gasto ya no existe, lo dice', async () => {
     abrirApp('/gastos/no-existe')
     expect(await screen.findByRole('alert')).toHaveTextContent('No se encontró. Puede que alguien lo haya borrado')
+  })
+})
+
+// El gráfico de reparto arriba de la grilla. Los meses van fijos en la
+// dirección, así los tests no dependen de la fecha de hoy.
+describe('el gráfico del mes', () => {
+  const MARZO = '2026-03-10'
+  const FEBRERO = '2026-02-10'
+
+  const grafico = () => screen.queryByRole('list', { name: 'Gastos por categoría' })
+  const barras = async () => within(await screen.findByRole('list', { name: 'Gastos por categoría' })).getAllByRole('button')
+  const nombresDeBarras = async () => (await barras()).map((barra) => barra.getAttribute('aria-label')?.replace(/ /g, ' '))
+
+  async function conGastos(gastos: { categoria: 'comida' | 'servicios'; monto: string; moneda?: 'ARS' | 'USD'; fecha?: string }[]) {
+    const ejemplo = await conEjemplo()
+    const creados = []
+    for (const { categoria, monto, moneda = 'ARS', fecha = MARZO } of gastos) {
+      creados.push(await ejemplo.repositorio.crear('gasto', { tipo_gasto_id: ejemplo[categoria].id, monto, moneda, fecha }))
+    }
+    return { ...ejemplo, creados }
+  }
+
+  it('muestra el total de cada categoría del mes, de mayor a menor (C90)', async () => {
+    const { repositorio } = await conGastos([
+      { categoria: 'servicios', monto: '100' },
+      { categoria: 'comida', monto: '200' },
+      { categoria: 'comida', monto: '100' },
+    ])
+    abrirApp('/gastos?mes=2026-03', repositorio)
+
+    expect(await nombresDeBarras()).toEqual(['Comida, $ 300,00, 75%', 'Servicios, $ 100,00, 25%'])
+    // La grilla sigue abajo, con todos los gastos del mes.
+    expect(tarjetas()).toHaveLength(3)
+  })
+
+  it('con pesos y dólares arranca en pesos, sin dólares en el gráfico, y se cambia a dólares (C91, regla 2)', async () => {
+    const { repositorio } = await conGastos([
+      { categoria: 'comida', monto: '500' },
+      { categoria: 'comida', monto: '40', moneda: 'USD' },
+      { categoria: 'servicios', monto: '10', moneda: 'USD' },
+    ])
+    const { usuario } = abrirApp('/gastos?mes=2026-03', repositorio)
+
+    expect(await nombresDeBarras()).toEqual(['Comida, $ 500,00, 100%'])
+    expect(grafico()!.textContent).not.toContain('US$')
+    const monedas = screen.getByRole('group', { name: 'Moneda del gráfico' })
+    expect(within(monedas).getByRole('button', { name: 'Pesos' })).toHaveAttribute('aria-pressed', 'true')
+
+    await usuario.click(within(monedas).getByRole('button', { name: 'Dólares' }))
+    expect(await nombresDeBarras()).toEqual(['Comida, US$ 40,00, 80%', 'Servicios, US$ 10,00, 20%'])
+    expect(new URLSearchParams(window.location.search).get('moneda')).toBe('USD')
+    expect(new URLSearchParams(window.location.search).get('mes')).toBe('2026-03')
+  })
+
+  it('un mes solo con dólares arranca en dólares, sin botones de moneda (C92)', async () => {
+    const { repositorio } = await conGastos([{ categoria: 'comida', monto: '40', moneda: 'USD' }])
+    abrirApp('/gastos?mes=2026-03', repositorio)
+
+    expect(await nombresDeBarras()).toEqual(['Comida, US$ 40,00, 100%'])
+    expect(screen.queryByRole('group', { name: 'Moneda del gráfico' })).not.toBeInTheDocument()
+    expect(screen.getByText('En dólares')).toBeInTheDocument()
+  })
+
+  it('una moneda pedida en la dirección que el mes no tiene se ignora (C92)', async () => {
+    const { repositorio } = await conGastos([{ categoria: 'comida', monto: '500' }])
+    abrirApp('/gastos?mes=2026-03&moneda=USD', repositorio)
+    expect(await nombresDeBarras()).toEqual(['Comida, $ 500,00, 100%'])
+  })
+
+  it('un mes sin gastos no tiene gráfico ni botones de moneda, y lo dice (C93)', async () => {
+    const { repositorio } = await conEjemplo()
+    abrirApp('/gastos?mes=2026-03', repositorio)
+
+    expect(await screen.findByText('No hay gastos en marzo de 2026.')).toBeInTheDocument()
+    expect(grafico()).not.toBeInTheDocument()
+    expect(screen.queryByRole('group', { name: 'Moneda del gráfico' })).not.toBeInTheDocument()
+  })
+
+  it('al cambiar de mes, muestra los gastos de ese mes (C94)', async () => {
+    const { repositorio } = await conGastos([
+      { categoria: 'comida', monto: '500' },
+      { categoria: 'servicios', monto: '70', fecha: FEBRERO },
+    ])
+    const { usuario } = abrirApp('/gastos?mes=2026-03', repositorio)
+    expect(await nombresDeBarras()).toEqual(['Comida, $ 500,00, 100%'])
+
+    await usuario.click(screen.getByRole('button', { name: 'Mes anterior' }))
+    expect(await screen.findByRole('button', { name: /^Servicios, \$\s70,00/ })).toBeInTheDocument()
+    expect(await nombresDeBarras()).toEqual(['Servicios, $ 70,00, 100%'])
+  })
+
+  it('editar y borrar un gasto cambian el gráfico sin ningún paso extra (C95)', async () => {
+    const { repositorio, creados } = await conGastos([
+      { categoria: 'comida', monto: '300' },
+      { categoria: 'servicios', monto: '100' },
+    ])
+    const [comida, servicios] = creados
+    const { usuario } = abrirApp(`/gastos/${comida!.id}`, repositorio)
+
+    await screen.findByLabelText('Monto')
+    await completar(usuario, { monto: '100' })
+    await usuario.click(guardar())
+    expect(await screen.findByRole('button', { name: /^Comida, \$\s100,00, 50%/ })).toBeInTheDocument()
+
+    await usuario.click(screen.getByRole('link', { name: /^Servicios/ }))
+    await usuario.click(await screen.findByRole('button', { name: 'Borrar' }))
+    await usuario.click(screen.getByRole('button', { name: 'Sí, borrar' }))
+    expect(await screen.findByRole('button', { name: /^Comida, \$\s100,00, 100%/ })).toBeInTheDocument()
+    expect(await repositorio.listar('gasto')).toEqual([expect.not.objectContaining({ id: servicios!.id })])
+  })
+
+  it('una categoría renombrada sale con su nombre nuevo (C96)', async () => {
+    const { repositorio, comida } = await conGastos([{ categoria: 'comida', monto: '500' }])
+    await repositorio.editar('tipo_gasto', comida.id, { nombre: 'Súper' })
+    abrirApp('/gastos?mes=2026-03', repositorio)
+    expect(await nombresDeBarras()).toEqual(['Súper, $ 500,00, 100%'])
+  })
+
+  it('si no se pueden leer los gastos, se ve el error de siempre y no hay gráfico', async () => {
+    const { repositorio } = await conGastos([{ categoria: 'comida', monto: '500' }])
+    vi.spyOn(repositorio, 'listarDelMes').mockRejectedValue(new TypeError('Failed to fetch'))
+    abrirApp('/gastos?mes=2026-03', repositorio)
+
+    // La app prueba tres veces más (1, 2 y 4 segundos) antes de dar el error.
+    expect(await screen.findByRole('alert', {}, { timeout: 10_000 })).toHaveTextContent('No se pudieron cargar los datos')
+    expect(grafico()).not.toBeInTheDocument()
   })
 })

@@ -1,6 +1,8 @@
 // Gastos: lista de a un mes, alta, edición y baja. Un gasto sin persona es
 // comunitario (C16). Se lee de a un mes, porque la API corta en 1.000 filas.
-import { Link, useNavigate, useParams } from 'react-router'
+// Arriba de la grilla, el reparto del mes por categoría, en una moneda a la vez
+// (C90 a C92). Se calcula con las mismas filas que muestra la grilla.
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
 import { Autoria } from '../../componentes/Autoria.tsx'
 import { Borrar } from '../../componentes/Borrar.tsx'
 import { Campo } from '../../componentes/Campo.tsx'
@@ -8,6 +10,7 @@ import { Carga } from '../../componentes/Carga.tsx'
 import { Encabezado } from '../../componentes/Encabezado.tsx'
 import { Formulario, type Errores, type Valores } from '../../componentes/Formulario.tsx'
 import { Monto } from '../../componentes/Monto.tsx'
+import { RepartoDeGastos } from '../../componentes/RepartoDeGastos.tsx'
 import { SelectorDeMes, useMesDeLaRuta } from '../../componentes/SelectorDeMes.tsx'
 import { delMes, useCambios, useFila, useListas } from '../../datos/consultas.ts'
 import { MENSAJE_NO_SE_ENCONTRO, MENSAJES_DE_COLUMNA } from '../../datos/errores.ts'
@@ -15,6 +18,7 @@ import type { Fila } from '../../datos/repositorio.ts'
 import { hoy } from '../../dominio/fechas.ts'
 import { formatearFecha, formatearMes } from '../../dominio/formato.ts'
 import { porNombre } from '../../dominio/nombres.ts'
+import { monedaInicial, monedasDelMes, repartoDelMes } from '../../dominio/reparto.ts'
 import { RUTAS, rutaDeGasto, rutaDelMes } from '../../rutas.ts'
 import {
   CampoDeDescripcion,
@@ -69,8 +73,25 @@ function CamposDeGasto({ personas, tipos }: Catalogos) {
   )
 }
 
+/** Un dato de la dirección (?moneda=USD), sin sumar al historial. Vacío lo borra. */
+function useDatoDeLaRuta(nombre: string): [string | null, (valor: string) => void] {
+  const [busqueda, setBusqueda] = useSearchParams()
+  const cambiar = (valor: string) =>
+    setBusqueda(
+      (actual) => {
+        const siguiente = new URLSearchParams(actual)
+        if (valor) siguiente.set(nombre, valor)
+        else siguiente.delete(nombre)
+        return siguiente
+      },
+      { replace: true },
+    )
+  return [busqueda.get(nombre), cambiar]
+}
+
 export function ListaDeGastos() {
   const [mes, cambiarMes] = useMesDeLaRuta()
+  const [monedaPedida, elegirMoneda] = useDatoDeLaRuta('moneda')
   const cargado = useListas({ gastos: delMes('gasto', mes), personas: 'persona', tipos: 'tipo_gasto' })
 
   return (
@@ -79,24 +100,39 @@ export function ListaDeGastos() {
       <SelectorDeMes mes={mes} alCambiar={cambiarMes} />
       <Carga cargado={cargado}>
         {({ gastos, personas, tipos }) => {
-          if (gastos.length === 0) return <p className="vacio">{`No hay gastos en ${formatearMes(mes)}.`}</p>
-          const categoria = (g: Fila<'gasto'>) => tipos.find((t) => t.id === g.tipo_gasto_id)?.nombre ?? ''
+          // Sin gastos no hay gráfico ni moneda que elegir (C93).
+          const monedas = monedasDelMes(gastos)
+          const moneda = monedaInicial(monedas, monedaPedida)
+          if (gastos.length === 0 || !moneda) return <p className="vacio">{`No hay gastos en ${formatearMes(mes)}.`}</p>
+          const nombres = new Map(tipos.map((tipo) => [tipo.id, tipo.nombre]))
+          const categoria = (g: Fila<'gasto'>) => nombres.get(g.tipo_gasto_id) ?? ''
           const persona = (g: Fila<'gasto'>) => personas.find((p) => p.id === g.persona_id)?.nombre ?? COMUNITARIO
           return (
-            <ul className="grilla">
-              {masNuevosPrimero(gastos).map((gasto) => (
-                <li key={gasto.id}>
-                  <Link to={rutaDeGasto(gasto.id)} className="tarjeta tarjeta-enlace">
-                    <span className="tarjeta-titulo">{categoria(gasto)}</span>
-                    <span className="tarjeta-monto">
-                      <Monto valor={gasto.monto} moneda={gasto.moneda} />
-                    </span>
-                    <span className="tarjeta-detalle">{`${formatearFecha(gasto.fecha)} · ${persona(gasto)}`}</span>
-                    {gasto.descripcion && <span className="tarjeta-detalle">{gasto.descripcion}</span>}
-                  </Link>
-                </li>
-              ))}
-            </ul>
+            <>
+              <RepartoDeGastos
+                reparto={repartoDelMes(gastos, moneda, nombres)}
+                moneda={moneda}
+                monedas={monedas}
+                categoria=""
+                alElegirMoneda={elegirMoneda}
+                // Filtrar la grilla desde el gráfico llega en T5.
+                alElegirCategoria={() => {}}
+              />
+              <ul className="grilla">
+                {masNuevosPrimero(gastos).map((gasto) => (
+                  <li key={gasto.id}>
+                    <Link to={rutaDeGasto(gasto.id)} className="tarjeta tarjeta-enlace">
+                      <span className="tarjeta-titulo">{categoria(gasto)}</span>
+                      <span className="tarjeta-monto">
+                        <Monto valor={gasto.monto} moneda={gasto.moneda} />
+                      </span>
+                      <span className="tarjeta-detalle">{`${formatearFecha(gasto.fecha)} · ${persona(gasto)}`}</span>
+                      {gasto.descripcion && <span className="tarjeta-detalle">{gasto.descripcion}</span>}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </>
           )
         }}
       </Carga>
