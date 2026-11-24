@@ -2,7 +2,8 @@
 // comunitario (C16). Se lee de a un mes, porque la API corta en 1.000 filas.
 // Arriba de la grilla, el reparto del mes por categoría, en una moneda a la vez
 // (C90 a C92). Se calcula con las mismas filas que muestra la grilla. Tocar
-// una barra filtra la grilla por esa categoría (C98 a C100).
+// una barra filtra la grilla por esa categoría (C98 a C100). Desde un gasto,
+// "Volver a Gastos" lleva al mes de ese gasto (C101).
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
 import { Autoria } from '../../componentes/Autoria.tsx'
 import { Borrar } from '../../componentes/Borrar.tsx'
@@ -202,10 +203,14 @@ export function EditarGasto() {
   const cargado = useListas({ personas: 'persona', tipos: 'tipo_gasto' })
   const { editar, borrar } = useCambios()
   const navegar = useNavigate()
+  // Con el gasto leído, volver lleva a su mes (C101). Mientras carga, o si ya
+  // no existe, al mes actual, como siempre.
+  const fecha = cargadoGasto.estado === 'listo' ? cargadoGasto.datos?.fecha : undefined
+  const volver = fecha ? { ...volverALaLista, a: rutaDelMes(RUTAS.gastos, fecha) } : volverALaLista
 
   return (
     <>
-      <Encabezado titulo="Editar gasto" volver={volverALaLista} />
+      <Encabezado titulo="Editar gasto" volver={volver} />
       <Carga cargado={cargado}>
         {(catalogos) => (
           <Carga cargado={cargadoGasto}>
