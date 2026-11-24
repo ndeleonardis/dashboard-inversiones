@@ -306,6 +306,82 @@ describe('el gráfico del mes', () => {
     expect(await nombresDeBarras()).toEqual(['Súper, $ 500,00, 100%'])
   })
 
+  describe('filtrar la grilla desde el gráfico', () => {
+    // Dos de Comida en pesos, uno de Comida en dólares y uno de Servicios en pesos.
+    const MEZCLA = [
+      { categoria: 'comida', monto: '300' },
+      { categoria: 'comida', monto: '100' },
+      { categoria: 'comida', monto: '40', moneda: 'USD' },
+      { categoria: 'servicios', monto: '100' },
+    ] as const
+    const barra = (nombre: string) => screen.findByRole('button', { name: new RegExp(`^${nombre},`) })
+    const enLaRuta = (dato: string) => new URLSearchParams(window.location.search).get(dato)
+
+    it('tocar una barra deja en la grilla solo esa categoría en la moneda del gráfico (C98)', async () => {
+      const { repositorio, comida } = await conGastos([...MEZCLA])
+      const { usuario } = abrirApp('/gastos?mes=2026-03', repositorio)
+
+      await usuario.click(await barra('Comida'))
+      expect(await barra('Comida')).toHaveAttribute('aria-pressed', 'true')
+      expect(await barra('Servicios')).toHaveAttribute('aria-pressed', 'false')
+      expect(tarjetas()).toHaveLength(2)
+      for (const tarjeta of tarjetas()) expect(tarjeta).toHaveTextContent(/^Comida\$\s/)
+      expect(enLaRuta('categoria')).toBe(comida.id)
+    })
+
+    it('se lee qué filtro está puesto, y se quita con el botón o tocando de nuevo la barra (C99)', async () => {
+      const { repositorio } = await conGastos([...MEZCLA])
+      const { usuario } = abrirApp('/gastos?mes=2026-03', repositorio)
+
+      await usuario.click(await barra('Comida'))
+      expect(await screen.findByText('Comida, en pesos')).toBeInTheDocument()
+      await usuario.click(screen.getByRole('button', { name: 'Quitar filtro' }))
+      expect(tarjetas()).toHaveLength(4)
+      expect(screen.queryByText('Comida, en pesos')).not.toBeInTheDocument()
+      expect(enLaRuta('categoria')).toBeNull()
+
+      await usuario.click(await barra('Comida'))
+      expect(tarjetas()).toHaveLength(2)
+      await usuario.click(await barra('Comida'))
+      expect(tarjetas()).toHaveLength(4)
+      expect(screen.queryByRole('button', { name: 'Quitar filtro' })).not.toBeInTheDocument()
+    })
+
+    it('cambiar de moneda quita el filtro (C100)', async () => {
+      const { repositorio } = await conGastos([...MEZCLA])
+      const { usuario } = abrirApp('/gastos?mes=2026-03', repositorio)
+
+      await usuario.click(await barra('Comida'))
+      await usuario.click(screen.getByRole('button', { name: 'Dólares' }))
+      expect(await screen.findByRole('button', { name: /^Comida, US\$/ })).toHaveAttribute('aria-pressed', 'false')
+      expect(tarjetas()).toHaveLength(4)
+      expect(enLaRuta('categoria')).toBeNull()
+      expect(enLaRuta('moneda')).toBe('USD')
+    })
+
+    it('cambiar de mes quita el filtro y la moneda elegida (C100)', async () => {
+      const { repositorio } = await conGastos([...MEZCLA, { categoria: 'servicios', monto: '70', fecha: FEBRERO }])
+      const { usuario } = abrirApp('/gastos?mes=2026-03&moneda=USD', repositorio)
+
+      await usuario.click(await barra('Comida'))
+      expect(enLaRuta('categoria')).not.toBeNull()
+      await usuario.click(screen.getByRole('button', { name: 'Mes anterior' }))
+      expect(await barra('Servicios')).toHaveAttribute('aria-pressed', 'false')
+      expect(enLaRuta('mes')).toBe('2026-02')
+      expect(enLaRuta('categoria')).toBeNull()
+      expect(enLaRuta('moneda')).toBeNull()
+    })
+
+    it('una categoría de la dirección sin gastos en el mes se ignora y la grilla queda entera', async () => {
+      const { repositorio, servicios } = await conGastos([{ categoria: 'comida', monto: '300' }, { categoria: 'comida', monto: '50' }])
+      abrirApp(`/gastos?mes=2026-03&categoria=${servicios.id}`, repositorio)
+
+      expect(await barra('Comida')).toHaveAttribute('aria-pressed', 'false')
+      expect(tarjetas()).toHaveLength(2)
+      expect(screen.queryByRole('button', { name: 'Quitar filtro' })).not.toBeInTheDocument()
+    })
+  })
+
   it('si no se pueden leer los gastos, se ve el error de siempre y no hay gráfico', async () => {
     const { repositorio } = await conGastos([{ categoria: 'comida', monto: '500' }])
     vi.spyOn(repositorio, 'listarDelMes').mockRejectedValue(new TypeError('Failed to fetch'))

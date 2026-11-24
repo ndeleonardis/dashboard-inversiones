@@ -6,8 +6,12 @@ import { formatearMes } from '../dominio/formato.ts'
 
 const MES_EN_LA_RUTA = /^\d{4}-(0[1-9]|1[0-2])$/
 
-/** El mes de la dirección, como su primer día, o el mes actual si no hay uno válido. */
-export function useMesDeLaRuta(): [string, (mes: string) => void] {
+/**
+ * El mes de la dirección, como su primer día, o el mes actual si no hay uno
+ * válido. `soltar` son los datos de la dirección que valen para un solo mes y
+ * se borran al cambiarlo, como la categoría elegida en Gastos.
+ */
+export function useMesDeLaRuta({ soltar = [] }: { soltar?: string[] } = {}): [string, (mes: string) => void] {
   const [busqueda, setBusqueda] = useSearchParams()
   const pedido = busqueda.get('mes') ?? ''
   const mes = MES_EN_LA_RUTA.test(pedido) ? `${pedido}-01` : mesActual()
@@ -18,6 +22,7 @@ export function useMesDeLaRuta(): [string, (mes: string) => void] {
       (actual) => {
         const siguiente = new URLSearchParams(actual)
         siguiente.set('mes', nuevo.slice(0, 7))
+        for (const dato of soltar) siguiente.delete(dato)
         return siguiente
       },
       { replace: true },

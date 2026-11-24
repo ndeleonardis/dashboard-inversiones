@@ -1,7 +1,8 @@
 // Gastos: lista de a un mes, alta, edición y baja. Un gasto sin persona es
 // comunitario (C16). Se lee de a un mes, porque la API corta en 1.000 filas.
 // Arriba de la grilla, el reparto del mes por categoría, en una moneda a la vez
-// (C90 a C92). Se calcula con las mismas filas que muestra la grilla.
+// (C90 a C92). Se calcula con las mismas filas que muestra la grilla. Tocar
+// una barra filtra la grilla por esa categoría (C98 a C100).
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
 import { Autoria } from '../../componentes/Autoria.tsx'
 import { Borrar } from '../../componentes/Borrar.tsx'
@@ -17,6 +18,7 @@ import { MENSAJE_NO_SE_ENCONTRO, MENSAJES_DE_COLUMNA } from '../../datos/errores
 import type { Fila } from '../../datos/repositorio.ts'
 import { hoy } from '../../dominio/fechas.ts'
 import { formatearFecha, formatearMes } from '../../dominio/formato.ts'
+import { NOMBRE_DE_MONEDA, type Moneda } from '../../dominio/moneda.ts'
 import { porNombre } from '../../dominio/nombres.ts'
 import { monedaInicial, monedasDelMes, repartoDelMes } from '../../dominio/reparto.ts'
 import { RUTAS, rutaDeGasto, rutaDelMes } from '../../rutas.ts'
@@ -73,25 +75,36 @@ function CamposDeGasto({ personas, tipos }: Catalogos) {
   )
 }
 
-/** Un dato de la dirección (?moneda=USD), sin sumar al historial. Vacío lo borra. */
-function useDatoDeLaRuta(nombre: string): [string | null, (valor: string) => void] {
+/**
+ * La moneda y la categoría elegidas en el gráfico, en la dirección
+ * (?moneda=USD&categoria=…), sin sumar al historial. Valen para un mes: al
+ * cambiarlo se sueltan (C100). Elegir otra moneda también suelta la categoría.
+ */
+function useEleccionDelGrafico() {
   const [busqueda, setBusqueda] = useSearchParams()
-  const cambiar = (valor: string) =>
+  const cambiar = (cambios: Record<string, string>) =>
     setBusqueda(
       (actual) => {
         const siguiente = new URLSearchParams(actual)
-        if (valor) siguiente.set(nombre, valor)
-        else siguiente.delete(nombre)
+        for (const [dato, valor] of Object.entries(cambios)) {
+          if (valor) siguiente.set(dato, valor)
+          else siguiente.delete(dato)
+        }
         return siguiente
       },
       { replace: true },
     )
-  return [busqueda.get(nombre), cambiar]
+  return {
+    monedaPedida: busqueda.get('moneda'),
+    categoriaPedida: busqueda.get('categoria') ?? '',
+    elegirMoneda: (moneda: Moneda) => cambiar({ moneda, categoria: '' }),
+    elegirCategoria: (categoria: string) => cambiar({ categoria }),
+  }
 }
 
 export function ListaDeGastos() {
-  const [mes, cambiarMes] = useMesDeLaRuta()
-  const [monedaPedida, elegirMoneda] = useDatoDeLaRuta('moneda')
+  const [mes, cambiarMes] = useMesDeLaRuta({ soltar: ['moneda', 'categoria'] })
+  const { monedaPedida, categoriaPedida, elegirMoneda, elegirCategoria } = useEleccionDelGrafico()
   const cargado = useListas({ gastos: delMes('gasto', mes), personas: 'persona', tipos: 'tipo_gasto' })
 
   return (
@@ -107,19 +120,34 @@ export function ListaDeGastos() {
           const nombres = new Map(tipos.map((tipo) => [tipo.id, tipo.nombre]))
           const categoria = (g: Fila<'gasto'>) => nombres.get(g.tipo_gasto_id) ?? ''
           const persona = (g: Fila<'gasto'>) => personas.find((p) => p.id === g.persona_id)?.nombre ?? COMUNITARIO
+          const reparto = repartoDelMes(gastos, moneda, nombres)
+          // Una categoría sin barra en el mes (una dirección vieja, o el último
+          // gasto borrado) no filtra: la grilla queda entera.
+          const elegida = reparto.find((parte) => parte.categoriaId === categoriaPedida)
+          // Filtrada, la grilla muestra lo mismo que suma la barra (C98).
+          const visibles = elegida
+            ? gastos.filter((g) => g.tipo_gasto_id === elegida.categoriaId && g.moneda === moneda)
+            : gastos
           return (
             <>
               <RepartoDeGastos
-                reparto={repartoDelMes(gastos, moneda, nombres)}
+                reparto={reparto}
                 moneda={moneda}
                 monedas={monedas}
-                categoria=""
+                categoria={elegida?.categoriaId ?? ''}
                 alElegirMoneda={elegirMoneda}
-                // Filtrar la grilla desde el gráfico llega en T5.
-                alElegirCategoria={() => {}}
+                alElegirCategoria={elegirCategoria}
               />
+              {elegida && (
+                <div className="filtro-puesto">
+                  <p>{`${elegida.nombre}, en ${NOMBRE_DE_MONEDA[moneda].toLowerCase()}`}</p>
+                  <button type="button" className="boton boton-secundario" onClick={() => elegirCategoria('')}>
+                    Quitar filtro
+                  </button>
+                </div>
+              )}
               <ul className="grilla">
-                {masNuevosPrimero(gastos).map((gasto) => (
+                {masNuevosPrimero(visibles).map((gasto) => (
                   <li key={gasto.id}>
                     <Link to={rutaDeGasto(gasto.id)} className="tarjeta tarjeta-enlace">
                       <span className="tarjeta-titulo">{categoria(gasto)}</span>
