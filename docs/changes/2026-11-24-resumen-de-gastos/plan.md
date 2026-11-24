@@ -149,8 +149,8 @@ El stack no cambia. Los tests corren con Vitest: los de dominio solos y los de p
 - **Qué hace.**
   - Las barras en la tinta de la marca (`--color-surface-active`), sobre un riel en el color de superficie, con un mínimo de 4 px. La elegida resalta y las demás bajan de intensidad.
   - El nombre se corta con puntos suspensivos sin tapar el monto.
-  - El selector de moneda reusa el estilo de botones de dos opciones.
-  - En 360 px de ancho no hay desplazamiento de costado. Respeta el tema oscuro con los tokens.
+  - El selector de moneda es una píldora con dos opciones, y la elegida va en negro como en el carrusel de personas. La app no tenía un estilo de dos opciones para reusar.
+  - En 360 px de ancho no hay desplazamiento de costado. Solo usa tokens. La app no tiene tema oscuro, así que no hay uno que respetar.
   - En `DESIGN.md`, un párrafo que describe el gráfico de reparto.
 - **Test.** **Solo navegador** (`verify-after-changes`): ver el gráfico en el celular (360 px) y en la notebook, con un nombre de categoría largo, una categoría de menos del 1% y la barra elegida. La suite completa sigue en verde.
 - **Depende de.** T3.

@@ -600,3 +600,155 @@ a.boton {
   justify-self: start;
   width: fit-content;
 }
+
+/* Gastos: el reparto del mes por categoría, arriba de la grilla (C90). Una
+   tarjeta con el selector de moneda y una barra por categoría. Cada barra es
+   un botón: el nombre y las cifras arriba, el riel abajo. */
+.reparto {
+  display: grid;
+  /* La columna no crece con un nombre largo: así no hay desplazamiento de costado. */
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+  margin-bottom: var(--space-5);
+  padding: var(--space-4);
+  border: 1px solid var(--color-border-highlight);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface-card);
+}
+
+/* Pesos o Dólares: dos opciones en una píldora, la elegida en negro como en el
+   carrusel de personas. */
+.reparto-monedas {
+  display: inline-flex;
+  justify-self: start;
+  gap: var(--space-1);
+  padding: var(--space-1);
+  border-radius: var(--radius-full);
+  background: var(--color-surface-pill);
+}
+
+.reparto-moneda {
+  min-height: 40px;
+  padding-inline: var(--space-4);
+  border: 0;
+  border-radius: var(--radius-full);
+  background: transparent;
+  color: var(--color-text-primary);
+  font-size: 14px;
+  font-weight: var(--font-weight-semibold);
+  cursor: pointer;
+}
+
+.reparto-moneda[aria-pressed='true'] {
+  background: var(--color-surface-active);
+  color: var(--color-text-inverse);
+}
+
+.reparto-moneda-unica {
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-caption);
+  font-weight: var(--font-weight-semibold);
+}
+
+.reparto-lista {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Si el nombre no entra con al menos 9 letras, las cifras bajan a su propio
+   renglón, a la derecha. */
+.reparto-barra {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px var(--space-3);
+  width: 100%;
+  min-height: 44px;
+  padding: var(--space-2);
+  border: 0;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--color-text-primary);
+  text-align: left;
+  cursor: pointer;
+}
+
+.reparto-barra:hover {
+  background: var(--color-surface-card-subtle);
+}
+
+.reparto-barra[aria-pressed='true'] {
+  background: var(--color-surface-card-subtle);
+  box-shadow: inset 0 0 0 2px var(--color-surface-active);
+}
+
+/* Un nombre largo se corta con puntos suspensivos; el monto no se tapa. */
+.reparto-nombre {
+  flex: 1 1 9ch;
+  min-width: 0;
+  overflow: hidden;
+  font-weight: var(--font-weight-semibold);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.reparto-cifras {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.reparto-parte {
+  min-width: 4ch;
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-caption);
+  text-align: right;
+}
+
+.reparto-riel {
+  flex-basis: 100%;
+  height: 8px;
+  border-radius: var(--radius-full);
+  background: var(--color-surface-pill);
+}
+
+/* Una categoría de menos del 1% igual se ve, con 4 px (C97). */
+.reparto-relleno {
+  display: block;
+  min-width: 4px;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--color-surface-active);
+}
+
+/* Con una categoría elegida, las demás barras bajan de intensidad. Los textos
+   quedan iguales, para que se sigan leyendo. */
+.reparto-lista:has([aria-pressed='true']) .reparto-barra[aria-pressed='false'] .reparto-relleno {
+  opacity: 0.35;
+}
+
+/* Arriba de la grilla filtrada: qué filtro hay y cómo quitarlo (C99). */
+.filtro-puesto {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-3);
+  margin-bottom: var(--space-4);
+}
+
+.filtro-puesto p {
+  font-weight: var(--font-weight-semibold);
+}
+
+.filtro-puesto .boton {
+  min-height: 44px;
+  padding-inline: var(--space-4);
+}

@@ -329,6 +329,12 @@ Son tonos oscuros a propósito. El mínimo de accesibilidad para texto chico (WC
 - **Tarjetas de transacciones** muestran los últimos gastos e ingresos.
 - **"Total Balance"** pasa a ser un total por moneda, nunca un único total.
 
+### Gráfico de reparto
+
+> Agregado el 2026-11-24.
+
+Arriba de la grilla de Gastos, una tarjeta muestra en qué se fue la plata del mes. Hay una barra horizontal por categoría, de mayor a menor. Cada barra tiene el nombre y las cifras en un renglón y, abajo, un riel de 8 px en `--color-surface-pill`. El relleno va en la tinta de la marca (`--color-surface-active`), y la categoría más grande ocupa todo el riel. El relleno mide al menos 4 px, así una categoría de menos del 1% igual se ve. El monto y el porcentaje van siempre escritos, con cifras tabulares, y el gráfico se entiende sin el color. Un nombre largo se corta con puntos suspensivos y nunca tapa el monto. Si no entran al menos 9 letras del nombre, las cifras bajan a su propio renglón, a la derecha. Se ve una moneda a la vez. Con las dos monedas en el mes, arriba hay una píldora con Pesos y Dólares, y la elegida va en negro, como en el carrusel. Tocar una barra la marca con un borde negro, y las demás bajan su relleno al 35%. Los textos no cambian, para que se sigan leyendo.
+
 ### Pantallas grandes
 
 > Agregado el 2026-10-26. La guía de arriba es solo para celular, y LemonHouse también se usa desde la notebook.
