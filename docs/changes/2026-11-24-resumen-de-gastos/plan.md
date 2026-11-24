@@ -48,8 +48,8 @@ El stack no cambia. Los tests corren con Vitest: los de dominio solos y los de p
 | **Al cambiar de mes se sueltan `moneda` y `categoria`.** `useMesDeLaRuta` recibe qué datos soltar | Dejarlas. La categoría del mes anterior puede no existir en el nuevo, y la moneda tiene que volver a elegirse según C92 |
 | **Una moneda o categoría de la dirección que no está en el reparto del mes se ignora.** La moneda vuelve a la inicial y la grilla queda sin filtro | Mostrar un aviso. Pasa solo con una dirección vieja o al borrar el último gasto de la categoría, y la spec pide quitar el filtro (sección 7) |
 | **Las barras son botones de HTML con el ancho por estilo**, no un dibujo SVG | Un SVG como el de Pesaje. Un botón ya se toca, se enfoca con el teclado, anuncia `aria-pressed` y deja el nombre largo cortarse con puntos suspensivos. Las barras horizontales no necesitan ejes |
-| **El largo de la barra es relativo a la categoría más grande**, que ocupa todo el ancho. El porcentaje escrito es sobre el total del mes | Largo relativo al total. Con una categoría al 38 % la barra más larga no llegaría ni a la mitad, y las chicas casi no se verían |
-| **El porcentaje va sin decimales** ("38 %"), y entre 0 y 1 % dice "menos de 1 %" | Un decimal. Con montos al lado no suma información, y ocupa lugar en el celular |
+| **El largo de la barra es relativo a la categoría más grande**, que ocupa todo el ancho. El porcentaje escrito es sobre el total del mes | Largo relativo al total. Con una categoría al 38% la barra más larga no llegaría ni a la mitad, y las chicas casi no se verían |
+| **El porcentaje va sin decimales y sin espacio** ("38%"), como el rendimiento ("+12,5%"), y entre 0 y 1% dice "menos de 1%" | Un decimal. Con montos al lado no suma información, y ocupa lugar en el celular |
 | **Empate en el total: se ordena por nombre de categoría** | Dejarlo al orden de lectura. Cambiaría de una carga a otra y rompería los tests |
 | **"Volver a Gastos" desde el detalle lleva al mes del gasto** (C101). El filtro no se mantiene | Mantener el filtro. La spec lo deja abierto, y llevarlo pide pasar la dirección completa al detalle. Con el botón de atrás del navegador el filtro igual se conserva, porque va en la dirección |
 
@@ -57,7 +57,7 @@ El stack no cambia. Los tests corren con Vitest: los de dominio solos y los de p
 
 | Regla | Guarda en este cambio |
 |---|---|
-| 1. Español | Los textos nuevos ("Moneda del gráfico", "menos de 1 %", "Quitar filtro") van en la pantalla. Los tests de pantalla los buscan por su texto en español (T3 a T6) |
+| 1. Español | Los textos nuevos ("Moneda del gráfico", "menos de 1%", "Quitar filtro") van en la pantalla. Los tests de pantalla los buscan por su texto en español (T3 a T6) |
 | 2. Nunca sumar pesos con dólares | `repartoDelMes` pide la moneda como `Moneda` y solo suma las filas de esa moneda. Tipo de dato y test de T1 con un mes mezclado: el total de pesos no cambia al sumar un gasto en dólares. El componente recibe una sola moneda y todo monto pasa por `Monto` (T3). Test de pantalla de T4: con el selector en Pesos no aparece ningún "US$" en el gráfico |
 | 3. Datos reales solo en la base | No hay semillas ni datos nuevos. Siguen las guardas de `tests/repo/guardas.test.ts` |
 | 4. Toda operación tiene cuenta | No aplica. El cambio no toca operaciones |
@@ -86,8 +86,8 @@ El stack no cambia. Los tests corren con Vitest: los de dominio solos y los de p
 ### T2. El porcentaje de una parte
 
 - **Archivo.** `src/dominio/formato.ts` y `formato.test.ts`.
-- **Qué hace.** `formatearParte(fraccion)`: sin signo y sin decimales ("38 %"). Si es mayor que 0 y menor que 0,01, devuelve "menos de 1 %". Uno entero da "100 %".
-- **Test.** C90 (0,38 da "38 %" y 1 da "100 %") y C97 (0,004 da "menos de 1 %", 0,005 no da "1 %" sino "menos de 1 %", 0,01 da "1 %").
+- **Qué hace.** `formatearParte(fraccion)`: sin signo y sin decimales ("38%"). Si es mayor que 0 y menor que 0,01, devuelve "menos de 1%". Uno entero da "100%".
+- **Test.** C90 (0,38 da "38%" y 1 da "100%") y C97 (0,004 da "menos de 1%", 0,005 no da "1%" sino "menos de 1%", 0,01 da "1%").
 - **Depende de.** Nada.
 
 ### T3. El componente del gráfico
@@ -98,10 +98,10 @@ El stack no cambia. Los tests corren con Vitest: los de dominio solos y los de p
   - Una lista de botones, una por categoría, con el nombre, el `Monto` y `formatearParte`. Debajo de cada texto, la barra, con el ancho relativo a la mayor y un mínimo visible. La elegida lleva `aria-pressed="true"`.
   - Tocar la barra elegida avisa `alElegirCategoria('')`, para quitar el filtro.
 - **Test.**
-  - C90: con tres categorías, los botones salen en orden y cada uno tiene nombre, "$ …" y "… %".
+  - C90: con tres categorías, los botones salen en orden y cada uno tiene nombre, "$ …" y "…%".
   - C91: con dos monedas aparece el grupo de Pesos y Dólares, y tocar Dólares avisa `USD`. En pesos, ningún texto del gráfico dice "US$".
   - C92: con una sola moneda no hay botones de moneda y se lee "En dólares".
-  - C97: una categoría de 0,4 % dice "menos de 1 %" y su barra tiene ancho mayor que cero.
+  - C97: una categoría de 0,4% dice "menos de 1%" y su barra tiene ancho mayor que cero.
   - C98 y C99: tocar una barra avisa su id, y tocar la elegida avisa `''`.
 - **Depende de.** T1 y T2.
 
@@ -152,28 +152,28 @@ El stack no cambia. Los tests corren con Vitest: los de dominio solos y los de p
   - El selector de moneda reusa el estilo de botones de dos opciones.
   - En 360 px de ancho no hay desplazamiento de costado. Respeta el tema oscuro con los tokens.
   - En `DESIGN.md`, un párrafo que describe el gráfico de reparto.
-- **Test.** **Solo navegador** (`verify-after-changes`): ver el gráfico en el celular (360 px) y en la notebook, con un nombre de categoría largo, una categoría de menos del 1 % y la barra elegida. La suite completa sigue en verde.
+- **Test.** **Solo navegador** (`verify-after-changes`): ver el gráfico en el celular (360 px) y en la notebook, con un nombre de categoría largo, una categoría de menos del 1% y la barra elegida. La suite completa sigue en verde.
 - **Depende de.** T3.
 
 ## 8. Cobertura
 
 | Criterio | Tarea | Test |
 |---|---|---|
-| C90 (P0) | T1, T2, T3, T4 | Reparto ordenado y exacto. "38 %". Barras con nombre, monto y porcentaje. Las dos barras en la pantalla |
+| C90 (P0) | T1, T2, T3, T4 | Reparto ordenado y exacto. "38%". Barras con nombre, monto y porcentaje. Las dos barras en la pantalla |
 | C91 (P0) | T1, T3, T4 | Un mes mezclado no suma dólares en pesos. El selector cambia de moneda. Ningún "US$" con Pesos elegido |
 | C92 (P1) | T1, T3, T4 | `monedaInicial`. Una sola moneda, sin botones y con "En dólares". Mes solo en dólares arranca en Dólares |
 | C93 (P0) | T4 | Mes sin gastos, sin gráfico y con el mensaje de siempre |
 | C94 (P0) | T4 | Cambiar de mes cambia los totales |
 | C95 (P0) | T4 | Editar y borrar cambian los totales |
 | C96 (P1) | T1, T4 | La barra lleva el nombre nuevo |
-| C97 (P1) | T2, T3 | "menos de 1 %" y la barra con ancho. Que se vea finita: **solo navegador** (T7) |
+| C97 (P1) | T2, T3 | "menos de 1%" y la barra con ancho. Que se vea finita: **solo navegador** (T7) |
 | C98 (P1) | T3, T5 | Tocar una barra filtra por categoría y moneda, y la barra queda elegida |
 | C99 (P1) | T3, T5 | El texto del filtro, "Quitar filtro" y volver a tocar la barra |
 | C100 (P1) | T5 | Cambiar de mes o de moneda quita el filtro |
 | C101 (P1) | T6 | "Volver a Gastos" lleva al mes del gasto |
 | C102 (P2) | No se construye | `repartoDelMes` agrupa filas con monto y moneda por una clave. Sirve igual para lo invertido por tipo |
 | C103 (P2) | No se construye | `repartoDelMes` recibe las filas ya elegidas, así que un filtro por persona se arma antes sin tocarla |
-| Sección 7: una sola categoría | T1, T2 | Fracción 1, que se lee "100 %" |
+| Sección 7: una sola categoría | T1, T2 | Fracción 1, que se lee "100%" |
 | Sección 7: porcentajes que no suman 100 | No aplica | Se acepta. Cada porcentaje es el de su categoría |
 | Sección 7: error de lectura | T4 | Lectura que falla, sin gráfico |
 | Sección 7: categoría del filtro sin gastos | T5 | Dirección con una categoría sin gastos, grilla entera |

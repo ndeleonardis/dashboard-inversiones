@@ -6,6 +6,7 @@ import {
   formatearMes,
   formatearMomento,
   formatearMonto,
+  formatearParte,
   formatearPorcentaje,
   formatearPrecio,
   formatearVariacion,
@@ -47,6 +48,24 @@ describe('precios unitarios', () => {
   it('con menos de 2 decimales salen como un monto', () => {
     expect(sinEspacioDuro(formatearPrecio('1500', 'ARS'))).toBe('$ 1.500,00')
     expect(sinEspacioDuro(formatearPrecio('102.5', 'USD'))).toBe('US$ 102,50')
+  })
+})
+
+describe('la parte de cada categoría en el reparto (C90, C97)', () => {
+  it('sale sin signo y sin decimales', () => {
+    expect(formatearParte(0.38)).toBe('38%')
+    expect(formatearParte(0.384)).toBe('38%')
+    expect(formatearParte(1)).toBe('100%')
+  })
+
+  it('una parte de menos del 1% no dice 0% ni 1%', () => {
+    expect(formatearParte(0.004)).toBe('menos de 1%')
+    expect(formatearParte(0.005)).toBe('menos de 1%')
+    expect(formatearParte(0.0099)).toBe('menos de 1%')
+  })
+
+  it('desde el 1% se escribe el número', () => {
+    expect(formatearParte(0.01)).toBe('1%')
   })
 })
 

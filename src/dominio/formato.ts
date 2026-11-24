@@ -50,7 +50,19 @@ export function formatearPorcentaje(fraccion: Numero): string {
   return formatoDePorcentaje.format(comoNumero(fraccion))
 }
 
-const formatoDePeso = new Intl.NumberFormat('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+const formatoDeParte = new Intl.NumberFormat('es-AR', { style: 'percent', maximumFractionDigits: 0 })
+
+/**
+ * La parte de una categoría en el reparto del mes, sin signo ni decimales:
+ * 0,38 → "38%" (C90). Por debajo del 1% dice "menos de 1%", para no mostrar
+ * "0%" ni redondear a "1%" algo que no llega (C97).
+ */
+export function formatearParte(fraccion: number): string {
+  if (fraccion > 0 && fraccion < 0.01) return 'menos de 1%'
+  return formatoDeParte.format(fraccion)
+}
+
+const formatoDePeso =new Intl.NumberFormat('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 const formatoDeVariacionDePeso = new Intl.NumberFormat('es-AR', {
   minimumFractionDigits: 2,
   maximumFractionDigits: 2,

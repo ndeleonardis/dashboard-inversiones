@@ -52,7 +52,7 @@ Hoy la pantalla de Gastos es una grilla de tarjetas, una por gasto. Para saber c
 - **C94 (P0) AGREGA.** DADO el gráfico de un mes, CUANDO se elige otro mes con el selector de mes, ENTONCES el gráfico muestra los gastos de ese mes.
 - **C95 (P0) AGREGA.** DADO un gasto del mes, CUANDO se carga, se edita (monto, moneda, categoría o fecha) o se borra, ENTONCES al volver a Gastos el gráfico lo refleja sin ningún paso extra.
 - **C96 (P1) AGREGA.** DADO una categoría renombrada, CUANDO se mira el gráfico, ENTONCES la barra lleva el nombre nuevo (como en C20).
-- **C97 (P1) AGREGA.** DADO una categoría que pesa menos del 1 % del mes, CUANDO se mira su barra, ENTONCES el porcentaje dice "menos de 1 %" en lugar de "0 %", y la barra se ve aunque sea finita.
+- **C97 (P1) AGREGA.** DADO una categoría que pesa menos del 1% del mes, CUANDO se mira su barra, ENTONCES el porcentaje dice "menos de 1%" en lugar de "0%", y la barra se ve aunque sea finita.
 
 ### Filtrar la grilla desde el gráfico
 
@@ -71,9 +71,9 @@ Hoy la pantalla de Gastos es una grilla de tarjetas, una por gasto. Para saber c
 | Caso | Qué pasa |
 |---|---|
 | Mes con gastos solo en dólares | El gráfico arranca en Dólares y no aparece el selector (C92). No se muestra un gráfico vacío de pesos |
-| Una sola categoría en el mes | Una barra al 100 % |
+| Una sola categoría en el mes | Una barra al 100% |
 | Porcentajes redondeados que no suman 100 | Se acepta. Cada porcentaje es el de su categoría, y el monto exacto está al lado |
-| Categoría de menos del 1 % | Dice "menos de 1 %" y la barra se ve (C97). No desaparece ni dice 0 % |
+| Categoría de menos del 1% | Dice "menos de 1%" y la barra se ve (C97). No desaparece ni dice 0% |
 | Nombres de categoría largos | El nombre se lee entero o se corta con puntos suspensivos sin tapar el monto. En el celular entra sin desplazar la pantalla de costado |
 | Error al leer los gastos del mes | Se ve el mismo error que hoy muestra la grilla. No se dibuja un gráfico vacío ni con ceros |
 | Filtro puesto y se borra el último gasto de esa categoría | Al volver, la categoría ya no tiene barra, así que el filtro se quita y la grilla muestra todo el mes |
