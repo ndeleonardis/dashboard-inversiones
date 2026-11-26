@@ -15,6 +15,8 @@
 > Actualizada el 2026-11-03 al cerrar el cambio `docs/changes/2026-11-03-pesaje/`: Pesaje, un módulo opcional fuera de lo financiero (C43 a C62). Se suman las decisiones de la verificación (C50, C54 y C56).
 >
 > Actualizada el 2026-11-13 al cerrar el cambio `docs/changes/2026-11-13-instrumento-en-la-operacion/`: el instrumento se elige por su tipo y uno nuevo se carga en la misma operación (C76 a C89). C76 reemplaza a C11, C80 y C88 a C8, C81 a C9 y C82 a C10.
+>
+> Actualizada el 2026-11-26 al cerrar el cambio `docs/changes/2026-11-24-resumen-de-gastos/`: en Gastos, el reparto del mes por categoría arriba de la grilla, de a una moneda, y tocar una barra filtra la grilla (C90 a C101). Se suman C104, pedido al verificar, y las decisiones de la verificación (C90, C97 y C101). C102 y C103 van a "Futuro". Adelanta una parte de la v3 ("Gráficos").
 
 ## 1. Overview
 
@@ -50,6 +52,7 @@ Hoy los gastos están en una planilla o en la cabeza, las inversiones repartidas
 - Instalar la app en el celular desde el navegador, y usarla también desde la notebook.
 - Una página de privacidad pública, que Google pide para publicar el login.
 - Pesaje, un módulo opcional y apagado por defecto: la lista de quiénes se pesan con su objetivo, la carga semanal de todos juntos, la tabla con la variación y el gráfico de cada uno (cambio del 2026-11-03).
+- En Gastos, el reparto del mes por categoría: barras horizontales de mayor a menor, con monto y porcentaje, de a una moneda con un selector Pesos / Dólares. Tocar una barra filtra la grilla por esa categoría (cambio del 2026-11-24).
 - Valor actual de cada posición, en la moneda del instrumento y con la fecha del valor, con la conversión de los FCI (cada mil cuotapartes) y de las ON (cada 100 de valor nominal). "Sin precio" cuando no hay valor conocido. Valor actual de lo invertido, por persona y del grupo, y el rendimiento (cambio del 2026-11-03).
 
 ### Queda fuera
@@ -60,7 +63,13 @@ Hoy los gastos están en una planilla o en la cabeza, las inversiones repartidas
 | Valores de acciones, CEDEAR, ON, ETF y cripto desde sus fuentes | Va en otros cambios, de a una fuente por vez |
 | Cargar o corregir un valor a mano desde la app | Poco impacto y riesgoso. Un valor escrito a mano puede quedar viejo o inventado sin que se note. Los valores vienen solo de las fuentes |
 | Comprar un FCI por monto y que la app calcule las cuotapartes | Descartado el 2026-11-03. La compra se carga con los datos del comprobante del banco, que es el dato real |
-| Historia del valor y gráficos | Va en otra versión (v3) |
+| Historia del valor y los demás gráficos | Va en otra versión (v3). El reparto de los gastos del mes se adelantó en el cambio del 2026-11-24 |
+| Reparto de las inversiones (por tipo, cuenta o persona) | Va en otro cambio, con o después del precio de los FCI, para no mostrar huecos de "sin precio" (C102) |
+| Evolución de los gastos a lo largo de los meses | Poco impacto ahora. La pregunta es en qué se fue la plata del mes |
+| Filtrar el gráfico de gastos o la grilla por persona | Poco impacto. El gráfico muestra todo el grupo, igual que la grilla (C103) |
+| El gráfico de gastos en el Resumen | No se pidió. El Resumen ya muestra el total del mes |
+| Juntar las categorías chicas del gráfico en "el resto" | Se confunde con la categoría "otros", y con barras horizontales entran todas |
+| Presupuesto por categoría o alertas de gasto | Va en otra versión. No hay presupuestos cargados |
 | Rentas, dividendos y amortizaciones en el rendimiento | Va en otra versión. Siguen sin poder cargarse (C30) |
 | Importar el Excel o resúmenes bancarios | Poco impacto. La carga inicial es de una vez y a mano alcanza |
 | Anular con contra-asientos | Muy complejo para la v1. Editar y borrar cubre la corrección |
@@ -156,6 +165,25 @@ Desde el 2026-11-13 un instrumento nace en la compra de uno nuevo (C80). En Inst
 - **C19 (P0).** DADO un gasto o ingreso cargado, CUANDO se edita o se borra, ENTONCES el resumen del mes refleja el cambio.
 - **C20 (P1).** DADO un usuario, CUANDO agrega o renombra una categoría de gastos o ingresos, ENTONCES queda disponible para las cargas siguientes y las cargas anteriores muestran el nombre nuevo.
 
+### Gráfico de gastos (cambio del 2026-11-24)
+
+- **C90 (P0).** DADO un mes con gastos, CUANDO se abre Gastos, ENTONCES arriba de la grilla se ve una barra por cada categoría con gastos en ese mes y en la moneda elegida, ordenadas de mayor a menor. Cada barra muestra el nombre de la categoría, el total con su moneda y sus centavos, como en el resto de la app (`$ 320.000,00` o `US$ 150,00`) y el porcentaje sobre el total del mes en esa moneda. Los montos llevan centavos como en el resto de la app. Decidido el 2026-11-24, al verificar.
+- **C91 (P0).** DADO un mes con gastos en pesos y en dólares, CUANDO se mira el gráfico, ENTONCES muestra una sola moneda, y un selector Pesos / Dólares permite cambiarla. Ninguna barra, monto ni porcentaje mezcla las dos monedas.
+- **C92 (P1).** DADO un mes, CUANDO se abre Gastos, ENTONCES el gráfico arranca en Pesos si hay gastos en pesos, y si no en Dólares. Si el mes tiene gastos en una sola moneda, el selector no aparece y se ve cuál es la moneda del gráfico.
+- **C93 (P0).** DADO un mes sin gastos, CUANDO se abre Gastos, ENTONCES no hay gráfico ni selector, y se ve el mensaje de siempre ("No hay gastos en noviembre de 2026.").
+- **C94 (P0).** DADO el gráfico de un mes, CUANDO se elige otro mes con el selector de mes, ENTONCES el gráfico muestra los gastos de ese mes.
+- **C95 (P0).** DADO un gasto del mes, CUANDO se carga, se edita (monto, moneda, categoría o fecha) o se borra, ENTONCES al volver a Gastos el gráfico lo refleja sin ningún paso extra.
+- **C96 (P1).** DADO una categoría renombrada, CUANDO se mira el gráfico, ENTONCES la barra lleva el nombre nuevo (como en C20).
+- **C97 (P1).** DADO una categoría que pesa menos del 1% del mes, CUANDO se mira su barra, ENTONCES el porcentaje dice "menos de 1%" en lugar de "0%", y la barra se ve aunque sea finita. Del otro lado, una categoría de más del 99% que no es la única del mes dice "más de 99%", nunca "100%". Decidido el 2026-11-26, en la revisión de código.
+
+Filtrar la grilla desde el gráfico:
+
+- **C98 (P1).** DADO el gráfico de un mes, CUANDO se toca la barra de una categoría, ENTONCES la grilla muestra solo los gastos de esa categoría en la moneda del gráfico, y la barra queda marcada como elegida. La suma de esas tarjetas es el total de la barra.
+- **C99 (P1).** DADO la grilla filtrada, CUANDO se mira arriba de la grilla, ENTONCES se lee qué filtro está puesto ("Súper, en pesos") y hay una forma de quitarlo. Tocar otra vez la misma barra también lo quita. Sin filtro, la grilla muestra todos los gastos del mes, como hoy.
+- **C100 (P1).** DADO la grilla filtrada, CUANDO se cambia de mes o de moneda, ENTONCES el filtro se quita y la grilla vuelve a mostrar todos los gastos del mes.
+- **C101 (P1).** DADO la grilla filtrada, CUANDO se entra a un gasto y se vuelve a la lista, ENTONCES se vuelve al mismo mes, sin el filtro. Con el botón de atrás del navegador o del celular, el filtro se conserva. Decidido el 2026-11-24, al verificar.
+- **C104 (P1).** DADO Gastos de un mes, CUANDO se toca "Nuevo gasto" y se vuelve con "Volver a Gastos" sin guardar, ENTONCES se vuelve al mismo mes. Desde la barra flotante no hay mes elegido, y se vuelve al mes actual. Se sumó al verificar (2026-11-26), a pedido de Noelia.
+
 ### Resumen
 
 - **C21 (P0).** DADO ingresos y gastos de un mes, CUANDO se abre el resumen, ENTONCES el bloque del mes muestra para el grupo ingresos, gastos y lo que queda para invertir (ingresos menos gastos), por separado en pesos y en dólares.
@@ -227,6 +255,8 @@ Pesaje no es parte del propósito financiero. Es un registro semanal del peso de
 
 - **C30 (P2).** El diseño permite sumar rentas, dividendos y amortizaciones como tipos de operación.
 - **C31 (P2).** El diseño permite pasar a cuentas compartidas como describe `docs/modelo-de-datos.md`.
+- **C102 (P2).** DADO lo invertido, CUANDO se mira su reparto, ENTONCES se ve cuánto hay por tipo de instrumento, por moneda. Se define en otro cambio; este no debe impedirlo.
+- **C103 (P2).** DADO el gráfico de Gastos, CUANDO se elige una persona, ENTONCES muestra sus gastos propios y los comunitarios, con la misma cuenta que C25. Este cambio no debe impedirlo.
 
 ## 7. Posibles errores y mitigaciones
 
@@ -261,6 +291,14 @@ Pesaje no es parte del propósito financiero. Es un registro semanal del peso de
 | Un precio llega con fecha posterior a hoy (por ejemplo, el año mal escrito) | Se rechaza la corrida entera, así el error se nota y no tapa los precios correctos. Decidido el 2026-11-03, en la revisión de código |
 | Confundir el valor cada mil cuotapartes con el de una cuotaparte | Criterio C35 con su ejemplo. Un error así multiplica el valor por mil y se vería enseguida |
 | Posición vendida por completo | No aparece, aunque su instrumento tenga precio |
+| Gráfico de gastos: mes con gastos solo en dólares | Arranca en Dólares y no aparece el selector (C92). No se muestra un gráfico vacío de pesos |
+| Gráfico de gastos: una sola categoría en el mes | Una barra al 100%. Es el único caso que dice "100%" (C97) |
+| Gráfico de gastos: porcentajes redondeados que no suman 100 | Se acepta. Cada porcentaje es el de su categoría, y el monto exacto está al lado |
+| Gráfico de gastos: categoría de menos del 1% o de más del 99% | Dice "menos de 1%" o "más de 99%", y la barra chica se ve con al menos 4 px (C97) |
+| Gráfico de gastos: nombres de categoría largos | Se cortan con puntos suspensivos sin tapar el monto. Si no entra el nombre, las cifras bajan a su propio renglón. En el celular no hay desplazamiento de costado |
+| Gráfico de gastos: error al leer los gastos del mes | El mismo error de la grilla. No se dibuja un gráfico vacío ni con ceros |
+| Gráfico de gastos: filtro puesto y se borra el último gasto de esa categoría | La categoría ya no tiene barra, así que no filtra y la grilla muestra todo el mes |
+| Gráfico de gastos: quien no ve colores | El monto y el porcentaje de cada barra están escritos |
 | Pesaje: se escribe el peso con punto en vez de coma (57.3) | Se toma igual que con coma. Nunca se guarda un peso distinto del que se quiso escribir |
 | Pesaje: se escribe en gramos por error (4350 para un gato) | Supera los 300 kg y no se guarda (C51) |
 | Pesaje: alguien no se pesó esa semana | Su renglón queda vacío y no se guarda nada para él (C50). En el gráfico no aparece como cero (C58) |
