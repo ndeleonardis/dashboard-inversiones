@@ -52,7 +52,7 @@ Hoy la pantalla de Gastos es una grilla de tarjetas, una por gasto. Para saber c
 - **C94 (P0) AGREGA.** DADO el gráfico de un mes, CUANDO se elige otro mes con el selector de mes, ENTONCES el gráfico muestra los gastos de ese mes.
 - **C95 (P0) AGREGA.** DADO un gasto del mes, CUANDO se carga, se edita (monto, moneda, categoría o fecha) o se borra, ENTONCES al volver a Gastos el gráfico lo refleja sin ningún paso extra.
 - **C96 (P1) AGREGA.** DADO una categoría renombrada, CUANDO se mira el gráfico, ENTONCES la barra lleva el nombre nuevo (como en C20).
-- **C97 (P1) AGREGA.** DADO una categoría que pesa menos del 1% del mes, CUANDO se mira su barra, ENTONCES el porcentaje dice "menos de 1%" en lugar de "0%", y la barra se ve aunque sea finita.
+- **C97 (P1) AGREGA.** DADO una categoría que pesa menos del 1% del mes, CUANDO se mira su barra, ENTONCES el porcentaje dice "menos de 1%" en lugar de "0%", y la barra se ve aunque sea finita. Del otro lado, una categoría de más del 99% que no es la única del mes dice "más de 99%", nunca "100%".
 
 ### Filtrar la grilla desde el gráfico
 
@@ -60,6 +60,7 @@ Hoy la pantalla de Gastos es una grilla de tarjetas, una por gasto. Para saber c
 - **C99 (P1) AGREGA.** DADO la grilla filtrada, CUANDO se mira arriba de la grilla, ENTONCES se lee qué filtro está puesto ("Súper, en pesos") y hay una forma de quitarlo. Tocar otra vez la misma barra también lo quita. Sin filtro, la grilla muestra todos los gastos del mes, como hoy.
 - **C100 (P1) AGREGA.** DADO la grilla filtrada, CUANDO se cambia de mes o de moneda, ENTONCES el filtro se quita y la grilla vuelve a mostrar todos los gastos del mes.
 - **C101 (P1) AGREGA.** DADO la grilla filtrada, CUANDO se entra a un gasto y se vuelve a la lista, ENTONCES se vuelve al mismo mes, sin el filtro. Con el botón de atrás del navegador o del celular, el filtro se conserva.
+- **C104 (P1) AGREGA.** DADO Gastos de un mes, CUANDO se toca "Nuevo gasto" y se vuelve con "Volver a Gastos" sin guardar, ENTONCES se vuelve al mismo mes. Desde la barra flotante no hay mes elegido, y se vuelve al mes actual. Se sumó al verificar (2026-11-26), a pedido de Noelia.
 
 ### Futuro
 
@@ -86,4 +87,5 @@ Ninguna.
 ### Decisiones al verificar (2026-11-24)
 
 - **Montos con centavos.** Los ejemplos de C90 decían `$ 320.000` y `US$ 150`. El gráfico muestra los centavos como el resto de la app, y Noelia decidió que manda el código.
+- **"más de 99%" (C97).** El /code-review mostró que una categoría de 99,5% o más decía "100%" al lado de otra con "menos de 1%". Noelia eligió "más de 99%", simétrico a "menos de 1%".
 - **El filtro al volver de un gasto (C101).** La pregunta abierta se cerró: "Volver a Gastos" lleva al mes del gasto sin el filtro, y el botón de atrás lo conserva porque va en la dirección.

@@ -3,7 +3,8 @@
 // Arriba de la grilla, el reparto del mes por categoría, en una moneda a la vez
 // (C90 a C92). Se calcula con las mismas filas que muestra la grilla. Tocar
 // una barra filtra la grilla por esa categoría (C98 a C100). Desde un gasto,
-// "Volver a Gastos" lleva al mes de ese gasto (C101).
+// "Volver a Gastos" lleva al mes de ese gasto (C101), y desde Nuevo gasto, al
+// mes que se estaba mirando (C104).
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
 import { Autoria } from '../../componentes/Autoria.tsx'
 import { Borrar } from '../../componentes/Borrar.tsx'
@@ -110,7 +111,8 @@ export function ListaDeGastos() {
 
   return (
     <>
-      <Encabezado titulo="Gastos" accion={{ a: RUTAS.gastoNuevo, texto: 'Nuevo gasto' }} />
+      {/* El mes viaja a Nuevo gasto, para volver a él sin guardar (C104). */}
+      <Encabezado titulo="Gastos" accion={{ a: rutaDelMes(RUTAS.gastoNuevo, mes), texto: 'Nuevo gasto' }} />
       <SelectorDeMes mes={mes} alCambiar={cambiarMes} />
       <Carga cargado={cargado}>
         {({ gastos, personas, tipos }) => {
@@ -173,10 +175,13 @@ export function NuevoGasto() {
   const cargado = useListas({ personas: 'persona', tipos: 'tipo_gasto' })
   const { crear } = useCambios()
   const navegar = useNavigate()
+  // Volver lleva al mes que se estaba mirando en Gastos (C104). Desde la barra
+  // flotante no hay mes en la dirección, y es el actual.
+  const [mes] = useMesDeLaRuta()
 
   return (
     <>
-      <Encabezado titulo="Nuevo gasto" volver={volverALaLista} />
+      <Encabezado titulo="Nuevo gasto" volver={{ ...volverALaLista, a: rutaDelMes(RUTAS.gastos, mes) }} />
       <Carga cargado={cargado}>
         {(catalogos) => (
           <Formulario

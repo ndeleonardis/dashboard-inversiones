@@ -393,6 +393,16 @@ describe('el gráfico del mes', () => {
     expect(window.location.search).toBe('?mes=2026-03')
   })
 
+  it('"Volver a Gastos" desde Nuevo gasto lleva al mes que se estaba mirando (C104)', async () => {
+    const { repositorio } = await conGastos([{ categoria: 'comida', monto: '500' }])
+    const { usuario } = abrirApp('/gastos?mes=2026-03', repositorio)
+
+    await usuario.click(await screen.findByRole('link', { name: 'Nuevo gasto' }))
+    await usuario.click(await screen.findByRole('link', { name: 'Volver a Gastos' }))
+    expect(await nombresDeBarras()).toEqual(['Comida, $ 500,00, 100%'])
+    expect(window.location.search).toBe('?mes=2026-03')
+  })
+
   it('si no se pueden leer los gastos, se ve el error de siempre y no hay gráfico', async () => {
     const { repositorio } = await conGastos([{ categoria: 'comida', monto: '500' }])
     vi.spyOn(repositorio, 'listarDelMes').mockRejectedValue(new TypeError('Failed to fetch'))

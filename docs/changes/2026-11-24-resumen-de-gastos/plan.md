@@ -87,7 +87,7 @@ El stack no cambia. Los tests corren con Vitest: los de dominio solos y los de p
 
 - **Archivo.** `src/dominio/formato.ts` y `formato.test.ts`.
 - **Qué hace.** `formatearParte(fraccion)`: sin signo y sin decimales ("38%"). Si es mayor que 0 y menor que 0,01, devuelve "menos de 1%". Uno entero da "100%".
-- **Test.** C90 (0,38 da "38%" y 1 da "100%") y C97 (0,004 da "menos de 1%", 0,005 no da "1%" sino "menos de 1%", 0,01 da "1%").
+- **Test.** C90 (0,38 da "38%" y 1 da "100%") y C97 (0,004 da "menos de 1%", 0,005 no da "1%" sino "menos de 1%", 0,01 da "1%"). Agregado al verificar: 0,995 y 0,999 dan "más de 99%", 0,994 da "99%" y 1 da "100%".
 - **Depende de.** Nada.
 
 ### T3. El componente del gráfico
@@ -155,6 +155,15 @@ El stack no cambia. Los tests corren con Vitest: los de dominio solos y los de p
 - **Test.** **Solo navegador** (`verify-after-changes`): ver el gráfico en el celular (360 px) y en la notebook, con un nombre de categoría largo, una categoría de menos del 1% y la barra elegida. La suite completa sigue en verde.
 - **Depende de.** T3.
 
+### T8. Volver desde Nuevo gasto al mes que se miraba
+
+> Agregada al verificar (2026-11-26). El /code-review lo marcó como previo al cambio, y Noelia pidió sumarlo.
+
+- **Archivo.** `src/pantallas/gastos/Gastos.tsx`.
+- **Qué hace.** El enlace "Nuevo gasto" de la lista lleva el mes (`/gastos/nuevo?mes=2026-03`). `NuevoGasto` lee ese mes con `useMesDeLaRuta` y "Volver a Gastos" va a `rutaDelMes(RUTAS.gastos, mes)`. Desde la barra flotante no hay mes y va al actual.
+- **Test.** C104: desde Gastos de marzo de 2026, "Nuevo gasto" y después "Volver a Gastos" llevan a `?mes=2026-03` con el gráfico de ese mes.
+- **Depende de.** Nada.
+
 ## 8. Cobertura
 
 | Criterio | Tarea | Test |
@@ -171,6 +180,7 @@ El stack no cambia. Los tests corren con Vitest: los de dominio solos y los de p
 | C99 (P1) | T3, T5 | El texto del filtro, "Quitar filtro" y volver a tocar la barra |
 | C100 (P1) | T5 | Cambiar de mes o de moneda quita el filtro |
 | C101 (P1) | T6 | "Volver a Gastos" lleva al mes del gasto |
+| C104 (P1) | T8 | "Volver a Gastos" desde Nuevo gasto lleva al mes que se miraba |
 | C102 (P2) | No se construye | `repartoDelMes` agrupa filas con monto y moneda por una clave. Sirve igual para lo invertido por tipo |
 | C103 (P2) | No se construye | `repartoDelMes` recibe las filas ya elegidas, así que un filtro por persona se arma antes sin tocarla |
 | Sección 7: una sola categoría | T1, T2 | Fracción 1, que se lee "100%" |
