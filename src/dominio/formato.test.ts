@@ -67,6 +67,13 @@ describe('la parte de cada categoría en el reparto (C90, C97)', () => {
   it('desde el 1% se escribe el número', () => {
     expect(formatearParte(0.01)).toBe('1%')
   })
+
+  it('una parte de más del 99% que no es todo el mes no dice 100% (C97)', () => {
+    expect(formatearParte(0.995)).toBe('más de 99%')
+    expect(formatearParte(0.999)).toBe('más de 99%')
+    expect(formatearParte(0.994)).toBe('99%')
+    expect(formatearParte(1)).toBe('100%')
+  })
 })
 
 describe('rendimiento (C42)', () => {

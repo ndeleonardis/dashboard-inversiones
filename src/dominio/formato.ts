@@ -55,14 +55,16 @@ const formatoDeParte = new Intl.NumberFormat('es-AR', { style: 'percent', maximu
 /**
  * La parte de una categoría en el reparto del mes, sin signo ni decimales:
  * 0,38 → "38%" (C90). Por debajo del 1% dice "menos de 1%", para no mostrar
- * "0%" ni redondear a "1%" algo que no llega (C97).
+ * "0%" ni redondear a "1%" algo que no llega (C97). Del otro lado, lo mismo:
+ * una parte que redondearía a "100%" sin ser todo el mes dice "más de 99%".
  */
 export function formatearParte(fraccion: number): string {
   if (fraccion > 0 && fraccion < 0.01) return 'menos de 1%'
+  if (fraccion < 1 && Math.round(fraccion * 100) >= 100) return 'más de 99%'
   return formatoDeParte.format(fraccion)
 }
 
-const formatoDePeso =new Intl.NumberFormat('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+const formatoDePeso = new Intl.NumberFormat('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 const formatoDeVariacionDePeso = new Intl.NumberFormat('es-AR', {
   minimumFractionDigits: 2,
   maximumFractionDigits: 2,
