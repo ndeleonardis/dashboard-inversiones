@@ -31,6 +31,24 @@ describe('semillas de ejemplo (C28)', () => {
     expect(fciCadaMil.length).toBeGreaterThan(0)
   })
 
+  it('dejan un FCI con varios días de valores y un fin de semana sin valor, para ver su gráfico y su rinde (precio-fci T9)', async () => {
+    const dias = await base.admin.consultar<{ fecha: string; valor: string; invertido: string }>(
+      `select to_char(e.fecha, 'YYYY-MM-DD') as fecha, e.valor::text, e.invertido::text
+       from cuenta c join instrumento i on i.ticker = 'FCIEJ'
+       cross join lateral public.evolucion_de_la_posicion(c.id, i.id) e
+       where c.entidad = 'Broker Ejemplo' order by e.fecha`,
+    )
+    expect(dias.length).toBeGreaterThanOrEqual(10)
+    expect(dias.every((d) => Number(d.valor) > 0)).toBe(true)
+    // Un sábado o un domingo no tiene valor: el gráfico no los dibuja como cero.
+    const hayFinDeSemana = dias.some((d) => [0, 6].includes(new Date(`${d.fecha}T00:00:00Z`).getUTCDay()))
+    expect(hayFinDeSemana).toBe(false)
+    const [rinde] = await base.admin.consultar<{ rinde_total: string | null }>(
+      `select rinde_total::text from public.rinde_del_fondo((select id from instrumento where ticker = 'FCIEJ'))`,
+    )
+    expect(Number(rinde?.rinde_total)).toBeGreaterThan(0)
+  })
+
   it('dejan quienes se pesan con cada objetivo, uno desactivado y una semana en la que falta alguien (pesaje T4)', async () => {
     const objetivos = await base.admin.consultar<{ objetivo: string }>('select distinct objetivo from pesaje_integrante order by 1')
     expect(objetivos.map((f) => f.objetivo)).toEqual(['bajar', 'ninguno', 'subir'])

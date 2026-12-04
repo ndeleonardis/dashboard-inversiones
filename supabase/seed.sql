@@ -57,11 +57,19 @@ select i.id, current_date - p.dias, p.valor, p.cada, i.moneda, 'Ejemplo'
 from (values
   ('EJM', 'ARS', 1, 23000, 1),
   ('EJMD', 'USD', 1, 14, 1),
-  ('FCIEJ', 'ARS', 1, 13250.75, 1000),
   ('ONEJD', 'USD', 1, 101.25, 100),
   ('ETFEJ', 'USD', 20, 510, 1)
 ) as p (ticker, moneda, dias, valor, cada)
 join public.instrumento i on i.ticker = p.ticker and i.moneda = p.moneda::public.moneda;
+
+-- El FCI de ejemplo con tres semanas de valores, para ver su gráfico y su rinde.
+-- Solo días hábiles: los fines de semana la CAFCI no publica, y el gráfico los
+-- deja sin dibujar. El valor sube de a poco hasta ayer.
+insert into public.precio (instrumento_id, fecha, valor, cada, moneda, fuente)
+select i.id, d::date, round(13250.75 - (current_date - d::date - 1) * 4.5, 2), 1000, i.moneda, 'Ejemplo'
+from public.instrumento i,
+     generate_series(current_date - 21, current_date - 1, interval '1 day') as d
+where i.ticker = 'FCIEJ' and extract(isodow from d) < 6;
 
 insert into public.gasto (tipo_gasto_id, persona_id, fecha, monto, moneda, descripcion)
 select t.id, p.id, (date_trunc('month', current_date) + g.dia * interval '1 day')::date,

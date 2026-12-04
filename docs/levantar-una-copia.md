@@ -181,7 +181,7 @@ Los valores actuales los escribe un proceso externo (por ejemplo un flujo de n8n
 
 El proceso usa solo dos funciones:
 
-- `instrumentos_a_cotizar()` devuelve el id, el tipo, el ticker, la moneda, el código CAFCI y la **clave** de cada instrumento. La clave es con lo que se pide el precio a la fuente: el código CAFCI de un FCI y el ticker del resto. Un FCI sin código CAFCI no tiene clave, y no se le puede pedir precio. No trae cantidades, cuentas ni personas.
+- `instrumentos_a_cotizar()` devuelve el id, el tipo, el ticker, la moneda, el código CAFCI, la **clave** y la fecha del último valor guardado (`ultima_fecha`, vacía si no tiene ninguno) de cada instrumento. La clave es con lo que se pide el precio a la fuente: el código CAFCI de un FCI y el ticker del resto. Un FCI sin código CAFCI no tiene clave, y no se le puede pedir precio. No trae cantidades, cuentas ni personas.
 - `guardar_precios(precios)` recibe todos los precios de una corrida como una lista JSON. Cada precio lleva la clave tal como vino de `instrumentos_a_cotizar()`. `cada` dice cada cuántas unidades es el valor, tal como lo publica la fuente: 1000 para un FCI de la CAFCI, 100 para una ON y 1 para el resto.
   ```sql
   select * from public.guardar_precios('[
@@ -191,6 +191,33 @@ El proceso usa solo dos funciones:
   Devuelve `guardados` (cuántos precios cambiaron) y `salteados`. Si ya hay un precio de ese instrumento en esa fecha, lo reemplaza, y si el mismo instrumento y fecha vienen dos veces, se queda con el último. Saltea, sin fallar, el precio de un instrumento que se borró o cuya clave o moneda cambió mientras corría el proceso: era de otro instrumento. En cambio, un valor inválido (cero, negativo o con más de 8 decimales) o una fecha posterior a hoy rechazan la corrida entera, así el error se nota.
 
 Para sacarle el acceso al proceso: `alter role carga_precios nologin;`.
+
+## 13. Traer solos los valores de los FCI
+
+Cada noche, a las 23:30 (hora argentina), un flujo de n8n copia el último valor de cada FCI con código CAFCI, y la primera vez todos los valores desde el 19/10/2026. Si algo falla, manda un mail. El flujo está en `n8n/precios-fci.json`, y las decisiones (qué se guarda, qué se avisa) están en `n8n/logica.js`, con sus tests. Se arma con `npm run flujo`: no se edita a mano.
+
+**Antes de empezar.** Tienen que estar el paso 12 (el usuario `carga_precios` con su contraseña) y el servicio de cuotapartes corriendo en la misma red que n8n, con una clave para LemonHouse (ver `docs/operar.md` de ese proyecto). Las migraciones de la app tienen que estar subidas a la base real: sin ellas, la posición no muestra el valor.
+
+1. **Crear tres credenciales en n8n** (Credentials, Create credential). Los nombres tienen que ser exactamente estos, porque el flujo las busca por nombre:
+   - `LemonHouse carga_precios`, de tipo Postgres. Con los datos del paso 12: servidor y puerto del pooler, base `postgres`, usuario `carga_precios.ID-DEL-PROYECTO` y su contraseña. En SSL, "require".
+   - `Servicio de cuotapartes`, de tipo Header Auth. En "Name" va `X-Clave` y en "Value" la clave de LemonHouse del servicio.
+   - `Correo de avisos`, de tipo SMTP, con los datos del correo desde el que salen los avisos.
+2. **Cargar dos variables de entorno en n8n**: `MAIL_AVISOS` con la dirección que recibe los avisos y `MAIL_DE` con la que los envía. Van en el `.env` del stack de n8n, nunca en el repo. Si n8n tiene bloqueado el acceso a las variables desde los nodos (`N8N_BLOCK_ENV_ACCESS_IN_NODE=true`), hay que dejarlo en `false` para que el flujo las lea.
+3. **Importar el flujo.** En n8n, Workflows, Import from file, y elegí `n8n/precios-fci.json`. Abrí cada nodo marcado con una advertencia y elegí su credencial.
+4. **Que el flujo avise cuando falla.** En el flujo, Settings, "Error workflow": elegí este mismo flujo.
+5. **Antes de activar, revisá el código de IOL Dólar Ahorro Plus.** En el instrumento tiene que estar el código CAFCI de su Clase D. Un código de otra clase del mismo fondo tiene valor y moneda, y no hay forma de detectar el error.
+6. **Probarlo a mano.** Con "Execute workflow". La primera vez trae el histórico entero de cada FCI. Después fijate en la app: el FCI tiene que mostrar su valor con la fecha del día anterior hábil, y "Ver evolución" tiene que mostrar el gráfico.
+7. **Activarlo** (el interruptor "Active" arriba a la derecha). Desde esa noche corre solo.
+
+**Qué mail puede llegar.**
+
+| Asunto | Qué pasó | Qué hacer |
+|---|---|---|
+| `LemonHouse: N fondos sin valor` | Algún fondo no recibió valor y el mail dice cuál y por qué. Los demás se guardaron | "No existe en la CAFCI": corregí el código en el instrumento. "No publica valor": no hay nada que corregir. "Viene en otra moneda": revisá que el código sea el de la clase en la moneda del instrumento |
+| `LemonHouse: la planilla de la CAFCI está vieja` | La última planilla que tiene el servicio tiene más de 4 días: puede que su carga haya dejado de correr | Mirá `/v1/estado` del servicio y su ingesta (ver `docs/operar.md` de cuotapartes-ar) |
+| `LemonHouse: falló la corrida de precios` | La corrida no terminó (el servicio no respondió, o la base rechazó los valores). El mail dice en qué paso | La app sigue mostrando los últimos valores con su fecha, y a la noche siguiente vuelve a intentar sola |
+
+Una corrida sin problemas no manda mail. Si un fondo se queda sin valor y el mail no sale, a los 7 días la app lo marca como desactualizado.
 
 ## Prender Pesaje (opcional)
 

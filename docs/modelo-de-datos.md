@@ -58,6 +58,15 @@ erDiagram
 | `tipo_ingreso` e `ingreso` | Entradas de plata | persona, cuenta (opcional), tipo, fecha, monto, moneda, descripción |
 | `precio` (v2) | Valor de mercado de un instrumento en una fecha | instrumento, fecha, valor, cada cuántas unidades (`cada`), moneda (la del instrumento), fuente, hora de captura. Una fila por instrumento y fecha: si la fuente corrige el valor, se reemplaza. La escribe solo el proceso externo, con el rol `carga_precios` |
 
+### Evolución de un FCI
+
+> Cambio `docs/changes/2026-12-03-precio-de-los-fci/`. Las dos funciones leen con los permisos de quien pregunta (`security invoker`), así que el RLS sigue valiendo.
+
+- `evolucion_de_la_posicion(cuenta, instrumento)` devuelve un punto por cada día con valor publicado desde la primera compra de esa cuenta: la fecha, el valor de la tenencia (las cuotapartes de ese día por el valor de ese día) y lo invertido a costo promedio con las operaciones hasta ese día. Un día sin valor no tiene fila: no se rellena ni vale cero.
+- `rinde_del_fondo(instrumento)` devuelve cuánto cambió el valor de la cuotaparte, como fracción, en los últimos 30 días y desde el primer valor, con la fecha desde la que se midió. No depende de las operaciones. Lo que no se puede medir viene vacío, nunca en cero.
+- `instrumentos_a_cotizar()` suma `ultima_fecha`, la fecha del último valor guardado de cada instrumento, que el flujo usa para saber a cuáles les falta el histórico.
+- **Evolución del total invertido (por persona o del grupo).** Todavía no existe, porque los demás instrumentos no tienen histórico. Cuando lo tengan, se arma con las mismas piezas: valor y costo a una fecha, por cuenta. Nada de lo de arriba lo impide.
+
 ### Pesaje, aparte de lo financiero
 
 Pesaje es un módulo opcional (`docs/changes/2026-11-03-pesaje/`). Sus tablas no se relacionan con ninguna financiera: quienes se pesan no son personas del grupo, así una mascota nunca aparece en cuentas, gastos ni ingresos.
