@@ -16,10 +16,12 @@ const FUNCIONES_PARA_MIEMBROS = [
   'costo_promedio',
   'email_de_la_sesion',
   'es_miembro',
+  'evolucion_de_la_posicion',
   'guardar_instrumento',
   'guardar_operacion_con_instrumento',
   'guardar_pesajes',
   'resumen_mes',
+  'rinde_del_fondo',
   'validar_posicion',
 ]
 
