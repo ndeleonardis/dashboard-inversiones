@@ -17,6 +17,8 @@
 > Actualizada el 2026-11-13 al cerrar el cambio `docs/changes/2026-11-13-instrumento-en-la-operacion/`: el instrumento se elige por su tipo y uno nuevo se carga en la misma operación (C76 a C89). C76 reemplaza a C11, C80 y C88 a C8, C81 a C9 y C82 a C10.
 >
 > Actualizada el 2026-11-26 al cerrar el cambio `docs/changes/2026-11-24-resumen-de-gastos/`: en Gastos, el reparto del mes por categoría arriba de la grilla, de a una moneda, y tocar una barra filtra la grilla (C90 a C101). Se suman C104, pedido al verificar, y las decisiones de la verificación (C90, C97 y C101). C102 y C103 van a "Futuro". Adelanta una parte de la v3 ("Gráficos").
+>
+> Actualizada el 2026-12-03 al cerrar el cambio `docs/changes/2026-12-03-precio-de-los-fci/`: los valores de los FCI llegan solos cada noche, con aviso por mail, y cada FCI muestra su evolución y el rinde del fondo (C105 a C119, C121 y C122). C120 va a "Futuro". Se suman las decisiones de la verificación: C114 (el botón "Ver evolución"), C119 (el rinde de 30 días se mide desde la fecha del último valor), C121 (recuperar los días perdidos) y C122 (sin días sin cuotapartes). Adelanta una parte de la v3 ("Historia del valor").
 
 ## 1. Overview
 
@@ -54,16 +56,24 @@ Hoy los gastos están en una planilla o en la cabeza, las inversiones repartidas
 - Pesaje, un módulo opcional y apagado por defecto: la lista de quiénes se pesan con su objetivo, la carga semanal de todos juntos, la tabla con la variación y el gráfico de cada uno (cambio del 2026-11-03).
 - En Gastos, el reparto del mes por categoría: barras horizontales de mayor a menor, con monto y porcentaje, de a una moneda con un selector Pesos / Dólares. Tocar una barra filtra la grilla por esa categoría (cambio del 2026-11-24).
 - Valor actual de cada posición, en la moneda del instrumento y con la fecha del valor, con la conversión de los FCI (cada mil cuotapartes) y de las ON (cada 100 de valor nominal). "Sin precio" cuando no hay valor conocido. Valor actual de lo invertido, por persona y del grupo, y el rendimiento (cambio del 2026-11-03).
+- Cada noche, a las 23:30, el último valor de cada FCI con código CAFCI, y la primera vez todos los valores desde el 19/10/2026, sin cargar nada a mano. Un mail avisa si la corrida falla, si algún fondo no recibe valor o si la planilla del servicio de cuotapartes está vieja (cambio del 2026-12-03).
+- En la posición de cada FCI, un gráfico día por día de la tenencia contra lo invertido, y el rinde del fondo en los últimos 30 días y desde que hay datos (cambio del 2026-12-03).
 
 ### Queda fuera
 
 | Qué | Motivo |
 |---|---|
-| Traer los valores automáticamente | Va en otro cambio, empezando por los FCI. El valor actual funciona con valores de cualquier origen |
+| Traer los valores automáticamente de acciones, CEDEAR, ON, ETF y cripto | Los de los FCI entraron el 2026-12-03. Los demás van en otros cambios, de a una fuente por vez. El valor actual funciona con valores de cualquier origen |
 | Valores de acciones, CEDEAR, ON, ETF y cripto desde sus fuentes | Va en otros cambios, de a una fuente por vez |
 | Cargar o corregir un valor a mano desde la app | Poco impacto y riesgoso. Un valor escrito a mano puede quedar viejo o inventado sin que se note. Los valores vienen solo de las fuentes |
 | Comprar un FCI por monto y que la app calcule las cuotapartes | Descartado el 2026-11-03. La compra se carga con los datos del comprobante del banco, que es el dato real |
-| Historia del valor y los demás gráficos | Va en otra versión (v3). El reparto de los gastos del mes se adelantó en el cambio del 2026-11-24 |
+| Historia del valor y los demás gráficos | Va en otra versión (v3). Se adelantaron el reparto de los gastos del mes (cambio del 2026-11-24) y la evolución de cada FCI (cambio del 2026-12-03) |
+| Cotización del dólar | El servicio de cuotapartes no la trae, y la valuación no la necesita: cada posición se valúa en su moneda |
+| Las correcciones que la CAFCI publica al día siguiente | El servicio guarda el valor de la noche y no baja las correcciones |
+| Gráfico del total invertido, por persona o del grupo | Los demás instrumentos todavía no tienen histórico, así que saldría parcial todos los días. Va cuando estén sus fuentes (C120) |
+| Ganancia en plata de la tenencia en un período, descontando compras y ventas | Muy complejo y fácil de leer mal. El gráfico ya muestra la plata, y el rinde del fondo dice cómo le fue al fondo |
+| Rinde del último día y del mes en curso | Poco impacto. En un fondo de liquidez el día se mueve centésimas, y a principio de mes el mes en curso casi no dice nada |
+| Avisos dentro de la app | Poco impacto para dos usuarios. La app ya muestra la fecha de cada valor y "Sin precio", y el mail cubre el resto |
 | Reparto de las inversiones (por tipo, cuenta o persona) | Va en otro cambio, con o después del precio de los FCI, para no mostrar huecos de "sin precio" (C102) |
 | Evolución de los gastos a lo largo de los meses | Poco impacto ahora. La pregunta es en qué se fue la plata del mes |
 | Filtrar el gráfico de gastos o la grilla por persona | Poco impacto. El gráfico muestra todo el grupo, igual que la grilla (C103) |
@@ -156,6 +166,40 @@ Desde el 2026-11-13 un instrumento nace en la compra de uno nuevo (C80). En Inst
 - **C39 (P1).** DADO un FCI sin código CAFCI, CUANDO se mira su posición, ENTONCES dice "Sin precio" y debajo "Falta el código CAFCI", que lleva al instrumento para cargarlo. Van en dos renglones para que el enlace se toque fácil en el celular. Decidido el 2026-11-03, al verificar.
 - **C42 (P1).** DADO una posición o un total con valor actual, CUANDO se muestra, ENTONCES también se ve el rendimiento (valor actual menos costo, en monto y en porcentaje), en verde si gana y en rojo si pierde. Si el valor es parcial o no hay precio, no se muestra rendimiento.
   - Siempre lleva su signo, así no depende solo del color. Lo que redondea a $ 0,00 se muestra sin signo y sin color. Decidido el 2026-11-03, al verificar.
+
+### Precio de los FCI (cambio del 2026-12-03)
+
+Valores de cada noche:
+
+- **C105 (P0).** DADO un FCI con código CAFCI, CUANDO pasa la corrida de la noche, ENTONCES queda guardado su último valor publicado con la fecha del valor (no la de la corrida), y su posición muestra el valor actual (C34, C35) sin que nadie cargue nada.
+- **C106 (P0).** DADO un día sin publicación nueva (fin de semana, feriado o una planilla que no llegó), CUANDO pasa la corrida, ENTONCES el fondo sigue mostrando el último valor con su fecha. Nunca se guarda ese valor con la fecha de hoy, así C38 lo marca como desactualizado cuando corresponde.
+- **C107 (P0).** DADO un FCI cargado en una moneda, CUANDO su valor llega en otra o con la moneda desconocida, ENTONCES ese valor no se guarda, el fondo queda con su último valor o "Sin precio", y el mail de esa noche lo nombra. Nunca se guarda un valor en una moneda que no es la del instrumento.
+- **C108 (P0).** DADO una corrida repetida, o un valor que ya estaba guardado, CUANDO se vuelve a copiar, ENTONCES queda una sola fila por fondo y fecha, y los números de la app no cambian.
+
+Histórico:
+
+- **C109 (P0).** DADO la primera corrida, CUANDO termina, ENTONCES cada FCI con código CAFCI tiene guardados todos sus valores desde el 19/10/2026, o desde su primer valor si empezó a publicar después. Los días sin publicación no aparecen ni se rellenan.
+- **C110 (P1).** DADO un FCI sin ningún valor guardado (se cargó después, o se le corrigió el código CAFCI y sus precios se borraron), CUANDO pasa la corrida siguiente, ENTONCES trae también su histórico desde el 19/10/2026, sin ningún paso a mano.
+- **C121 (P1).** DADO un FCI con valores guardados pero con días sin copiar entre su último valor y hoy (el flujo no corrió, o el servicio estuvo caído), CUANDO pasa la corrida, ENTONCES trae también los valores desde el día siguiente al último guardado, sin ningún paso a mano. Un día sin publicación (fin de semana, feriado) no cuenta como hueco ni se rellena. _Agregado el 2026-12-03, al verificar el cambio._
+
+Avisos:
+
+- **C111 (P0).** DADO una corrida que no pudo terminar (el servicio de cuotapartes no respondió o la base rechazó los valores), CUANDO falla, ENTONCES esa misma noche llega un mail a la dueña del proceso que dice qué falló. La app sigue mostrando los últimos valores con su fecha.
+- **C112 (P0).** DADO una corrida en la que algún fondo no recibió valor (código que no existe, fondo sin valor publicado o moneda que no coincide), CUANDO termina, ENTONCES llega un mail con cada fondo y su motivo en palabras ("El código 1234 no existe en la CAFCI"). Los demás fondos se guardan igual. Una corrida sin problemas no manda mail.
+- **C113 (P1).** DADO que la última planilla del servicio de cuotapartes tiene más de 4 días, CUANDO pasa la corrida, ENTONCES el mail lo avisa aunque todos los fondos hayan recibido valor, porque puede ser que la carga de la CAFCI dejó de correr.
+
+Evolución de la tenencia:
+
+- **C114 (P1).** DADO un FCI en una cuenta, con al menos dos días con valor desde su primera compra, CUANDO se mira su posición, ENTONCES se puede ver un gráfico día por día con dos líneas, en la moneda del fondo: el valor de la tenencia (las cuotapartes que había ese día por el valor de cuotaparte de ese día) y lo invertido a costo ese día (C12). La distancia entre las dos es el rendimiento. Arranca el día de la primera compra o el 19/10/2026, lo que sea más tarde. El gráfico se abre desde un botón "Ver evolución" en la fila del FCI, que también lo cierra. Solo lo tiene un FCI con código CAFCI: sin código, la fila ya dice "Falta el código CAFCI" (C39). _Aclarado el 2026-12-03, al verificar el cambio: manda el código._
+- **C115 (P1).** DADO una compra o una venta dentro del gráfico, CUANDO se mira, ENTONCES las dos líneas cambian ese día, así una compra no se lee como ganancia.
+- **C116 (P1).** DADO días sin valor publicado, CUANDO se dibuja el gráfico, ENTONCES no se dibujan como cero: la línea va del último día con valor al siguiente.
+- **C117 (P1).** DADO un FCI con menos de dos días con valor desde su primera compra, CUANDO se mira su posición, ENTONCES no hay gráfico y se lee "El gráfico aparece cuando haya dos días con valor".
+- **C122 (P1).** DADO un FCI en una cuenta que se vendió por completo, CUANDO se mira su gráfico, ENTONCES la serie no incluye los días en que no había cuotapartes: el gráfico no dibuja una tenencia en cero. _Agregado el 2026-12-03, al verificar el cambio._
+
+Rinde del fondo:
+
+- **C118 (P1).** DADO un FCI con valores guardados, CUANDO se mira su gráfico, ENTONCES junto a él se ve el rinde del fondo en los últimos 30 días y desde que hay datos: cuánto cambió el valor de la cuotaparte, en porcentaje y con la fecha desde la que se mide ("+2,1% desde el 03/11"). No depende de las compras ni de las ventas. Lleva signo y color como C42, pero se llama "rinde del fondo" para no confundirlo con el rendimiento de la posición.
+- **C119 (P1).** DADO el rinde de 30 días, que se mide hacia atrás desde la fecha del último valor y no desde hoy (así no cambia si la planilla se atrasa), CUANDO no hay valor de exactamente 30 días atrás, ENTONCES se mide desde el último valor anterior a esa fecha. Si no hay ninguno anterior, no se muestra el de 30 días y queda solo el de desde que hay datos. _Aclarado el 2026-12-03, al verificar el cambio: manda el código._
 
 ### Gastos e ingresos
 
@@ -257,6 +301,7 @@ Pesaje no es parte del propósito financiero. Es un registro semanal del peso de
 - **C31 (P2).** El diseño permite pasar a cuentas compartidas como describe `docs/modelo-de-datos.md`.
 - **C102 (P2).** DADO lo invertido, CUANDO se mira su reparto, ENTONCES se ve cuánto hay por tipo de instrumento, por moneda. Se define en otro cambio; este no debe impedirlo.
 - **C103 (P2).** DADO el gráfico de Gastos, CUANDO se elige una persona, ENTONCES muestra sus gastos propios y los comunitarios, con la misma cuenta que C25. Este cambio no debe impedirlo.
+- **C120 (P2).** DADO lo invertido por persona o del grupo, CUANDO estén los históricos de las demás fuentes, ENTONCES se ve su evolución en el Resumen. Este cambio no debe impedirlo.
 
 ## 7. Posibles errores y mitigaciones
 
@@ -309,6 +354,16 @@ Pesaje no es parte del propósito financiero. Es un registro semanal del peso de
 | Pesaje: alguien sin objetivo sube o baja | La variación va en neutro. La app no decide por su cuenta qué es bueno (C62) |
 | Pesaje: se apaga en una copia que tenía datos | Los datos no se borran. Si se vuelve a prender, reaparecen |
 | Pesaje: alguien de la lista tiene un solo pesaje | El gráfico muestra ese único punto, sin línea |
+| Precio FCI: El servicio de cuotapartes no responde | La corrida no guarda nada y avisa (C111). La noche siguiente vuelve a intentar sola, y la app muestra los últimos valores con su fecha |
+| Precio FCI: La base rechaza la corrida (valor cero o negativo, fecha posterior a hoy) | No se guarda ningún valor de esa corrida y el mail dice el motivo (C111). Es la regla del cambio del 2026-11-03 |
+| Precio FCI: La carga del histórico falla a mitad de camino | Avisa (C111). Se vuelve a correr y no duplica (C108) |
+| Precio FCI: El flujo no corre unos días | Al volver, la corrida trae los días que faltan (C121). Hasta entonces la app muestra el último valor con su fecha |
+| Precio FCI: Un código CAFCI que no existe | Cada noche vuelve a pedir su histórico y a avisar por mail, hasta que se corrige el código. Es costo de un pedido por noche |
+| Precio FCI: Un FCI sin código CAFCI | No se pide ni se avisa por mail: la app ya muestra "Falta el código CAFCI" (C39) |
+| Precio FCI: Código CAFCI de otra clase del mismo fondo, en la misma moneda | No se puede detectar, porque el valor existe y la moneda coincide. Se mitiga revisando antes de la primera corrida que IOL Dólar Ahorro Plus tenga el código de su Clase D, y con la primera señal de éxito |
+| Precio FCI: Una clase en dólares que la planilla informa en otra moneda (hay clases con dos monedas distintas en la planilla) | C107: no se guarda y avisa. Nunca se adivina la moneda |
+| Precio FCI: Más fondos de los que el servicio acepta en un pedido | Se piden por partes. Ningún fondo queda sin pedir en silencio |
+| Precio FCI: La corrida falla y el mail no sale | El último valor queda con su fecha, y a los 7 días se marca como desactualizado (C38) |
 
 ## 8. Preguntas abiertas
 
@@ -316,4 +371,5 @@ La moneda de la operación quedó resuelta en el plan: se guarda en la operació
 
 - **No bloqueante.** ¿Las ON que ya amortizaron cotizan cada 100 de valor nominal original o del residual? Cambia la cuenta de C36 para esas ON. Se confirma con un dato real en el cambio de Open BYMA.
 - **No bloqueante.** ¿Siete días es el umbral correcto para "desactualizado" (C38)? Se ajusta después de usarlo.
+- **No bloqueante.** ¿4 días es un buen umbral para avisar que la planilla de la CAFCI está vieja (C113)? Con un fin de semana largo puede avisar de más. Se ajusta después de usarlo. Los otros dos puntos abiertos del cambio del 2026-12-03 quedaron resueltos: el mail va a la dirección de la variable `MAIL_AVISOS` de n8n, y la Clase D de IOL Dólar Ahorro Plus viene en dólares (comprobado el 2026-12-03 contra el banco).
 - **No bloqueante.** En Pesaje, ¿300 kg es un buen tope (C51)? Se ajusta si molesta al usarlo.

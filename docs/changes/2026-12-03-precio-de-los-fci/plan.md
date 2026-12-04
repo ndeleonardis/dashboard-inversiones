@@ -2,7 +2,7 @@
 
 > Cambio sobre la v1. Fecha 2026-12-03. Implementa la spec `docs/changes/2026-12-03-precio-de-los-fci/spec.md`. La spec dice qué se construye. Este plan dice cómo, con qué herramientas y en qué orden.
 >
-> Estado: borrador, esperando aprobación.
+> Aprobado el 2026-12-03. Implementado (T1 a T13) y verificado en el sitio publicado y con el flujo corriendo en n8n (T10, 2026-12-03). Cerrado el mismo día, con la fusión en la spec principal.
 
 ## 1. Objetivo
 
