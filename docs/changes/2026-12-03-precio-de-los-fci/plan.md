@@ -179,6 +179,19 @@ Cada tarea sigue el ciclo de `CLAUDE.md`: test que falla, código, suite complet
 
 Los pasos que tocan el real los corre Noelia, con la guía en la mano.
 
+### Fase 4b. Ajustes de la verificación (2026-12-03)
+
+Salieron de `verify-after-changes` y del `/code-review`, y se resolvieron con Noelia.
+
+**T11. Recuperar los días que faltan (C121).** `n8n/logica.js`: `pedidosDeHistorico` pide la serie desde el día siguiente al último valor guardado si ese día es anterior a ayer, y desde el 19/10 si no hay ninguno. Los fondos con el mismo desde se piden juntos.
+- **Test.** `tests/n8n/logica.test.ts`: un hueco de varios días pide desde el día siguiente al último valor, un FCI al día no pide nada, y un fin de semana normal no cuenta como hueco. **C121.**
+
+**T12. El gráfico no dibuja días sin cuotapartes (C122).** Migración nueva de `evolucion_de_la_posicion`.
+- **Test.** `tests/base/evolucion.test.ts`: tras vender todo, los días siguientes no tienen fila. **C122.**
+
+**T13. Ajustes menores.** Saltos de línea (`.gitattributes` y normalización en `scripts/flujo.mjs` y su test), tipos con null en `tipos-base.ts` y `RindeDelFondo`, y la semilla anclada al último día hábil.
+- **Test.** Un texto con CRLF da el mismo flujo, la semilla deja siempre el último valor en 13.250,75, y el typecheck exige tratar `ultima_fecha` como posible null.
+
 **T10. Subir al real lo pendiente y activar el flujo.**
 - Subir las migraciones de "valor actual", de "instrumento en la operación" y las de este cambio.
 - Darle login y contraseña a `carga_precios` desde el panel, y guardar la credencial en n8n.
@@ -213,6 +226,8 @@ Los pasos que tocan el real los corre Noelia, con la guía en la mano.
 | C117 | T6, T8 | `evolucion.test.ts` y `cuentas.test.tsx` |
 | C118 | T6, T8 | `evolucion.test.ts` y `EvolucionDelFondo.test.tsx` |
 | C119 | T6, T8 | `evolucion.test.ts` y `EvolucionDelFondo.test.tsx` |
+| C121 | T11 | `logica.test.ts`: hueco de días |
+| C122 | T12 | `evolucion.test.ts`: tras vender todo |
 | C120 (P2) | — | No se construye. Se cumple si `evolucion_de_la_posicion` no pide nada que el resto no tenga: queda anotado en `modelo-de-datos.md` (T9) |
 
 **Solo navegador, para `verify-after-changes`.** El aspecto del gráfico en el celular (390 px) y en la notebook, la legibilidad de las dos líneas y el color del rinde.

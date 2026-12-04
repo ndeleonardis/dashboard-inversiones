@@ -58,6 +58,8 @@ El cambio del 2026-11-03 dejó lista la cuenta del valor actual, pero nadie trae
 - **C109 (P0) AGREGA.** DADO la primera corrida, CUANDO termina, ENTONCES cada FCI con código CAFCI tiene guardados todos sus valores desde el 19/10/2026, o desde su primer valor si empezó a publicar después. Los días sin publicación no aparecen ni se rellenan.
 - **C110 (P1) AGREGA.** DADO un FCI sin ningún valor guardado (se cargó después, o se le corrigió el código CAFCI y sus precios se borraron), CUANDO pasa la corrida siguiente, ENTONCES trae también su histórico desde el 19/10/2026, sin ningún paso a mano.
 
+- **C121 (P1) AGREGA.** DADO un FCI con valores guardados pero con días sin copiar entre su último valor y hoy (el flujo no corrió, o el servicio estuvo caído), CUANDO pasa la corrida, ENTONCES trae también los valores desde el día siguiente al último guardado, sin ningún paso a mano. Un día sin publicación (fin de semana, feriado) no cuenta como hueco ni se rellena. _Agregado el 2026-12-03, al verificar el cambio._
+
 ### Avisos
 
 - **C111 (P0) AGREGA.** DADO una corrida que no pudo terminar (el servicio de cuotapartes no respondió o la base rechazó los valores), CUANDO falla, ENTONCES esa misma noche llega un mail a la dueña del proceso que dice qué falló. La app sigue mostrando los últimos valores con su fecha.
@@ -69,6 +71,7 @@ El cambio del 2026-11-03 dejó lista la cuenta del valor actual, pero nadie trae
 - **C114 (P1) AGREGA.** DADO un FCI en una cuenta, con al menos dos días con valor desde su primera compra, CUANDO se mira su posición, ENTONCES se puede ver un gráfico día por día con dos líneas, en la moneda del fondo: el valor de la tenencia (las cuotapartes que había ese día por el valor de cuotaparte de ese día) y lo invertido a costo ese día (C12). La distancia entre las dos es el rendimiento. Arranca el día de la primera compra o el 19/10/2026, lo que sea más tarde.
 - **C115 (P1) AGREGA.** DADO una compra o una venta dentro del gráfico, CUANDO se mira, ENTONCES las dos líneas cambian ese día, así una compra no se lee como ganancia.
 - **C116 (P1) AGREGA.** DADO días sin valor publicado, CUANDO se dibuja el gráfico, ENTONCES no se dibujan como cero: la línea va del último día con valor al siguiente.
+- **C122 (P1) AGREGA.** DADO un FCI en una cuenta que se vendió por completo, CUANDO se mira su gráfico, ENTONCES la serie no incluye los días en que no había cuotapartes: el gráfico no dibuja una tenencia en cero. _Agregado el 2026-12-03, al verificar el cambio._
 - **C117 (P1) AGREGA.** DADO un FCI con menos de dos días con valor desde su primera compra, CUANDO se mira su posición, ENTONCES no hay gráfico y se lee "El gráfico aparece cuando haya dos días con valor".
 
 ### Rinde del fondo
@@ -87,6 +90,8 @@ El cambio del 2026-11-03 dejó lista la cuenta del valor actual, pero nadie trae
 | El servicio de cuotapartes no responde | La corrida no guarda nada y avisa (C111). La noche siguiente vuelve a intentar sola, y la app muestra los últimos valores con su fecha |
 | La base rechaza la corrida (valor cero o negativo, fecha posterior a hoy) | No se guarda ningún valor de esa corrida y el mail dice el motivo (C111). Es la regla del cambio del 2026-11-03 |
 | La carga del histórico falla a mitad de camino | Avisa (C111). Se vuelve a correr y no duplica (C108) |
+| El flujo no corre unos días | Al volver, la corrida trae los días que faltan (C121). Hasta entonces la app muestra el último valor con su fecha |
+| Un código CAFCI que no existe | Cada noche vuelve a pedir su histórico y a avisar por mail, hasta que se corrige el código. Es costo de un pedido por noche |
 | Un FCI sin código CAFCI | No se pide ni se avisa por mail: la app ya muestra "Falta el código CAFCI" (C39) |
 | Código CAFCI de otra clase del mismo fondo, en la misma moneda | No se puede detectar, porque el valor existe y la moneda coincide. Se mitiga revisando antes de la primera corrida que IOL Dólar Ahorro Plus tenga el código de su Clase D, y con la primera señal de éxito |
 | Una clase en dólares que la planilla informa en otra moneda (hay clases con dos monedas distintas en la planilla) | C107: no se guarda y avisa. Nunca se adivina la moneda |
