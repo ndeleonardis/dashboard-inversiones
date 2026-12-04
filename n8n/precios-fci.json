@@ -1,0 +1,351 @@
+{
+  "name": "Precios de los FCI",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "30 23 * * *"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        0
+      ],
+      "name": "Cada noche a las 23:30"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "select * from public.instrumentos_a_cotizar()",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [
+        240,
+        0
+      ],
+      "name": "Pedir los instrumentos",
+      "credentials": {
+        "postgres": {
+          "id": null,
+          "name": "LemonHouse carga_precios"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// La lógica del flujo de las 23:30 que copia los valores de los FCI. Son\n// funciones puras: reciben lo que contestó la base y el servicio de cuotapartes\n// y devuelven lo que hay que pedir, guardar o avisar. El flujo de n8n solo pasa\n// datos de un nodo a otro y llama a estas funciones. `npm run flujo` pega este\n// archivo en su nodo de código, sin las palabras `export`: no puede importar\n// nada ni usar nada que n8n no tenga en ese nodo.\n//\n// Un FCI no tiene datos de ningún grupo acá: los códigos, los fondos y las\n// monedas vienen de instrumentos_a_cotizar() (regla 6).\n\n/** Desde cuándo guarda valores el servicio de cuotapartes. */\nconst INICIO_DEL_HISTORICO = '2026-10-19'\n/** De quién viene cada valor. */\nconst FUENTE = 'CAFCI'\n/** La CAFCI publica el valor cada 1.000 cuotapartes. */\nconst CADA = 1000\n/** Con más días que estos sin planilla nueva, el mail avisa (C113). */\nconst DIAS_PLANILLA_VIEJA = 4\n/** Cuántos códigos acepta el servicio en un pedido. */\nconst CODIGOS_POR_PEDIDO = 100\n/** Cuántos días acepta el servicio en un pedido de serie. */\nconst DIAS_POR_PEDIDO = 400\n\nconst DIA = 86_400_000\nconst MONEDAS = { ARS: 'pesos', USD: 'dólares' }\n\nconst aDia = (fecha) => Date.parse(`${fecha}T00:00:00Z`)\nconst aTexto = (dia) => new Date(dia).toISOString().slice(0, 10)\nconst conBarras = (fecha) => fecha.split('-').reverse().join('/')\n\n/** Los FCI con código CAFCI. Un FCI sin código no se pide ni se avisa: la app ya dice \"Falta el código CAFCI\" (C39). */\nfunction fondosAPedir(instrumentos) {\n  return instrumentos.filter((i) => i.tipo === 'FCI' && i.clave)\n}\n\n/** Los códigos, sin repetir, en pedidos de hasta 100: ninguno queda sin pedir. */\nfunction partirEnPedidos(codigos, tamano = CODIGOS_POR_PEDIDO) {\n  const unicos = [...new Set(codigos)]\n  const partes = []\n  for (let i = 0; i < unicos.length; i += tamano) partes.push(unicos.slice(i, i + tamano))\n  return partes\n}\n\n/**\n * Los pedidos de serie para los FCI que todavía no tienen ningún valor guardado\n * (C109, C110): desde el inicio del histórico hasta hoy, por tramos que el\n * servicio acepte y por partes de hasta 100 códigos.\n */\nfunction pedidosDeHistorico(instrumentos, hoy, inicio = INICIO_DEL_HISTORICO) {\n  const codigos = fondosAPedir(instrumentos)\n    .filter((i) => i.ultima_fecha === null)\n    .map((i) => i.clave)\n  if (codigos.length === 0) return []\n  const pedidos = []\n  for (let desde = aDia(inicio); desde <= aDia(hoy); ) {\n    const hasta = Math.min(desde + (DIAS_POR_PEDIDO - 1) * DIA, aDia(hoy))\n    for (const parte of partirEnPedidos(codigos)) {\n      pedidos.push({ codigos: parte, desde: aTexto(desde), hasta: aTexto(hasta) })\n    }\n    desde = hasta + DIA\n  }\n  return pedidos\n}\n\nconst nombreDeMoneda = (moneda) => MONEDAS[moneda] ?? null\n\nfunction motivoDeMoneda(codigo, recibida, esperada) {\n  const recibidaEn = nombreDeMoneda(recibida)\n  if (recibidaEn === null) return `El código ${codigo} viene con una moneda que no se reconoce`\n  return `El código ${codigo} viene en ${recibidaEn} y el fondo está cargado en ${nombreDeMoneda(esperada)}`\n}\n\nfunction motivoDeEstado(codigo, estado) {\n  if (estado === 'no_encontrado') return `El código ${codigo} no existe en la CAFCI`\n  if (estado === 'sin_valor') return `La CAFCI no publica valor para el código ${codigo}`\n  if (estado === 'invalido') return `El código ${codigo} no es un código válido`\n  return `El servicio devolvió un estado que no se conoce (${estado}) para el código ${codigo}`\n}\n\n/**\n * De lo que contestó el servicio a los precios que se guardan y los fondos con\n * problemas. `ultimos` son los resultados de /v1/ultimo y `series` las de\n * /v1/serie, ya juntas de todos los pedidos.\n *\n * - La fecha de cada precio es la del valor, nunca la de la corrida (C105, C106).\n * - Un valor solo entra si es `ok` y está en la moneda del instrumento (C107).\n *   Una moneda desconocida no se adivina, y un estado que no es `ok` nunca se\n *   vuelve un valor (regla 5).\n * - Un fondo con problema no frena a los demás (C112), y se nombra una sola vez.\n * - Un instrumento y una fecha salen una sola vez (C108).\n */\nfunction armarPrecios(instrumentos, ultimos, series) {\n  const precios = new Map()\n  const problemas = []\n\n  for (const fondo of fondosAPedir(instrumentos)) {\n    const codigo = fondo.clave\n    const delUltimo = ultimos.find((r) => r.codigo === codigo)\n    const dela = series.find((s) => s.codigo === codigo)\n    let problema = null\n\n    const guardar = (fecha, valor, moneda) => {\n      if (moneda !== fondo.moneda) {\n        problema ??= motivoDeMoneda(codigo, moneda, fondo.moneda)\n        return\n      }\n      precios.set(`${fondo.id}|${fecha}`, {\n        instrumento_id: fondo.id,\n        fecha,\n        valor,\n        cada: CADA,\n        moneda: fondo.moneda,\n        fuente: FUENTE,\n        clave: codigo,\n      })\n    }\n\n    if (dela) {\n      if (dela.estado === 'ok') for (const v of dela.valores ?? []) guardar(v.fecha, v.valor, v.moneda)\n      else problema ??= motivoDeEstado(codigo, dela.estado)\n    }\n    if (delUltimo) {\n      if (delUltimo.estado === 'ok') guardar(delUltimo.fecha, delUltimo.valor, delUltimo.moneda)\n      else problema ??= motivoDeEstado(codigo, delUltimo.estado)\n    }\n    if (!delUltimo && !dela) problema = `El servicio no devolvió ningún valor para el código ${codigo}`\n\n    if (problema !== null) problemas.push({ fondo: fondo.ticker, codigo, motivo: problema })\n  }\n\n  const ordenados = [...precios.values()].sort(\n    (a, b) => a.instrumento_id.localeCompare(b.instrumento_id) || a.fecha.localeCompare(b.fecha),\n  )\n  return { precios: ordenados, problemas }\n}\n\n/**\n * El mail de una corrida que terminó, o null si no hay nada que avisar (C112).\n * Avisa por los fondos sin valor y, aunque todos hayan recibido, si la última\n * planilla del servicio tiene más de 4 días (C113).\n */\nfunction armarMail(problemas, estadoDelServicio, hoy) {\n  const lineas = []\n  const planilla = estadoDelServicio?.fecha_planilla ?? null\n  let planillaVieja = false\n  if (planilla === null) {\n    planillaVieja = true\n    lineas.push('El servicio de cuotapartes todavía no tiene ninguna planilla cargada.')\n  } else {\n    const dias = Math.round((aDia(hoy) - aDia(planilla)) / DIA)\n    if (dias > DIAS_PLANILLA_VIEJA) {\n      planillaVieja = true\n      lineas.push(\n        `La última planilla de la CAFCI que tiene el servicio es del ${conBarras(planilla)}, de hace ${dias} días. ` +\n          'Puede ser que la carga haya dejado de correr.',\n      )\n    }\n  }\n\n  if (problemas.length === 0 && !planillaVieja) return null\n\n  const partes = []\n  if (problemas.length > 0) {\n    partes.push(\n      `${problemas.length === 1 ? 'Este fondo no recibió valor' : 'Estos fondos no recibieron valor'}:`,\n      ...problemas.map((p) => `- ${p.fondo}: ${p.motivo}`),\n      'Los demás fondos se guardaron igual.',\n    )\n  }\n  if (lineas.length > 0) partes.push(...(partes.length > 0 ? [''] : []), ...lineas)\n\n  const asunto =\n    problemas.length > 0\n      ? `LemonHouse: ${problemas.length} ${problemas.length === 1 ? 'fondo sin valor' : 'fondos sin valor'}`\n      : 'LemonHouse: la planilla de la CAFCI está vieja'\n  return { asunto, texto: partes.join('\\n') }\n}\n\n/** El mail de una corrida que no pudo terminar (C111). */\nfunction armarMailDeFalla(nodo, mensaje) {\n  return {\n    asunto: 'LemonHouse: falló la corrida de precios',\n    texto: [\n      `La corrida de esta noche se cortó en el paso \"${nodo}\".`,\n      `Motivo: ${mensaje}`,\n      'Puede que esta corrida no haya guardado ningún valor. La app sigue mostrando los últimos valores con su fecha, y mañana a las 23:30 vuelve a intentar sola.',\n    ].join('\\n'),\n  }\n}\n\nconst hoy = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Argentina/Buenos_Aires' });\nconst instrumentos = $input.all().map((i) => i.json);\nconst ultimos = partirEnPedidos(fondosAPedir(instrumentos).map((i) => i.clave)).map((codigos) => ({\n  json: { url: `http://cuotapartes:8000/v1/ultimo?codigos=${codigos.join(',')}` },\n}));\nconst series = pedidosDeHistorico(instrumentos, hoy).map((p) => ({\n  json: { url: `http://cuotapartes:8000/v1/serie?codigos=${p.codigos.join(',')}&desde=${p.desde}&hasta=${p.hasta}` },\n}));\nreturn [...ultimos, ...series];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        480,
+        0
+      ],
+      "name": "Armar los pedidos"
+    },
+    {
+      "parameters": {
+        "url": "={{ $json.url }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        720,
+        0
+      ],
+      "name": "Pedir al servicio",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": null,
+          "name": "Servicio de cuotapartes"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "url": "http://cuotapartes:8000/v1/estado",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        960,
+        0
+      ],
+      "name": "Pedir el estado del servicio",
+      "executeOnce": true,
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": null,
+          "name": "Servicio de cuotapartes"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// La lógica del flujo de las 23:30 que copia los valores de los FCI. Son\n// funciones puras: reciben lo que contestó la base y el servicio de cuotapartes\n// y devuelven lo que hay que pedir, guardar o avisar. El flujo de n8n solo pasa\n// datos de un nodo a otro y llama a estas funciones. `npm run flujo` pega este\n// archivo en su nodo de código, sin las palabras `export`: no puede importar\n// nada ni usar nada que n8n no tenga en ese nodo.\n//\n// Un FCI no tiene datos de ningún grupo acá: los códigos, los fondos y las\n// monedas vienen de instrumentos_a_cotizar() (regla 6).\n\n/** Desde cuándo guarda valores el servicio de cuotapartes. */\nconst INICIO_DEL_HISTORICO = '2026-10-19'\n/** De quién viene cada valor. */\nconst FUENTE = 'CAFCI'\n/** La CAFCI publica el valor cada 1.000 cuotapartes. */\nconst CADA = 1000\n/** Con más días que estos sin planilla nueva, el mail avisa (C113). */\nconst DIAS_PLANILLA_VIEJA = 4\n/** Cuántos códigos acepta el servicio en un pedido. */\nconst CODIGOS_POR_PEDIDO = 100\n/** Cuántos días acepta el servicio en un pedido de serie. */\nconst DIAS_POR_PEDIDO = 400\n\nconst DIA = 86_400_000\nconst MONEDAS = { ARS: 'pesos', USD: 'dólares' }\n\nconst aDia = (fecha) => Date.parse(`${fecha}T00:00:00Z`)\nconst aTexto = (dia) => new Date(dia).toISOString().slice(0, 10)\nconst conBarras = (fecha) => fecha.split('-').reverse().join('/')\n\n/** Los FCI con código CAFCI. Un FCI sin código no se pide ni se avisa: la app ya dice \"Falta el código CAFCI\" (C39). */\nfunction fondosAPedir(instrumentos) {\n  return instrumentos.filter((i) => i.tipo === 'FCI' && i.clave)\n}\n\n/** Los códigos, sin repetir, en pedidos de hasta 100: ninguno queda sin pedir. */\nfunction partirEnPedidos(codigos, tamano = CODIGOS_POR_PEDIDO) {\n  const unicos = [...new Set(codigos)]\n  const partes = []\n  for (let i = 0; i < unicos.length; i += tamano) partes.push(unicos.slice(i, i + tamano))\n  return partes\n}\n\n/**\n * Los pedidos de serie para los FCI que todavía no tienen ningún valor guardado\n * (C109, C110): desde el inicio del histórico hasta hoy, por tramos que el\n * servicio acepte y por partes de hasta 100 códigos.\n */\nfunction pedidosDeHistorico(instrumentos, hoy, inicio = INICIO_DEL_HISTORICO) {\n  const codigos = fondosAPedir(instrumentos)\n    .filter((i) => i.ultima_fecha === null)\n    .map((i) => i.clave)\n  if (codigos.length === 0) return []\n  const pedidos = []\n  for (let desde = aDia(inicio); desde <= aDia(hoy); ) {\n    const hasta = Math.min(desde + (DIAS_POR_PEDIDO - 1) * DIA, aDia(hoy))\n    for (const parte of partirEnPedidos(codigos)) {\n      pedidos.push({ codigos: parte, desde: aTexto(desde), hasta: aTexto(hasta) })\n    }\n    desde = hasta + DIA\n  }\n  return pedidos\n}\n\nconst nombreDeMoneda = (moneda) => MONEDAS[moneda] ?? null\n\nfunction motivoDeMoneda(codigo, recibida, esperada) {\n  const recibidaEn = nombreDeMoneda(recibida)\n  if (recibidaEn === null) return `El código ${codigo} viene con una moneda que no se reconoce`\n  return `El código ${codigo} viene en ${recibidaEn} y el fondo está cargado en ${nombreDeMoneda(esperada)}`\n}\n\nfunction motivoDeEstado(codigo, estado) {\n  if (estado === 'no_encontrado') return `El código ${codigo} no existe en la CAFCI`\n  if (estado === 'sin_valor') return `La CAFCI no publica valor para el código ${codigo}`\n  if (estado === 'invalido') return `El código ${codigo} no es un código válido`\n  return `El servicio devolvió un estado que no se conoce (${estado}) para el código ${codigo}`\n}\n\n/**\n * De lo que contestó el servicio a los precios que se guardan y los fondos con\n * problemas. `ultimos` son los resultados de /v1/ultimo y `series` las de\n * /v1/serie, ya juntas de todos los pedidos.\n *\n * - La fecha de cada precio es la del valor, nunca la de la corrida (C105, C106).\n * - Un valor solo entra si es `ok` y está en la moneda del instrumento (C107).\n *   Una moneda desconocida no se adivina, y un estado que no es `ok` nunca se\n *   vuelve un valor (regla 5).\n * - Un fondo con problema no frena a los demás (C112), y se nombra una sola vez.\n * - Un instrumento y una fecha salen una sola vez (C108).\n */\nfunction armarPrecios(instrumentos, ultimos, series) {\n  const precios = new Map()\n  const problemas = []\n\n  for (const fondo of fondosAPedir(instrumentos)) {\n    const codigo = fondo.clave\n    const delUltimo = ultimos.find((r) => r.codigo === codigo)\n    const dela = series.find((s) => s.codigo === codigo)\n    let problema = null\n\n    const guardar = (fecha, valor, moneda) => {\n      if (moneda !== fondo.moneda) {\n        problema ??= motivoDeMoneda(codigo, moneda, fondo.moneda)\n        return\n      }\n      precios.set(`${fondo.id}|${fecha}`, {\n        instrumento_id: fondo.id,\n        fecha,\n        valor,\n        cada: CADA,\n        moneda: fondo.moneda,\n        fuente: FUENTE,\n        clave: codigo,\n      })\n    }\n\n    if (dela) {\n      if (dela.estado === 'ok') for (const v of dela.valores ?? []) guardar(v.fecha, v.valor, v.moneda)\n      else problema ??= motivoDeEstado(codigo, dela.estado)\n    }\n    if (delUltimo) {\n      if (delUltimo.estado === 'ok') guardar(delUltimo.fecha, delUltimo.valor, delUltimo.moneda)\n      else problema ??= motivoDeEstado(codigo, delUltimo.estado)\n    }\n    if (!delUltimo && !dela) problema = `El servicio no devolvió ningún valor para el código ${codigo}`\n\n    if (problema !== null) problemas.push({ fondo: fondo.ticker, codigo, motivo: problema })\n  }\n\n  const ordenados = [...precios.values()].sort(\n    (a, b) => a.instrumento_id.localeCompare(b.instrumento_id) || a.fecha.localeCompare(b.fecha),\n  )\n  return { precios: ordenados, problemas }\n}\n\n/**\n * El mail de una corrida que terminó, o null si no hay nada que avisar (C112).\n * Avisa por los fondos sin valor y, aunque todos hayan recibido, si la última\n * planilla del servicio tiene más de 4 días (C113).\n */\nfunction armarMail(problemas, estadoDelServicio, hoy) {\n  const lineas = []\n  const planilla = estadoDelServicio?.fecha_planilla ?? null\n  let planillaVieja = false\n  if (planilla === null) {\n    planillaVieja = true\n    lineas.push('El servicio de cuotapartes todavía no tiene ninguna planilla cargada.')\n  } else {\n    const dias = Math.round((aDia(hoy) - aDia(planilla)) / DIA)\n    if (dias > DIAS_PLANILLA_VIEJA) {\n      planillaVieja = true\n      lineas.push(\n        `La última planilla de la CAFCI que tiene el servicio es del ${conBarras(planilla)}, de hace ${dias} días. ` +\n          'Puede ser que la carga haya dejado de correr.',\n      )\n    }\n  }\n\n  if (problemas.length === 0 && !planillaVieja) return null\n\n  const partes = []\n  if (problemas.length > 0) {\n    partes.push(\n      `${problemas.length === 1 ? 'Este fondo no recibió valor' : 'Estos fondos no recibieron valor'}:`,\n      ...problemas.map((p) => `- ${p.fondo}: ${p.motivo}`),\n      'Los demás fondos se guardaron igual.',\n    )\n  }\n  if (lineas.length > 0) partes.push(...(partes.length > 0 ? [''] : []), ...lineas)\n\n  const asunto =\n    problemas.length > 0\n      ? `LemonHouse: ${problemas.length} ${problemas.length === 1 ? 'fondo sin valor' : 'fondos sin valor'}`\n      : 'LemonHouse: la planilla de la CAFCI está vieja'\n  return { asunto, texto: partes.join('\\n') }\n}\n\n/** El mail de una corrida que no pudo terminar (C111). */\nfunction armarMailDeFalla(nodo, mensaje) {\n  return {\n    asunto: 'LemonHouse: falló la corrida de precios',\n    texto: [\n      `La corrida de esta noche se cortó en el paso \"${nodo}\".`,\n      `Motivo: ${mensaje}`,\n      'Puede que esta corrida no haya guardado ningún valor. La app sigue mostrando los últimos valores con su fecha, y mañana a las 23:30 vuelve a intentar sola.',\n    ].join('\\n'),\n  }\n}\n\nconst hoy = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Argentina/Buenos_Aires' });\nconst instrumentos = $('Pedir los instrumentos').all().map((i) => i.json);\nconst respuestas = $('Pedir al servicio').all().map((i) => i.json);\nconst ultimos = respuestas.flatMap((r) => r.resultados ?? []);\nconst series = respuestas.flatMap((r) => r.series ?? []);\nconst estado = $input.first().json;\nconst { precios, problemas } = armarPrecios(instrumentos, ultimos, series);\nreturn [{ json: { precios, problemas, mail: armarMail(problemas, estado, hoy) } }];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1200,
+        0
+      ],
+      "name": "Armar los precios y el mail"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "select guardados, salteados from public.guardar_precios($1::jsonb)",
+        "options": {
+          "queryReplacement": "={{ [JSON.stringify($json.precios)] }}"
+        }
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [
+        1440,
+        0
+      ],
+      "name": "Guardar los precios",
+      "credentials": {
+        "postgres": {
+          "id": null,
+          "name": "LemonHouse carga_precios"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "hay-mail",
+              "leftValue": "={{ $('Armar los precios y el mail').first().json.mail !== null }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1680,
+        0
+      ],
+      "name": "¿Hay algo que avisar?"
+    },
+    {
+      "parameters": {
+        "fromEmail": "={{ $env.MAIL_DE }}",
+        "toEmail": "={{ $env.MAIL_AVISOS }}",
+        "subject": "={{ $('Armar los precios y el mail').first().json.mail.asunto }}",
+        "emailFormat": "text",
+        "text": "={{ $('Armar los precios y el mail').first().json.mail.texto }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        1920,
+        -80
+      ],
+      "name": "Mandar el aviso",
+      "credentials": {
+        "smtp": {
+          "id": null,
+          "name": "Correo de avisos"
+        }
+      }
+    },
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.errorTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        320
+      ],
+      "name": "Si la corrida falla"
+    },
+    {
+      "parameters": {
+        "jsCode": "// La lógica del flujo de las 23:30 que copia los valores de los FCI. Son\n// funciones puras: reciben lo que contestó la base y el servicio de cuotapartes\n// y devuelven lo que hay que pedir, guardar o avisar. El flujo de n8n solo pasa\n// datos de un nodo a otro y llama a estas funciones. `npm run flujo` pega este\n// archivo en su nodo de código, sin las palabras `export`: no puede importar\n// nada ni usar nada que n8n no tenga en ese nodo.\n//\n// Un FCI no tiene datos de ningún grupo acá: los códigos, los fondos y las\n// monedas vienen de instrumentos_a_cotizar() (regla 6).\n\n/** Desde cuándo guarda valores el servicio de cuotapartes. */\nconst INICIO_DEL_HISTORICO = '2026-10-19'\n/** De quién viene cada valor. */\nconst FUENTE = 'CAFCI'\n/** La CAFCI publica el valor cada 1.000 cuotapartes. */\nconst CADA = 1000\n/** Con más días que estos sin planilla nueva, el mail avisa (C113). */\nconst DIAS_PLANILLA_VIEJA = 4\n/** Cuántos códigos acepta el servicio en un pedido. */\nconst CODIGOS_POR_PEDIDO = 100\n/** Cuántos días acepta el servicio en un pedido de serie. */\nconst DIAS_POR_PEDIDO = 400\n\nconst DIA = 86_400_000\nconst MONEDAS = { ARS: 'pesos', USD: 'dólares' }\n\nconst aDia = (fecha) => Date.parse(`${fecha}T00:00:00Z`)\nconst aTexto = (dia) => new Date(dia).toISOString().slice(0, 10)\nconst conBarras = (fecha) => fecha.split('-').reverse().join('/')\n\n/** Los FCI con código CAFCI. Un FCI sin código no se pide ni se avisa: la app ya dice \"Falta el código CAFCI\" (C39). */\nfunction fondosAPedir(instrumentos) {\n  return instrumentos.filter((i) => i.tipo === 'FCI' && i.clave)\n}\n\n/** Los códigos, sin repetir, en pedidos de hasta 100: ninguno queda sin pedir. */\nfunction partirEnPedidos(codigos, tamano = CODIGOS_POR_PEDIDO) {\n  const unicos = [...new Set(codigos)]\n  const partes = []\n  for (let i = 0; i < unicos.length; i += tamano) partes.push(unicos.slice(i, i + tamano))\n  return partes\n}\n\n/**\n * Los pedidos de serie para los FCI que todavía no tienen ningún valor guardado\n * (C109, C110): desde el inicio del histórico hasta hoy, por tramos que el\n * servicio acepte y por partes de hasta 100 códigos.\n */\nfunction pedidosDeHistorico(instrumentos, hoy, inicio = INICIO_DEL_HISTORICO) {\n  const codigos = fondosAPedir(instrumentos)\n    .filter((i) => i.ultima_fecha === null)\n    .map((i) => i.clave)\n  if (codigos.length === 0) return []\n  const pedidos = []\n  for (let desde = aDia(inicio); desde <= aDia(hoy); ) {\n    const hasta = Math.min(desde + (DIAS_POR_PEDIDO - 1) * DIA, aDia(hoy))\n    for (const parte of partirEnPedidos(codigos)) {\n      pedidos.push({ codigos: parte, desde: aTexto(desde), hasta: aTexto(hasta) })\n    }\n    desde = hasta + DIA\n  }\n  return pedidos\n}\n\nconst nombreDeMoneda = (moneda) => MONEDAS[moneda] ?? null\n\nfunction motivoDeMoneda(codigo, recibida, esperada) {\n  const recibidaEn = nombreDeMoneda(recibida)\n  if (recibidaEn === null) return `El código ${codigo} viene con una moneda que no se reconoce`\n  return `El código ${codigo} viene en ${recibidaEn} y el fondo está cargado en ${nombreDeMoneda(esperada)}`\n}\n\nfunction motivoDeEstado(codigo, estado) {\n  if (estado === 'no_encontrado') return `El código ${codigo} no existe en la CAFCI`\n  if (estado === 'sin_valor') return `La CAFCI no publica valor para el código ${codigo}`\n  if (estado === 'invalido') return `El código ${codigo} no es un código válido`\n  return `El servicio devolvió un estado que no se conoce (${estado}) para el código ${codigo}`\n}\n\n/**\n * De lo que contestó el servicio a los precios que se guardan y los fondos con\n * problemas. `ultimos` son los resultados de /v1/ultimo y `series` las de\n * /v1/serie, ya juntas de todos los pedidos.\n *\n * - La fecha de cada precio es la del valor, nunca la de la corrida (C105, C106).\n * - Un valor solo entra si es `ok` y está en la moneda del instrumento (C107).\n *   Una moneda desconocida no se adivina, y un estado que no es `ok` nunca se\n *   vuelve un valor (regla 5).\n * - Un fondo con problema no frena a los demás (C112), y se nombra una sola vez.\n * - Un instrumento y una fecha salen una sola vez (C108).\n */\nfunction armarPrecios(instrumentos, ultimos, series) {\n  const precios = new Map()\n  const problemas = []\n\n  for (const fondo of fondosAPedir(instrumentos)) {\n    const codigo = fondo.clave\n    const delUltimo = ultimos.find((r) => r.codigo === codigo)\n    const dela = series.find((s) => s.codigo === codigo)\n    let problema = null\n\n    const guardar = (fecha, valor, moneda) => {\n      if (moneda !== fondo.moneda) {\n        problema ??= motivoDeMoneda(codigo, moneda, fondo.moneda)\n        return\n      }\n      precios.set(`${fondo.id}|${fecha}`, {\n        instrumento_id: fondo.id,\n        fecha,\n        valor,\n        cada: CADA,\n        moneda: fondo.moneda,\n        fuente: FUENTE,\n        clave: codigo,\n      })\n    }\n\n    if (dela) {\n      if (dela.estado === 'ok') for (const v of dela.valores ?? []) guardar(v.fecha, v.valor, v.moneda)\n      else problema ??= motivoDeEstado(codigo, dela.estado)\n    }\n    if (delUltimo) {\n      if (delUltimo.estado === 'ok') guardar(delUltimo.fecha, delUltimo.valor, delUltimo.moneda)\n      else problema ??= motivoDeEstado(codigo, delUltimo.estado)\n    }\n    if (!delUltimo && !dela) problema = `El servicio no devolvió ningún valor para el código ${codigo}`\n\n    if (problema !== null) problemas.push({ fondo: fondo.ticker, codigo, motivo: problema })\n  }\n\n  const ordenados = [...precios.values()].sort(\n    (a, b) => a.instrumento_id.localeCompare(b.instrumento_id) || a.fecha.localeCompare(b.fecha),\n  )\n  return { precios: ordenados, problemas }\n}\n\n/**\n * El mail de una corrida que terminó, o null si no hay nada que avisar (C112).\n * Avisa por los fondos sin valor y, aunque todos hayan recibido, si la última\n * planilla del servicio tiene más de 4 días (C113).\n */\nfunction armarMail(problemas, estadoDelServicio, hoy) {\n  const lineas = []\n  const planilla = estadoDelServicio?.fecha_planilla ?? null\n  let planillaVieja = false\n  if (planilla === null) {\n    planillaVieja = true\n    lineas.push('El servicio de cuotapartes todavía no tiene ninguna planilla cargada.')\n  } else {\n    const dias = Math.round((aDia(hoy) - aDia(planilla)) / DIA)\n    if (dias > DIAS_PLANILLA_VIEJA) {\n      planillaVieja = true\n      lineas.push(\n        `La última planilla de la CAFCI que tiene el servicio es del ${conBarras(planilla)}, de hace ${dias} días. ` +\n          'Puede ser que la carga haya dejado de correr.',\n      )\n    }\n  }\n\n  if (problemas.length === 0 && !planillaVieja) return null\n\n  const partes = []\n  if (problemas.length > 0) {\n    partes.push(\n      `${problemas.length === 1 ? 'Este fondo no recibió valor' : 'Estos fondos no recibieron valor'}:`,\n      ...problemas.map((p) => `- ${p.fondo}: ${p.motivo}`),\n      'Los demás fondos se guardaron igual.',\n    )\n  }\n  if (lineas.length > 0) partes.push(...(partes.length > 0 ? [''] : []), ...lineas)\n\n  const asunto =\n    problemas.length > 0\n      ? `LemonHouse: ${problemas.length} ${problemas.length === 1 ? 'fondo sin valor' : 'fondos sin valor'}`\n      : 'LemonHouse: la planilla de la CAFCI está vieja'\n  return { asunto, texto: partes.join('\\n') }\n}\n\n/** El mail de una corrida que no pudo terminar (C111). */\nfunction armarMailDeFalla(nodo, mensaje) {\n  return {\n    asunto: 'LemonHouse: falló la corrida de precios',\n    texto: [\n      `La corrida de esta noche se cortó en el paso \"${nodo}\".`,\n      `Motivo: ${mensaje}`,\n      'Puede que esta corrida no haya guardado ningún valor. La app sigue mostrando los últimos valores con su fecha, y mañana a las 23:30 vuelve a intentar sola.',\n    ].join('\\n'),\n  }\n}\n\nconst { execution } = $input.first().json;\nconst nodo = execution.lastNodeExecuted ?? 'sin dato';\nconst mensaje = execution.error?.message ?? 'sin dato';\nreturn [{ json: armarMailDeFalla(nodo, mensaje) }];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        240,
+        320
+      ],
+      "name": "Armar el mail de falla"
+    },
+    {
+      "parameters": {
+        "fromEmail": "={{ $env.MAIL_DE }}",
+        "toEmail": "={{ $env.MAIL_AVISOS }}",
+        "subject": "={{ $json.asunto }}",
+        "emailFormat": "text",
+        "text": "={{ $json.texto }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        480,
+        320
+      ],
+      "name": "Mandar el aviso de falla",
+      "credentials": {
+        "smtp": {
+          "id": null,
+          "name": "Correo de avisos"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Cada noche a las 23:30": {
+      "main": [
+        [
+          {
+            "node": "Pedir los instrumentos",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Pedir los instrumentos": {
+      "main": [
+        [
+          {
+            "node": "Armar los pedidos",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Armar los pedidos": {
+      "main": [
+        [
+          {
+            "node": "Pedir al servicio",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Pedir al servicio": {
+      "main": [
+        [
+          {
+            "node": "Pedir el estado del servicio",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Pedir el estado del servicio": {
+      "main": [
+        [
+          {
+            "node": "Armar los precios y el mail",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Armar los precios y el mail": {
+      "main": [
+        [
+          {
+            "node": "Guardar los precios",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Guardar los precios": {
+      "main": [
+        [
+          {
+            "node": "¿Hay algo que avisar?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Hay algo que avisar?": {
+      "main": [
+        [
+          {
+            "node": "Mandar el aviso",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Si la corrida falla": {
+      "main": [
+        [
+          {
+            "node": "Armar el mail de falla",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Armar el mail de falla": {
+      "main": [
+        [
+          {
+            "node": "Mandar el aviso de falla",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "America/Argentina/Buenos_Aires"
+  }
+}

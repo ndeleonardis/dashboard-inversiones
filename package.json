@@ -18,6 +18,7 @@
     "db:subir:produccion": "node scripts/supabase.mjs subir --produccion",
     "db:tipos": "node scripts/supabase.mjs tipos",
     "iconos": "node scripts/iconos.mjs",
+    "flujo": "node scripts/flujo.mjs",
     "publicar": "node scripts/publicar.mjs"
   },
   "dependencies": {

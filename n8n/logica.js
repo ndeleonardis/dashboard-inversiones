@@ -183,7 +183,7 @@ export function armarMailDeFalla(nodo, mensaje) {
     texto: [
       `La corrida de esta noche se cortó en el paso "${nodo}".`,
       `Motivo: ${mensaje}`,
-      'No se guardó ningún valor de esta corrida. La app sigue mostrando los últimos valores con su fecha, y mañana a las 23:30 vuelve a intentar sola.',
+      'Puede que esta corrida no haya guardado ningún valor. La app sigue mostrando los últimos valores con su fecha, y mañana a las 23:30 vuelve a intentar sola.',
     ].join('\n'),
   }
 }
