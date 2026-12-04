@@ -119,6 +119,25 @@ describe('evolución de la posición', () => {
     expect(ese).toEqual({ fecha: '2026-10-22', valor: 1_212_000, invertido: 1_200_000 })
   })
 
+  it('C122. tras vender todo, los días siguientes no tienen fila: no se dibuja una tenencia en cero', async () => {
+    const e = await escenario()
+    await operar(e, 'COMPRA', '2026-10-20', 1000, 2000)
+    await operar(e, 'VENTA', '2026-10-22', 1000, 2020)
+    await cotizar(e, { '2026-10-21': 2_010_000, '2026-10-22': 2_020_000, '2026-10-23': 2_030_000, '2026-10-26': 2_060_000 })
+    expect((await evolucion(e)).map((p) => p.fecha)).toEqual(['2026-10-21'])
+  })
+
+  it('C122. si después se vuelve a comprar, la serie sigue desde esa compra', async () => {
+    const e = await escenario()
+    await operar(e, 'COMPRA', '2026-10-20', 1000, 2000)
+    await operar(e, 'VENTA', '2026-10-22', 1000, 2020)
+    await operar(e, 'COMPRA', '2026-10-26', 500, 2060)
+    await cotizar(e, { '2026-10-21': 2_010_000, '2026-10-23': 2_030_000, '2026-10-26': 2_060_000, '2026-10-27': 2_070_000 })
+    const puntos = await evolucion(e)
+    expect(puntos.map((p) => p.fecha)).toEqual(['2026-10-21', '2026-10-26', '2026-10-27'])
+    expect(puntos.every((p) => p.valor > 0 && p.invertido > 0)).toBe(true)
+  })
+
   it('lo invertido incluye la comisión, como el costo de la posición (C12)', async () => {
     const e = await escenario()
     await operar(e, 'COMPRA', '2026-10-20', 1000, 2000, 500)
