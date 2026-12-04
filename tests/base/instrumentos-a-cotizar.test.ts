@@ -1,7 +1,7 @@
 // T2. Lo que el proceso externo necesita para traer precios: qué instrumentos
 // existen y con qué clave pedirlos. Sin cantidades, cuentas ni personas.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { errorDe } from './ayudas.ts'
+import { errorDe, guardarPrecios } from './ayudas.ts'
 import { crearBase, type BaseDePrueba } from './crear-base.ts'
 
 const ANA = 'ana@example.com'
@@ -34,9 +34,30 @@ describe('instrumentos_a_cotizar()', () => {
     const filas = await base.cargaPrecios.consultar('select * from public.instrumentos_a_cotizar()')
     // La clave es con lo que se pide el precio: el código CAFCI de un FCI y el ticker del resto.
     expect(filas).toEqual([
-      { id: cedear, tipo: 'CEDEAR', ticker: 'EJEMD', moneda: 'USD', codigo_cafci: null, clave: 'EJEMD' },
-      { id: fondo, tipo: 'FCI', ticker: 'FONDOA', moneda: 'ARS', codigo_cafci: '1234', clave: '1234' },
+      { id: cedear, tipo: 'CEDEAR', ticker: 'EJEMD', moneda: 'USD', codigo_cafci: null, clave: 'EJEMD', ultima_fecha: null },
+      { id: fondo, tipo: 'FCI', ticker: 'FONDOA', moneda: 'ARS', codigo_cafci: '1234', clave: '1234', ultima_fecha: null },
     ])
+  })
+
+  it('ultima_fecha es la del último valor guardado, o null si no hay ninguno (C110)', async () => {
+    const [{ id }] = await base.admin.consultar<{ id: string }>(
+      `select public.guardar_instrumento('FCI', 'FONDOC', 'Fondo Ejemplo', 'ARS', p_codigo_cafci => '5678') as id`,
+    )
+    const ultima = async () =>
+      (
+        await base.cargaPrecios.consultar<{ id: string; ultima_fecha: string | null }>(
+          `select id, ultima_fecha::text from public.instrumentos_a_cotizar()`,
+        )
+      ).find((f) => f.id === id)!.ultima_fecha
+    expect(await ultima()).toBeNull()
+    await guardarPrecios(base.cargaPrecios, [
+      { instrumento_id: id, fecha: '2026-10-19', valor: '100', cada: 1000, moneda: 'ARS', fuente: 'CAFCI' },
+      { instrumento_id: id, fecha: '2026-10-21', valor: '101', cada: 1000, moneda: 'ARS', fuente: 'CAFCI' },
+    ])
+    expect(await ultima()).toBe('2026-10-21')
+    // Si se corrige el código CAFCI, los precios se borran y vuelve a pedir el histórico.
+    await base.admin.consultar(`update instrumento_fci set codigo_cafci = '9999' where instrumento_id = $1`, [id])
+    expect(await ultima()).toBeNull()
   })
 
   it('un FCI sin código CAFCI no tiene clave', async () => {
