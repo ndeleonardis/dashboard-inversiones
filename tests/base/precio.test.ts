@@ -256,3 +256,38 @@ describe('acceso a los precios', () => {
     expect((await errorDe(base.anonimo.consultar(`select public.guardar_precios('[]'::jsonb)`))).code).toBe('42501')
   })
 })
+
+// T2 (precio de los FCI). El flujo de las 23:30 repite corridas y carga el
+// histórico entero. Repetir no puede duplicar ni cambiar nada (C108, C109).
+describe('corridas repetidas y carga del histórico', () => {
+  const serie = (id: string, dias: number): Precio[] =>
+    Array.from({ length: dias }, (_, i) => {
+      const fecha = new Date(Date.UTC(2026, 9, 19 + i)).toISOString().slice(0, 10)
+      return precioDe(id, { fecha, valor: (100 + i / 10).toFixed(4) })
+    })
+
+  it('cargar dos veces la misma serie de 40 días deja una fila por fecha y no toca nada (C108, C109)', async () => {
+    const id = await instrumento()
+    expect(await guardar(serie(id, 40))).toEqual({ guardados: 40, salteados: 0 })
+    const antes = await base.admin.consultar(`select fecha, capturado_en from precio where instrumento_id = $1 order by fecha`, [id])
+    expect(await guardar(serie(id, 40))).toEqual({ guardados: 0, salteados: 0 })
+    const despues = await base.admin.consultar(`select fecha, capturado_en from precio where instrumento_id = $1 order by fecha`, [id])
+    expect(despues).toEqual(antes)
+    expect(despues).toHaveLength(40)
+  })
+
+  it('una carga que se cortó a mitad de camino se completa sin duplicar (C108)', async () => {
+    const id = await instrumento()
+    await guardar(serie(id, 15))
+    expect(await guardar(serie(id, 40))).toEqual({ guardados: 25, salteados: 0 })
+    expect(await preciosDe(id)).toHaveLength(40)
+  })
+
+  it('un valor en cero rechaza la corrida entera y no deja nada a medias (C111)', async () => {
+    const id = await instrumento()
+    const mala = serie(id, 10)
+    mala[7] = { ...mala[7]!, valor: 0 }
+    expect((await errorDe(guardar(mala))).constraint).toBe('precio_valor_positivo')
+    expect(await preciosDe(id)).toEqual([])
+  })
+})
