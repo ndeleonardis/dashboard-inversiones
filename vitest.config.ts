@@ -1,7 +1,7 @@
 import { defineConfig, mergeConfig } from 'vitest/config'
 import viteConfig from './vite.config.ts'
 
-// Cuatro grupos de tests (ver la sección 5 del plan de la v1).
+// Cinco grupos de tests: los cuatro de la v1 y el de la lógica del flujo de n8n.
 export default mergeConfig(
   viteConfig,
   defineConfig({
@@ -37,6 +37,10 @@ export default mergeConfig(
         {
           extends: true,
           test: { name: 'repo', environment: 'node', include: ['tests/repo/**/*.test.ts'] },
+        },
+        {
+          extends: true,
+          test: { name: 'n8n', environment: 'node', include: ['tests/n8n/**/*.test.ts'] },
         },
       ],
     },

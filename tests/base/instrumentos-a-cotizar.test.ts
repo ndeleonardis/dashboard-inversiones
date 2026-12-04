@@ -40,9 +40,10 @@ describe('instrumentos_a_cotizar()', () => {
   })
 
   it('ultima_fecha es la del último valor guardado, o null si no hay ninguno (C110)', async () => {
-    const [{ id }] = await base.admin.consultar<{ id: string }>(
+    const [fila] = await base.admin.consultar<{ id: string }>(
       `select public.guardar_instrumento('FCI', 'FONDOC', 'Fondo Ejemplo', 'ARS', p_codigo_cafci => '5678') as id`,
     )
+    const id = fila!.id
     const ultima = async () =>
       (
         await base.cargaPrecios.consultar<{ id: string; ultima_fecha: string | null }>(
