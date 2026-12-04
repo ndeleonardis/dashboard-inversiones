@@ -42,22 +42,32 @@ export function partirEnPedidos(codigos, tamano = CODIGOS_POR_PEDIDO) {
 }
 
 /**
- * Los pedidos de serie para los FCI que todavía no tienen ningún valor guardado
- * (C109, C110): desde el inicio del histórico hasta hoy, por tramos que el
- * servicio acepte y por partes de hasta 100 códigos.
+ * Los pedidos de serie (C109, C110, C121). Un FCI sin ningún valor guardado
+ * pide desde el inicio del histórico. Uno con valores pero con días sin copiar
+ * (el flujo no corrió, o el servicio estuvo caído) pide desde el día siguiente
+ * a su último valor. Uno al día, con el valor de ayer o de hoy, no pide nada.
+ * Los fondos que piden desde la misma fecha van juntos, por tramos que el
+ * servicio acepte y por partes de hasta 100 códigos. Un día sin publicación
+ * vuelve sin valores: no se guarda ni se rellena nada.
  */
 export function pedidosDeHistorico(instrumentos, hoy, inicio = INICIO_DEL_HISTORICO) {
-  const codigos = fondosAPedir(instrumentos)
-    .filter((i) => i.ultima_fecha === null)
-    .map((i) => i.clave)
-  if (codigos.length === 0) return []
+  const ayer = aTexto(aDia(hoy) - DIA)
+  const desdeDe = (fondo) => (fondo.ultima_fecha === null ? inicio : aTexto(aDia(fondo.ultima_fecha) + DIA))
+  const porDesde = new Map()
+  for (const fondo of fondosAPedir(instrumentos)) {
+    if (fondo.ultima_fecha !== null && fondo.ultima_fecha >= ayer) continue
+    const desde = desdeDe(fondo)
+    porDesde.set(desde, [...(porDesde.get(desde) ?? []), fondo.clave])
+  }
   const pedidos = []
-  for (let desde = aDia(inicio); desde <= aDia(hoy); ) {
-    const hasta = Math.min(desde + (DIAS_POR_PEDIDO - 1) * DIA, aDia(hoy))
-    for (const parte of partirEnPedidos(codigos)) {
-      pedidos.push({ codigos: parte, desde: aTexto(desde), hasta: aTexto(hasta) })
+  for (const [desde, codigos] of [...porDesde].sort(([a], [b]) => a.localeCompare(b))) {
+    for (let tramo = aDia(desde); tramo <= aDia(hoy); ) {
+      const hasta = Math.min(tramo + (DIAS_POR_PEDIDO - 1) * DIA, aDia(hoy))
+      for (const parte of partirEnPedidos(codigos)) {
+        pedidos.push({ codigos: parte, desde: aTexto(tramo), hasta: aTexto(hasta) })
+      }
+      tramo = hasta + DIA
     }
-    desde = hasta + DIA
   }
   return pedidos
 }

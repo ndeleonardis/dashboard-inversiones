@@ -66,13 +66,39 @@ describe('qué se pide', () => {
   })
 
   it('C109, C110. un FCI sin ningún valor guardado pide el histórico desde el 19/10/2026', () => {
-    const pedidos = pedidosDeHistorico([fondo('1', '1234', { ultima_fecha: null }), fondo('2', '5678')], '2026-12-03')
+    const pedidos = pedidosDeHistorico([fondo('1', '1234', { ultima_fecha: null }), fondo('2', '5678', { ultima_fecha: '2026-12-02' })], '2026-12-03')
     expect(INICIO_DEL_HISTORICO).toBe('2026-10-19')
     expect(pedidos).toEqual([{ codigos: ['1234'], desde: '2026-10-19', hasta: '2026-12-03' }])
   })
 
-  it('C110. un FCI con valores guardados no pide histórico', () => {
-    expect(pedidosDeHistorico([fondo('1', '1234')], '2026-12-03')).toEqual([])
+  it('C110. un FCI con el valor de ayer no pide nada', () => {
+    expect(pedidosDeHistorico([fondo('1', '1234', { ultima_fecha: '2026-12-02' })], '2026-12-03')).toEqual([])
+  })
+
+  it('C121. un hueco de días pide desde el día siguiente al último valor guardado', () => {
+    const pedidos = pedidosDeHistorico([fondo('1', '1234', { ultima_fecha: '2026-11-30' })], '2026-12-03')
+    expect(pedidos).toEqual([{ codigos: ['1234'], desde: '2026-12-01', hasta: '2026-12-03' }])
+  })
+
+  it('C121. un lunes pide desde el sábado: el servicio contesta sin valores y no se guarda ni se rellena nada', () => {
+    // Lunes 30/11 a la noche. El último valor es el del viernes 27/11. Desde acá no se sabe que el sábado y el
+    // domingo no se publican, así que se pide: no devuelve valores para esos días y no se rellena nada.
+    const pedidos = pedidosDeHistorico([fondo('1', '1234', { ultima_fecha: '2026-11-27' })], '2026-11-30')
+    expect(pedidos).toEqual([{ codigos: ['1234'], desde: '2026-11-28', hasta: '2026-11-30' }])
+  })
+
+  it('C121. fondos con distinto último valor se piden por separado, y los que coinciden juntos', () => {
+    const lista = [
+      fondo('1', '1111', { ultima_fecha: '2026-11-20' }),
+      fondo('2', '2222', { ultima_fecha: '2026-11-20' }),
+      fondo('3', '3333', { ultima_fecha: null }),
+      fondo('4', '4444', { ultima_fecha: '2026-12-02' }),
+    ]
+    const pedidos = pedidosDeHistorico(lista, '2026-12-03')
+    expect(pedidos).toEqual([
+      { codigos: ['3333'], desde: '2026-10-19', hasta: '2026-12-03' },
+      { codigos: ['1111', '2222'], desde: '2026-11-21', hasta: '2026-12-03' },
+    ])
   })
 
   it('un histórico de más de 400 días se pide por tramos que no se pisan ni dejan huecos', () => {

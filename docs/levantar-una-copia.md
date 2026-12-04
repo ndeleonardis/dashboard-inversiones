@@ -194,7 +194,7 @@ Para sacarle el acceso al proceso: `alter role carga_precios nologin;`.
 
 ## 13. Traer solos los valores de los FCI
 
-Cada noche, a las 23:30 (hora argentina), un flujo de n8n copia el último valor de cada FCI con código CAFCI, y la primera vez todos los valores desde el 19/10/2026. Si algo falla, manda un mail. El flujo está en `n8n/precios-fci.json`, y las decisiones (qué se guarda, qué se avisa) están en `n8n/logica.js`, con sus tests. Se arma con `npm run flujo`: no se edita a mano.
+Cada noche, a las 23:30 (hora argentina), un flujo de n8n copia el último valor de cada FCI con código CAFCI, y la primera vez todos los valores desde el 19/10/2026. Si el flujo no corre unos días, la próxima corrida trae los que faltan, sin que haga falta ningún paso a mano. Si algo falla, manda un mail. El flujo está en `n8n/precios-fci.json`, y las decisiones (qué se guarda, qué se avisa) están en `n8n/logica.js`, con sus tests. Se arma con `npm run flujo`: no se edita a mano.
 
 **Antes de empezar.** Tienen que estar el paso 12 (el usuario `carga_precios` con su contraseña) y el servicio de cuotapartes corriendo en la misma red que n8n, con una clave para LemonHouse (ver `docs/operar.md` de ese proyecto). Las migraciones de la app tienen que estar subidas a la base real: sin ellas, la posición no muestra el valor.
 
