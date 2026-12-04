@@ -291,3 +291,26 @@ describe('corridas repetidas y carga del histórico', () => {
     expect(await preciosDe(id)).toEqual([])
   })
 })
+
+// T3 (precio de los FCI). Un valor que llega en otra moneda no se guarda, y no
+// frena a los demás fondos de la corrida (C107, C112, regla 2).
+describe('moneda que no coincide con la del instrumento', () => {
+  it('el valor en otra moneda se saltea, el fondo queda sin precio y los demás se guardan (C107)', async () => {
+    const enPesos = await instrumento('ARS')
+    const enDolares = await instrumento('USD')
+    const resultado = await guardar([
+      precioDe(enPesos, { moneda: 'USD' }),
+      precioDe(enDolares, { moneda: 'USD', valor: '1.2345' }),
+    ])
+    expect(resultado).toEqual({ guardados: 1, salteados: 1 })
+    expect(await preciosDe(enPesos)).toEqual([])
+    expect((await preciosDe(enDolares)).map((p) => p.valor)).toEqual(['1.2345'])
+  })
+
+  it('un fondo con valor anterior conserva el último y no recibe el de otra moneda (C107)', async () => {
+    const id = await instrumento('USD')
+    await guardar([precioDe(id, { moneda: 'USD', fecha: '2026-11-02', valor: '1.5' })])
+    await guardar([precioDe(id, { moneda: 'ARS', fecha: '2026-11-03', valor: '1500' })])
+    expect((await preciosDe(id)).map((p) => [p.fecha, p.valor])).toEqual([['2026-11-02', '1.5']])
+  })
+})
