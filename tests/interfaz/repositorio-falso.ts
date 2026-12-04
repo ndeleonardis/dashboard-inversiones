@@ -12,7 +12,9 @@ import type {
   FilaResumenMes,
   Origen,
   PesoParaGuardar,
+  PuntoDeEvolucion,
   Repositorio,
+  RindeDelFondo,
   TablaConId,
   TablaDelMes,
 } from '../../src/datos/repositorio.ts'
@@ -20,6 +22,10 @@ import { mesDe, mesSiguiente } from '../../src/dominio/fechas.ts'
 
 export type DatosFalsos = { [T in Origen]?: Fila<T>[] } & {
   resumenMes?: FilaResumenMes[]
+  /** La evolución de cada posición, con la clave "cuenta|instrumento". */
+  evolucion?: Record<string, PuntoDeEvolucion[]>
+  /** El rinde de cada fondo, por id de instrumento. */
+  rinde?: Record<string, RindeDelFondo>
   esMiembro?: boolean
   /** El email de quien está conectado. Queda en la autoría de lo que se carga. */
   email?: string
@@ -71,7 +77,7 @@ function comoLaBase(datos: object): FilaSuelta {
 }
 
 export function crearRepositorioFalso(datos: DatosFalsos = {}): Repositorio {
-  const { resumenMes = [], esMiembro = true, email = 'ana@example.com', ...iniciales } = datos
+  const { resumenMes = [], evolucion = {}, rinde = {}, esMiembro = true, email = 'ana@example.com', ...iniciales } = datos
   const tablas = new Map<Origen, FilaSuelta[]>(
     Object.entries(iniciales).map(([origen, filas]) => [origen as Origen, filas.map((fila) => ({ ...fila }))]),
   )
@@ -202,6 +208,15 @@ export function crearRepositorioFalso(datos: DatosFalsos = {}): Repositorio {
 
     async resumenMes() {
       return resumenMes.map((fila) => ({ ...fila }))
+    },
+
+    async evolucionDeLaPosicion(cuentaId, instrumentoId) {
+      return (evolucion[`${cuentaId}|${instrumentoId}`] ?? []).map((punto) => ({ ...punto }))
+    },
+
+    async rindeDelFondo(instrumentoId) {
+      const fila = rinde[instrumentoId]
+      return fila ? { ...fila } : null
     },
 
     async esMiembro() {

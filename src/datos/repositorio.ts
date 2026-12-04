@@ -51,6 +51,21 @@ export type Cambios<T extends TablaConId> = ConNumerosComoTexto<Omit<Esquema['Ta
 
 export type FilaResumenMes = Esquema['Functions']['resumen_mes']['Returns'][number]
 
+/** Un día con valor publicado en la evolución de una posición (C114). */
+export type PuntoDeEvolucion = Esquema['Functions']['evolucion_de_la_posicion']['Returns'][number]
+
+/**
+ * Cuánto cambió el valor de la cuotaparte de un fondo, como fracción (0,021 es
+ * 2,1 %), con la fecha desde la que se midió (C118). Lo que no se puede medir
+ * viene null y nunca 0 (regla 5, C119).
+ */
+export type RindeDelFondo = {
+  rinde_30_dias: number | null
+  desde_30_dias: string | null
+  rinde_total: number | null
+  desde_total: string | null
+}
+
 /** Un instrumento con sus datos propios (C10). Los de otro tipo van en null. */
 export type DatosDeInstrumento = {
   tipo: string
@@ -104,6 +119,14 @@ export interface Repositorio {
    * comunitarios del grupo (C25).
    */
   resumenMes(mes: string, personaId?: string): Promise<FilaResumenMes[]>
+  /**
+   * Un punto por cada día con valor publicado desde la primera compra: lo que
+   * valía la tenencia y lo invertido a costo ese día (C114). Los días sin valor
+   * no están, y no valen cero (C116).
+   */
+  evolucionDeLaPosicion(cuentaId: string, instrumentoId: string): Promise<PuntoDeEvolucion[]>
+  /** El rinde del fondo, o null si todavía no tiene ningún valor (C118). */
+  rindeDelFondo(instrumentoId: string): Promise<RindeDelFondo | null>
   /** Si quien está conectado tiene su email cargado en una persona. */
   esMiembro(): Promise<boolean>
 }
@@ -188,6 +211,19 @@ export function crearRepositorioSupabase(cliente: Cliente): Repositorio {
       const { data, error } = await cliente.rpc('resumen_mes', personaId ? { p_mes: mes, p_persona: personaId } : { p_mes: mes })
       if (error) throw error
       return data
+    },
+
+    async evolucionDeLaPosicion(cuentaId, instrumentoId) {
+      const { data, error } = await cliente.rpc('evolucion_de_la_posicion', { p_cuenta: cuentaId, p_instrumento: instrumentoId })
+      if (error) throw error
+      return data
+    },
+
+    async rindeDelFondo(instrumentoId) {
+      const { data, error } = await cliente.rpc('rinde_del_fondo', { p_instrumento: instrumentoId })
+      if (error) throw error
+      // La base no devuelve filas si el fondo no tiene ningún valor.
+      return (data[0] as RindeDelFondo | undefined) ?? null
     },
 
     async esMiembro() {

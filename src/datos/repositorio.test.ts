@@ -150,6 +150,36 @@ describe('repositorio con Supabase', () => {
     expect(enviados).toEqual([{ p_mes: '2026-10-01' }, { p_mes: '2026-10-01', p_persona: ID }])
   })
 
+  it('la evolución de una posición y el rinde del fondo se piden con la cuenta y el instrumento (C114, C118)', async () => {
+    const puntos = [{ fecha: '2026-10-20', valor: 2000000, invertido: 2000000 }]
+    const evolucion = conRespuesta(200, puntos)
+    expect(await evolucion.repositorio.evolucionDeLaPosicion(ID, ID)).toEqual(puntos)
+    expect(evolucion.pedidos[0]?.url).toContain('/rest/v1/rpc/evolucion_de_la_posicion')
+    expect(evolucion.enviados).toEqual([{ p_cuenta: ID, p_instrumento: ID }])
+
+    const fila = { rinde_30_dias: 0.021, desde_30_dias: '2026-10-19', rinde_total: 0.03, desde_total: '2026-10-05' }
+    const rinde = conRespuesta(200, [fila])
+    expect(await rinde.repositorio.rindeDelFondo(ID)).toEqual(fila)
+    expect(rinde.pedidos[0]?.url).toContain('/rest/v1/rpc/rinde_del_fondo')
+    expect(rinde.enviados).toEqual([{ p_instrumento: ID }])
+  })
+
+  it('un fondo sin valores no tiene rinde: devuelve null y no un cero (regla 5)', async () => {
+    expect(await conRespuesta(200, []).repositorio.rindeDelFondo(ID)).toBeNull()
+  })
+
+  it('el repositorio falso responde lo que se le cargó para cada cuenta e instrumento', async () => {
+    const punto = { fecha: '2026-10-20', valor: 10, invertido: 9 }
+    const falso = crearRepositorioFalso({
+      evolucion: { [`${ID}|${ID}`]: [punto] },
+      rinde: { [ID]: { rinde_30_dias: null, desde_30_dias: null, rinde_total: 0.01, desde_total: '2026-10-19' } },
+    })
+    expect(await falso.evolucionDeLaPosicion(ID, ID)).toEqual([punto])
+    expect(await falso.evolucionDeLaPosicion(ID, 'otro')).toEqual([])
+    expect((await falso.rindeDelFondo(ID))?.rinde_total).toBe(0.01)
+    expect(await falso.rindeDelFondo('otro')).toBeNull()
+  })
+
   it('un error de la base llega entero, para que se traduzca a español', async () => {
     const { repositorio } = conRespuesta(409, {
       code: '23503',

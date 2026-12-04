@@ -913,6 +913,7 @@ export type Database = {
           moneda: Database["public"]["Enums"]["moneda"]
           ticker: string
           tipo: string
+          ultima_fecha: string
         }[]
       }
       paso_costo_promedio: {
@@ -931,6 +932,23 @@ export type Database = {
           isOneToOne: true
           isSetofReturn: false
         }
+      }
+      evolucion_de_la_posicion: {
+        Args: { p_cuenta: string; p_instrumento: string }
+        Returns: {
+          fecha: string
+          invertido: number
+          valor: number
+        }[]
+      }
+      rinde_del_fondo: {
+        Args: { p_instrumento: string }
+        Returns: {
+          desde_30_dias: string
+          desde_total: string
+          rinde_30_dias: number
+          rinde_total: number
+        }[]
       }
       resumen_mes: {
         Args: { p_mes: string; p_persona?: string }
