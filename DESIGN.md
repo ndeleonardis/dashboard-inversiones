@@ -335,6 +335,12 @@ Son tonos oscuros a propósito. El mínimo de accesibilidad para texto chico (WC
 
 Arriba de la grilla de Gastos, una tarjeta muestra en qué se fue la plata del mes. Hay una barra horizontal por categoría, de mayor a menor. Cada barra tiene el nombre y las cifras en un renglón y, abajo, un riel de 8 px en `--color-surface-pill`. El relleno va en la tinta de la marca (`--color-surface-active`), y la categoría más grande ocupa todo el riel. El relleno mide al menos 4 px, así una categoría de menos del 1% igual se ve. El monto y el porcentaje van siempre escritos, con cifras tabulares, y el gráfico se entiende sin el color. Un nombre largo se corta con puntos suspensivos y nunca tapa el monto. Si no entran al menos 9 letras del nombre, las cifras bajan a su propio renglón, a la derecha. Se ve una moneda a la vez. Con las dos monedas en el mes, arriba hay una píldora con Pesos y Dólares, y la elegida va en negro, como en el carrusel. Tocar una barra la marca con un borde negro, y las demás bajan su relleno al 35%. Los textos no cambian, para que se sigan leyendo.
 
+### Gráfico de evolución de un FCI
+
+> Agregado el 2026-12-03.
+
+En la posición de una cuenta, cada FCI con código CAFCI tiene un botón de texto, "Ver evolución", debajo de su nombre. Al tocarlo se abre, debajo de la fila, una tarjeta con dos líneas día por día, en la moneda del fondo: el valor de la tenencia, en la tinta de la marca (`--color-surface-active`) y continua, y lo invertido, en `--color-text-secondary` y punteado. Se distinguen por el trazo y no solo por el color, y una leyenda con palabras los nombra. Comparten escala, porque la distancia entre las dos es el rendimiento, y esa escala va del mínimo al máximo de las dos. El eje horizontal respeta el tiempo: un fin de semana sin valor deja su hueco y nunca se dibuja como cero. Arriba, una lectura con el valor, lo invertido y la fecha del día elegido, que sigue al puntero o al foco. Los montos del eje van cortos ("$ 2,3 M") y siempre con su moneda. Debajo, el rinde del fondo en los últimos 30 días y desde que hay datos, cada uno con su signo y la fecha desde la que se mide, en verde si sube y en rojo si baja. Se llama "rinde del fondo" para no confundirlo con el rendimiento de la posición. Con menos de dos días con valor no hay gráfico: dice "El gráfico aparece cuando haya dos días con valor".
+
 ### Pantallas grandes
 
 > Agregado el 2026-10-26. La guía de arriba es solo para celular, y LemonHouse también se usa desde la notebook.

@@ -13,6 +13,8 @@ import type {
   OperacionSinInstrumento,
   Origen,
   PesoParaGuardar,
+  PuntoDeEvolucion,
+  RindeDelFondo,
   TablaConId,
   TablaDelMes,
 } from './repositorio.ts'
@@ -75,6 +77,23 @@ export function useResumenMes(mes: string, persona = ''): Cargado<FilaResumenMes
     queryFn: () => (persona ? repositorio.resumenMes(primerDia, persona) : repositorio.resumenMes(primerDia)),
   })
   return comoCargado([resultado], () => resultado.data ?? [])
+}
+
+/** El gráfico de un FCI en una cuenta y el rinde del fondo (C114, C118). Se pide al abrirlo. */
+export function useEvolucionDelFondo(
+  cuentaId: string,
+  instrumentoId: string,
+): Cargado<{ puntos: PuntoDeEvolucion[]; rinde: RindeDelFondo | null }> {
+  const repositorio = useRepositorio()
+  const evolucion = useQuery({
+    queryKey: ['evolucion', cuentaId, instrumentoId],
+    queryFn: () => repositorio.evolucionDeLaPosicion(cuentaId, instrumentoId),
+  })
+  const rinde = useQuery({
+    queryKey: ['rinde', instrumentoId],
+    queryFn: () => repositorio.rindeDelFondo(instrumentoId),
+  })
+  return comoCargado([evolucion, rinde], () => ({ puntos: evolucion.data ?? [], rinde: rinde.data ?? null }))
 }
 
 export function useCambios() {

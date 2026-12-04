@@ -119,3 +119,13 @@ export function formatearMomento(momento: string): string {
     `${dosDigitos(fecha.getHours())}:${dosDigitos(fecha.getMinutes())}`
   )
 }
+
+const formatosCortos: Record<Moneda, Intl.NumberFormat> = {
+  ARS: new Intl.NumberFormat('es-AR', { style: 'currency', currency: 'ARS', notation: 'compact', maximumFractionDigits: 1 }),
+  USD: new Intl.NumberFormat('es-AR', { style: 'currency', currency: 'USD', notation: 'compact', maximumFractionDigits: 1 }),
+}
+
+/** Un monto corto para el eje de un gráfico, con su moneda: "$ 2,3 M" o "US$ 1,5 mil" (C24). */
+export function formatearMontoCorto(valor: Numero, moneda: Moneda): string {
+  return formatosCortos[moneda].format(comoNumero(valor))
+}

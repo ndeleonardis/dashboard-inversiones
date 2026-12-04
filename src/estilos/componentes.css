@@ -752,3 +752,96 @@ a.boton {
   min-height: 44px;
   padding-inline: var(--space-4);
 }
+
+/* Posición de un FCI: la evolución de la tenencia contra lo invertido (C114).
+   Las dos líneas comparten escala. La tenencia va en la tinta de la marca y lo
+   invertido en gris y punteado, así se distinguen sin depender del color. */
+.boton-texto {
+  display: inline-block;
+  margin-top: var(--space-2);
+  padding: 0;
+  border: none;
+  background: none;
+  font: inherit;
+  font-size: var(--font-size-caption);
+  font-weight: var(--font-weight-semibold);
+  color: var(--color-text-primary);
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.fila-evolucion > td {
+  padding-top: 0;
+}
+
+.evolucion {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.evolucion-grafico {
+  margin-bottom: 0;
+}
+
+.evolucion-invertido {
+  fill: none;
+  stroke: var(--color-text-secondary);
+  stroke-width: 2;
+  stroke-dasharray: 5 4;
+  stroke-linejoin: round;
+}
+
+.evolucion-punto-invertido {
+  fill: var(--color-surface-card);
+  stroke: var(--color-text-secondary);
+  stroke-width: 1.5;
+}
+
+.evolucion-leyenda {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--font-size-caption);
+  color: var(--color-text-secondary);
+}
+
+.evolucion-leyenda li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.evolucion-muestra {
+  width: 20px;
+  height: 0;
+  border-top: 2px solid var(--color-surface-active);
+}
+
+.evolucion-muestra-invertido {
+  border-top: 2px dashed var(--color-text-secondary);
+}
+
+.evolucion-rinde {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  font-size: var(--font-size-caption);
+}
+
+.evolucion-rinde > div {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.evolucion-rinde dt {
+  color: var(--color-text-secondary);
+}
+
+.evolucion-rinde dd {
+  margin: 0;
+}
