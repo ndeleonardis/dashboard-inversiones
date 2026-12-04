@@ -68,7 +68,7 @@ El cambio del 2026-11-03 dejó lista la cuenta del valor actual, pero nadie trae
 
 ### Evolución de la tenencia
 
-- **C114 (P1) AGREGA.** DADO un FCI en una cuenta, con al menos dos días con valor desde su primera compra, CUANDO se mira su posición, ENTONCES se puede ver un gráfico día por día con dos líneas, en la moneda del fondo: el valor de la tenencia (las cuotapartes que había ese día por el valor de cuotaparte de ese día) y lo invertido a costo ese día (C12). La distancia entre las dos es el rendimiento. Arranca el día de la primera compra o el 19/10/2026, lo que sea más tarde.
+- **C114 (P1) AGREGA.** DADO un FCI en una cuenta, con al menos dos días con valor desde su primera compra, CUANDO se mira su posición, ENTONCES se puede ver un gráfico día por día con dos líneas, en la moneda del fondo: el valor de la tenencia (las cuotapartes que había ese día por el valor de cuotaparte de ese día) y lo invertido a costo ese día (C12). La distancia entre las dos es el rendimiento. Arranca el día de la primera compra o el 19/10/2026, lo que sea más tarde. El gráfico se abre desde un botón "Ver evolución" en la fila del FCI, que también lo cierra. Solo lo tiene un FCI con código CAFCI: sin código, la fila ya dice "Falta el código CAFCI" (C39). _Aclarado el 2026-12-03, al verificar el cambio: manda el código._
 - **C115 (P1) AGREGA.** DADO una compra o una venta dentro del gráfico, CUANDO se mira, ENTONCES las dos líneas cambian ese día, así una compra no se lee como ganancia.
 - **C116 (P1) AGREGA.** DADO días sin valor publicado, CUANDO se dibuja el gráfico, ENTONCES no se dibujan como cero: la línea va del último día con valor al siguiente.
 - **C122 (P1) AGREGA.** DADO un FCI en una cuenta que se vendió por completo, CUANDO se mira su gráfico, ENTONCES la serie no incluye los días en que no había cuotapartes: el gráfico no dibuja una tenencia en cero. _Agregado el 2026-12-03, al verificar el cambio._
@@ -77,7 +77,7 @@ El cambio del 2026-11-03 dejó lista la cuenta del valor actual, pero nadie trae
 ### Rinde del fondo
 
 - **C118 (P1) AGREGA.** DADO un FCI con valores guardados, CUANDO se mira su gráfico, ENTONCES junto a él se ve el rinde del fondo en los últimos 30 días y desde que hay datos: cuánto cambió el valor de la cuotaparte, en porcentaje y con la fecha desde la que se mide ("+2,1% desde el 03/11"). No depende de las compras ni de las ventas. Lleva signo y color como C42, pero se llama "rinde del fondo" para no confundirlo con el rendimiento de la posición.
-- **C119 (P1) AGREGA.** DADO el rinde de 30 días, CUANDO no hay valor de exactamente 30 días atrás, ENTONCES se mide desde el último valor anterior a esa fecha. Si no hay ninguno anterior, no se muestra el de 30 días y queda solo el de desde que hay datos.
+- **C119 (P1) AGREGA.** DADO el rinde de 30 días, que se mide hacia atrás desde la fecha del último valor y no desde hoy (así no cambia si la planilla se atrasa), CUANDO no hay valor de exactamente 30 días atrás, ENTONCES se mide desde el último valor anterior a esa fecha. Si no hay ninguno anterior, no se muestra el de 30 días y queda solo el de desde que hay datos. _Aclarado el 2026-12-03, al verificar el cambio: manda el código._
 
 ### Futuro
 
