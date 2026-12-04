@@ -64,12 +64,15 @@ join public.instrumento i on i.ticker = p.ticker and i.moneda = p.moneda::public
 
 -- El FCI de ejemplo con tres semanas de valores, para ver su gráfico y su rinde.
 -- Solo días hábiles: los fines de semana la CAFCI no publica, y el gráfico los
--- deja sin dibujar. El valor sube de a poco hasta ayer.
+-- deja sin dibujar. El último día hábil vale siempre 13.250,75 y hacia atrás
+-- cada día hábil vale 4,50 menos.
 insert into public.precio (instrumento_id, fecha, valor, cada, moneda, fuente)
-select i.id, d::date, round(13250.75 - (current_date - d::date - 1) * 4.5, 2), 1000, i.moneda, 'Ejemplo'
+select i.id, h.fecha, round(13250.75 - (h.n - 1) * 4.5, 2), 1000, i.moneda, 'Ejemplo'
 from public.instrumento i,
-     generate_series(current_date - 21, current_date - 1, interval '1 day') as d
-where i.ticker = 'FCIEJ' and extract(isodow from d) < 6;
+     (select d::date as fecha, row_number() over (order by d desc) as n
+      from generate_series(current_date - 21, current_date - 1, interval '1 day') as d
+      where extract(isodow from d) < 6) as h
+where i.ticker = 'FCIEJ';
 
 insert into public.gasto (tipo_gasto_id, persona_id, fecha, monto, moneda, descripcion)
 select t.id, p.id, (date_trunc('month', current_date) + g.dia * interval '1 day')::date,

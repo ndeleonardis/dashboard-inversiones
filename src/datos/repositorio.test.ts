@@ -150,6 +150,13 @@ describe('repositorio con Supabase', () => {
     expect(enviados).toEqual([{ p_mes: '2026-10-01' }, { p_mes: '2026-10-01', p_persona: ID }])
   })
 
+  it('los tipos de la base admiten null donde la base devuelve null (regla 5)', () => {
+    type Funciones = Database['public']['Functions']
+    expectTypeOf<Funciones['instrumentos_a_cotizar']['Returns'][number]['ultima_fecha']>().toEqualTypeOf<string | null>()
+    expectTypeOf<Funciones['rinde_del_fondo']['Returns'][number]['rinde_30_dias']>().toEqualTypeOf<number | null>()
+    expectTypeOf<Funciones['rinde_del_fondo']['Returns'][number]['desde_total']>().toEqualTypeOf<string | null>()
+  })
+
   it('la evolución de una posición y el rinde del fondo se piden con la cuenta y el instrumento (C114, C118)', async () => {
     const puntos = [{ fecha: '2026-10-20', valor: 2000000, invertido: 2000000 }]
     const evolucion = conRespuesta(200, puntos)

@@ -59,12 +59,7 @@ export type PuntoDeEvolucion = Esquema['Functions']['evolucion_de_la_posicion'][
  * 2,1 %), con la fecha desde la que se midió (C118). Lo que no se puede medir
  * viene null y nunca 0 (regla 5, C119).
  */
-export type RindeDelFondo = {
-  rinde_30_dias: number | null
-  desde_30_dias: string | null
-  rinde_total: number | null
-  desde_total: string | null
-}
+export type RindeDelFondo = Esquema['Functions']['rinde_del_fondo']['Returns'][number]
 
 /** Un instrumento con sus datos propios (C10). Los de otro tipo van en null. */
 export type DatosDeInstrumento = {
@@ -223,7 +218,7 @@ export function crearRepositorioSupabase(cliente: Cliente): Repositorio {
       const { data, error } = await cliente.rpc('rinde_del_fondo', { p_instrumento: instrumentoId })
       if (error) throw error
       // La base no devuelve filas si el fondo no tiene ningún valor.
-      return (data[0] as RindeDelFondo | undefined) ?? null
+      return data[0] ?? null
     },
 
     async esMiembro() {

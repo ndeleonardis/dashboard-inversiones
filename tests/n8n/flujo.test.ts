@@ -5,7 +5,7 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { buscarEmailsReales, buscarSecretos } from '../../scripts/guardas.ts'
-import { ARCHIVO_DEL_FLUJO, armarFlujo, lecturaDeLogica } from '../../scripts/flujo.mjs'
+import { ARCHIVO_DEL_FLUJO, armarFlujo, lecturaDeLogica, normalizarSaltos } from '../../scripts/flujo.mjs'
 
 type Nodo = {
   name: string
@@ -19,7 +19,8 @@ type Flujo = {
   settings: Record<string, unknown>
 }
 
-const textoVersionado = readFileSync(ARCHIVO_DEL_FLUJO, 'utf8')
+// En Windows, git puede traer el archivo con CRLF: el contenido es el mismo.
+const textoVersionado = normalizarSaltos(readFileSync(ARCHIVO_DEL_FLUJO, 'utf8'))
 const versionado = JSON.parse(textoVersionado) as Flujo
 
 const nodo = (nombre: string) => {
@@ -40,6 +41,13 @@ describe('el JSON versionado', () => {
     const codigos = versionado.nodes.filter((n) => n.type === 'n8n-nodes-base.code')
     expect(codigos.length).toBeGreaterThanOrEqual(3)
     for (const n of codigos) expect(n.parameters.jsCode, n.name).toContain(logica)
+  })
+})
+
+describe('saltos de línea', () => {
+  it('un texto con CRLF da lo mismo que con LF, así el test no depende del sistema donde se clonó', () => {
+    expect(normalizarSaltos('uno\r\ndos\r\n')).toBe('uno\ndos\n')
+    expect(normalizarSaltos('uno\ndos\n')).toBe('uno\ndos\n')
   })
 })
 

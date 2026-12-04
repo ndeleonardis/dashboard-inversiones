@@ -19,9 +19,15 @@ const BASE = { postgres: { id: null, name: 'LemonHouse carga_precios' } }
 const SERVICIO_CRED = { httpHeaderAuth: { id: null, name: 'Servicio de cuotapartes' } }
 const CORREO = { smtp: { id: null, name: 'Correo de avisos' } }
 
+/**
+ * El mismo texto con saltos de línea LF. En Windows git puede traer los archivos
+ * con CRLF, y el flujo armado tiene que ser el mismo en cualquier sistema.
+ */
+export const normalizarSaltos = (texto) => texto.replace(/\r\n/g, '\n')
+
 /** La lógica tal como va en un nodo de código: sin las palabras `export`. */
 export function lecturaDeLogica() {
-  return readFileSync(ARCHIVO_DE_LOGICA, 'utf8').replace(/^export /gm, '')
+  return normalizarSaltos(readFileSync(ARCHIVO_DE_LOGICA, 'utf8')).replace(/^export /gm, '')
 }
 
 const HOY = `const hoy = new Date().toLocaleDateString('en-CA', { timeZone: '${ZONA}' });`

@@ -47,6 +47,11 @@ describe('semillas de ejemplo (C28)', () => {
       `select rinde_total::text from public.rinde_del_fondo((select id from instrumento where ticker = 'FCIEJ'))`,
     )
     expect(Number(rinde?.rinde_total)).toBeGreaterThan(0)
+    // El último valor es siempre 13.250,75, sea cual sea el día de la semana en que se levanten las semillas.
+    const [ultimo] = await base.admin.consultar<{ valor: string }>(
+      `select valor::text from precio where instrumento_id = (select id from instrumento where ticker = 'FCIEJ') order by fecha desc limit 1`,
+    )
+    expect(Number(ultimo?.valor)).toBe(13250.75)
   })
 
   it('dejan quienes se pesan con cada objetivo, uno desactivado y una semana en la que falta alguien (pesaje T4)', async () => {

@@ -1,0 +1,2 @@
+# El flujo de n8n se compara byte a byte con el que arma el script: siempre con LF.
+n8n/* text eol=lf
