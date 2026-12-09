@@ -94,7 +94,14 @@ export function armarFlujo() {
       name: 'Cada noche a las 23:30',
     },
     {
-      parameters: { operation: 'executeQuery', query: 'select * from public.instrumentos_a_cotizar()', options: {} },
+      // ultima_fecha va como texto: el nodo Postgres convierte un `date` en
+      // "2026-12-04T00:00:00.000Z" y "Armar los pedidos" espera "2026-12-04".
+      parameters: {
+        operation: 'executeQuery',
+        query:
+          'select id, tipo, ticker, moneda, codigo_cafci, clave, ultima_fecha::text as ultima_fecha from public.instrumentos_a_cotizar()',
+        options: {},
+      },
       type: 'n8n-nodes-base.postgres',
       typeVersion: 2.5,
       position: [240, 0],
