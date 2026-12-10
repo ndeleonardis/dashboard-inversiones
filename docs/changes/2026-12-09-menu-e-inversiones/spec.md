@@ -4,6 +4,8 @@
 >
 > Actualizada el 2026-12-10: columnas de Inversiones, detalle de cada compra y venta, y tarjeta en el celular (C139 a C144), a partir de los ejemplos de Noelia.
 >
+> Actualizada el 2026-12-10, al verificar: C130 (una cuenta que no es de la persona elegida se suelta), C131 (los totales en el celular), C144 (el tipo es el título del grupo) y la tabla de errores (los filtros de algo borrado, también en Operaciones). En las tres diferencias con el código, manda el código.
+>
 > Mueve la posición de cada cuenta a una pantalla propia, Inversiones, que junta lo de todas las cuentas. Modifica C12, C34, C37, C39 y C114, que hoy hablan de "la posición de la cuenta".
 
 ## 1. Overview
@@ -73,9 +75,9 @@ Además, el menú tiene ocho entradas al mismo nivel. Cuentas, Personas, Instrum
 - **C141 (P0). AGREGA.** DADO una cuenta en el detalle de un instrumento, CUANDO se mira, ENTONCES debajo de su título está cada compra, de la más vieja a la más nueva, con su fecha, la cantidad, el precio de compra, lo invertido (cantidad por precio más la comisión), el valor actual (cantidad por el precio actual) y el rendimiento en monto y en porcentaje. No repite el ticker. Ejemplo, con precio actual $ 90: "10/05/26, 10 a $ 100,00, $ 1.000,00, $ 900,00, −$ 100,00 (−10,0%)" y "12/06/26, 5 a $ 80,00, $ 400,00, $ 450,00, +$ 50,00 (+12,5%)". Sin precio actual, cada compra dice "Sin precio" y no muestra rendimiento (C37).
 - **C142 (P0). AGREGA.** DADO una cuenta con ventas de ese instrumento, CUANDO se mira su detalle, ENTONCES las ventas aparecen entre las compras, en orden de fecha, marcadas como venta, con su fecha, la cantidad y el precio de venta, sin valor actual ni rendimiento. Debajo se lee "Las compras no suman la tenencia porque hubo ventas. La fila de arriba usa el precio promedio." Las compras siguen mostrándose completas, como fueron. Sin ventas, la suma de las compras da lo que dice el título de la cuenta.
 - **C143 (P1). AGREGA.** DADO una cuenta que vendió todo un instrumento y lo volvió a comprar, CUANDO se mira su detalle, ENTONCES solo aparecen las operaciones desde la última vez que la cuenta quedó en cero. Las anteriores siguen en Operaciones.
-- **C144 (P1). AGREGA.** DADO el celular, CUANDO se abre Inversiones, ENTONCES cada instrumento es una tarjeta con ticker y nombre, tipo, lo invertido, el valor actual y el rendimiento a la vista, y al abrirla se ven la cantidad, el precio promedio, el precio actual con su fecha y el detalle por cuenta. Cada compra va en dos renglones ("10/05/26 · 10 a $ 100,00" y "Invertido $ 1.000,00 → $ 900,00   −$ 100,00 (−10,0%)"). En la notebook (C33) es la tabla completa.
-- **C130 (P0). AGREGA.** DADO Inversiones, CUANDO se elige una persona, ENTONCES se ven solo los instrumentos de las cuentas de esa persona, con las cantidades y montos de esas cuentas solamente. Lo mismo al elegir una cuenta. Con los dos filtros, vale la cuenta, y la lista de cuentas ofrece solo las de esa persona.
-- **C131 (P0). AGREGA.** DADO Inversiones, CUANDO se mira arriba de la lista, ENTONCES están el costo, el valor actual y el rendimiento totales, un renglón en pesos y otro en dólares, de lo que muestran los filtros. Nunca un total que sume pesos con dólares (C24). Una moneda sin nada invertido no muestra renglón.
+- **C144 (P1). AGREGA.** DADO el celular, CUANDO se abre Inversiones, ENTONCES cada instrumento es una tarjeta con ticker y nombre, lo invertido, el valor actual y el rendimiento a la vista, y al abrirla se ven la cantidad, el precio promedio, el precio actual con su fecha y el detalle por cuenta. Cada compra va en dos renglones ("10/05/26 · 10 a $ 100,00" y "Invertido $ 1.000,00 → $ 900,00   −$ 100,00 (−10,0%)"). En la notebook (C33) es la tabla completa. El tipo no se repite en cada tarjeta: es el título de su grupo (C128). _Decidido el 2026-12-10, al verificar: manda el código._
+- **C130 (P0). AGREGA.** DADO Inversiones, CUANDO se elige una persona, ENTONCES se ven solo los instrumentos de las cuentas de esa persona, con las cantidades y montos de esas cuentas solamente. Lo mismo al elegir una cuenta. Con los dos filtros, vale la cuenta, y la lista de cuentas ofrece solo las de esa persona. Si la dirección trae una cuenta que no es de la persona elegida, la cuenta se suelta, como al cambiar de persona, y Operaciones filtra igual. _Decidido el 2026-12-10, en la revisión de código._
+- **C131 (P0). AGREGA.** DADO Inversiones, CUANDO se mira arriba de la lista, ENTONCES están el costo, el valor actual y el rendimiento totales, un renglón en pesos y otro en dólares, de lo que muestran los filtros. Nunca un total que sume pesos con dólares (C24). Una moneda sin nada invertido no muestra renglón. En el celular cada moneda es un bloque, con la moneda arriba y debajo sus tres montos con su etiqueta, así no hay desplazamiento de costado. _Decidido el 2026-12-10, al verificar: manda el código._
 - **C132 (P0). AGREGA.** DADO un total o una fila sumada donde algún instrumento o alguna cuenta no tiene precio, CUANDO se muestra, ENTONCES el valor se marca como parcial y dice cuántos instrumentos no tienen precio, como C41, y no muestra rendimiento (C42). El costo se ve igual.
 - **C133 (P0). AGREGA.** DADO un filtro que no deja nada (una persona o una cuenta sin inversiones), CUANDO se aplica, ENTONCES se lee "Sin inversiones" con el nombre de la persona o la cuenta, y se puede quitar el filtro. Sin ninguna operación cargada, se lee "Todavía no hay inversiones" con el enlace a "Nueva operación".
 - **C134 (P1). AGREGA.** DADO un filtro elegido, CUANDO se comparte o se recarga la dirección, ENTONCES Inversiones se abre con el mismo filtro.
@@ -93,7 +95,7 @@ Además, el menú tiene ocho entradas al mismo nivel. Cuentas, Personas, Instrum
 |---|---|
 | El mismo instrumento con precio en una cuenta y sin precio en otra | No puede pasar: el precio es del instrumento, no de la cuenta. Si el instrumento no tiene precio, todas sus cuentas dicen "Sin precio" |
 | Un instrumento en pesos y otro en dólares con el mismo nombre (AAPL y AAPLD) | Son dos instrumentos distintos (C80), dos filas, cada una en su moneda |
-| Una dirección con un filtro de una persona o cuenta borrada | Se ignora el filtro, se ve todo y se avisa que esa persona o cuenta ya no existe |
+| Una dirección con un filtro de una persona o cuenta borrada | Se ignora el filtro, se ve todo y se avisa que esa persona o cuenta ya no existe. Al elegir otro filtro, lo borrado sale de la dirección y el aviso se va. Pasa lo mismo en Operaciones, que comparte los filtros. _Decidido el 2026-12-10, al verificar: manda el código._ |
 | Una venta deja la cuenta en cero | Esa cuenta desaparece del detalle. Si era la única, el instrumento desaparece de la lista |
 | Montos con muchos dígitos en el celular | En el celular va la tarjeta (C144), no la tabla |
 | Alguien suma a mano las compras de una cuenta con ventas y no le da | La nota de C142 explica por qué. El número que vale es el de la fila |
@@ -104,4 +106,4 @@ Además, el menú tiene ocho entradas al mismo nivel. Cuentas, Personas, Instrum
 
 ## 8. Preguntas abiertas
 
-- **No bloqueante.** El nombre "Tablas Mant." queda tal cual pedido. Si en el celular se lee mal, se ajusta al verificar.
+- **Resuelta el 2026-12-10, al verificar.** El nombre "Tablas Mant." se lee bien en el celular a 375 px y queda tal cual.

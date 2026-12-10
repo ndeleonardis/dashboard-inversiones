@@ -20,6 +20,8 @@
 >
 > Actualizada el 2026-12-03 al cerrar el cambio `docs/changes/2026-12-03-precio-de-los-fci/`: los valores de los FCI llegan solos cada noche, con aviso por mail, y cada FCI muestra su evolución y el rinde del fondo (C105 a C119, C121 y C122). C120 va a "Futuro". Se suman las decisiones de la verificación: C114 (el botón "Ver evolución"), C119 (el rinde de 30 días se mide desde la fecha del último valor), C121 (recuperar los días perdidos) y C122 (sin días sin cuotapartes). Adelanta una parte de la v3 ("Historia del valor").
 
+> Actualizada el 2026-12-10 al cerrar el cambio `docs/changes/2026-12-09-menu-e-inversiones/`: el menú agrupa las tablas en "Tablas Mant." (C123 a C126) y la posición sale de la cuenta a una pantalla propia, Inversiones, que junta lo de todas las cuentas por instrumento (C127 a C144). C135 modifica C12, C136 modifica C34, C37 y C39, y C137 modifica C114: se reescriben en su lugar con el cambio aplicado. Se suman las decisiones de la verificación (C130, C131, C144 y la tabla de errores).
+
 ## 1. Overview
 
 La v1 de LemonHouse permite entrar con usuario y registrar en un solo lugar las personas del grupo, sus cuentas, los instrumentos, las compras y ventas, los gastos y los ingresos, en pesos y en dólares. Una pantalla de resumen muestra cuánto quedó del mes para invertir y cuánto hay invertido a costo de compra, por persona y del grupo. Desde el 2026-11-03 muestra también cuánto vale hoy cada posición y lo invertido, con el último precio conocido y su fecha. Los precios los trae un proceso externo.
@@ -47,7 +49,8 @@ Hoy los gastos están en una planilla o en la cabeza, las inversiones repartidas
 - Alta, edición y baja de personas, cuentas, operaciones (compra y venta), gastos e ingresos.
 - Instrumentos: el alta se hace en la compra de uno nuevo, en la misma pantalla de la operación. En Instrumentos se ven, se corrigen y se borran (cambio del 2026-11-13).
 - Categorías de gastos e ingresos precargadas.
-- Posición actual por cuenta e instrumento, calculada de las operaciones.
+- Inversiones: en qué está invertido todo, una fila por instrumento sumada entre las cuentas y agrupada por tipo, con el detalle de cada cuenta y de cada compra y venta, calculado de las operaciones. Filtros por persona y por cuenta, y totales separados en pesos y en dólares (cambio del 2026-12-09).
+- Un menú con lo de todos los días (Resumen, Gastos, Ingresos, Operaciones e Inversiones) y las tablas que se tocan poco (Cuentas, Instrumentos, Categorías y Personas) en el desplegable "Tablas Mant." (cambio del 2026-12-09).
 - Resumen con dos bloques: el mes (ingresos, gastos, lo que queda) y lo invertido a costo de compra, por persona y del grupo.
 - Registro de quién cargó cada cosa y cuándo.
 - Carga inicial de las tenencias actuales a mano, como una compra por tenencia.
@@ -57,7 +60,7 @@ Hoy los gastos están en una planilla o en la cabeza, las inversiones repartidas
 - En Gastos, el reparto del mes por categoría: barras horizontales de mayor a menor, con monto y porcentaje, de a una moneda con un selector Pesos / Dólares. Tocar una barra filtra la grilla por esa categoría (cambio del 2026-11-24).
 - Valor actual de cada posición, en la moneda del instrumento y con la fecha del valor, con la conversión de los FCI (cada mil cuotapartes) y de las ON (cada 100 de valor nominal). "Sin precio" cuando no hay valor conocido. Valor actual de lo invertido, por persona y del grupo, y el rendimiento (cambio del 2026-11-03).
 - Cada noche, a las 23:30, el último valor de cada FCI con código CAFCI, y la primera vez todos los valores desde el 19/10/2026, sin cargar nada a mano. Un mail avisa si la corrida falla, si algún fondo no recibe valor o si la planilla del servicio de cuotapartes está vieja (cambio del 2026-12-03).
-- En la posición de cada FCI, un gráfico día por día de la tenencia contra lo invertido, y el rinde del fondo en los últimos 30 días y desde que hay datos (cambio del 2026-12-03).
+- En cada cuenta que tiene un FCI, dentro de Inversiones, un gráfico día por día de la tenencia contra lo invertido, y el rinde del fondo en los últimos 30 días y desde que hay datos (cambio del 2026-12-03).
 
 ### Queda fuera
 
@@ -104,6 +107,15 @@ Hoy los gastos están en una planilla o en la cabeza, las inversiones repartidas
 | Crear un instrumento nuevo al editar una operación o en una venta | Poco impacto al editar, y no tiene sentido en una venta: no se vende lo que la cuenta no tiene (C14) |
 | Crear la cuenta desde la operación | No se pidió. Las cuentas se cargan una sola vez |
 | Sugerir tickers o nombres desde una fuente del mercado | Muy complejo. Quien carga conoce los tickers |
+| Inversiones: gráfico de evolución de un FCI sumando todas sus cuentas | Muy complejo: cada cuenta tiene sus fechas de compra y su costo. El gráfico sigue siendo por cuenta, desde el detalle de la fila |
+| Inversiones: asignar cada venta a una compra (las más viejas primero) para que las compras sumen exacto | Descartado el 2026-12-10. Es otro método de costo, distinto del precio promedio (C12), y los renglones no coincidirían con la fila sumada. Se muestran las compras como fueron y las ventas aparte |
+| Inversiones: una columna de comisión | Ya está dentro de lo invertido (C12). La comisión de cada operación se ve en Operaciones |
+| Inversiones: compras y ventas de antes de que la cuenta quedara en cero | Poco impacto. Son de una tenencia que ya se cerró y siguen en Operaciones |
+| Inversiones: filtrar por tipo de instrumento o por moneda | Poco impacto. Las filas ya están agrupadas por tipo y los totales separados por moneda |
+| Inversiones: instrumentos vendidos por completo en Inversiones | Poco impacto. Inversiones muestra lo que se tiene hoy; lo vendido sigue en Operaciones |
+| Inversiones: cambiar el Resumen para que lleve a Inversiones | No se pidió. Se puede sumar después si hace falta |
+| Inversiones: recordar el filtro elegido al volver a entrar | Poco impacto. Se arranca siempre con todo |
+| Menú: renombrar o reordenar entradas del menú desde la app | Muy complejo. Los nombres del menú son fijos |
 | Instalar la app en un iPhone y entrar con Google desde ahí | Poco impacto. El primer grupo usa celulares Samsung (Android) y una Mac, donde LemonHouse se usa desde Safari como página. Si otro grupo lo necesita, se suma como cambio |
 
 ## 6. Comportamiento esperado
@@ -149,21 +161,22 @@ Desde el 2026-11-13 un instrumento nace en la compra de uno nuevo (C80). En Inst
 - **C87 (P1).** DADO una operación ya cargada, CUANDO se la edita, ENTONCES el tipo de activo y el activo llegan elegidos, y se puede cambiar a otro ya cargado. No se ofrece "Nuevo".
   - En una venta o al editar, elegir un tipo sin activos no deja guardar: se pide un tipo que tenga activos cargados. Decidido el 2026-11-13, al verificar.
 - **C89 (P1).** DADO una copia con cuentas y sin ningún activo, CUANDO se abre "Nueva operación", ENTONCES se ve el formulario, sin pedir que se cargue antes un instrumento. Si no hay cuentas, se pide cargar una.
-- **C12 (P0).** DADO operaciones cargadas, CUANDO se mira la posición, ENTONCES cada cuenta muestra por instrumento la cantidad (compras menos ventas) y el costo de compra en la moneda de las operaciones. El costo se calcula con precio promedio: cada compra suma su monto más su comisión, y cada venta descuenta la cantidad vendida al promedio vigente, sin cambiarlo. Ejemplo: 10 a $ 100 y 10 a $ 200 dan un promedio de $ 150, y si después se venden 5 quedan 15 con un costo de $ 2.250. El método es provisorio y se revisa después de usarlo.
+- **C12 (P0).** DADO operaciones cargadas, CUANDO se mira Inversiones, ENTONCES cada instrumento muestra la cantidad (compras menos ventas) y el costo de compra en la moneda de las operaciones, por cuenta en el detalle (C129) y sumado entre las cuentas en la fila (C127). El costo de cada cuenta se calcula con precio promedio, y la fila suma los costos de cada cuenta: cada compra suma su monto más su comisión, y cada venta descuenta la cantidad vendida al promedio vigente, sin cambiarlo. Ejemplo: 10 a $ 100 y 10 a $ 200 dan un promedio de $ 150, y si después se venden 5 quedan 15 con un costo de $ 2.250. El método es provisorio y se revisa después de usarlo. _Modificado el 2026-12-09 por C135: la posición pasa de la cuenta a Inversiones._
 - **C13 (P0).** DADO una operación cargada, CUANDO se edita o se borra, ENTONCES la posición y el resumen reflejan el cambio sin ningún paso extra.
 - **C14 (P0).** DADO una posición de 10 unidades, CUANDO se carga una venta de 15, ENTONCES la app no la guarda y avisa que la cuenta solo tiene 10.
 - **C15 (P1).** DADO una lista de operaciones, CUANDO se filtra por persona, cuenta o instrumento, ENTONCES se ven solo esas.
   - Los tres filtros se combinan. Con una persona elegida, solo se ofrecen sus cuentas.
-  - Desde la posición de una cuenta, cada instrumento lleva a sus operaciones en esa cuenta.
+  - Desde el detalle de un instrumento en Inversiones, cada cuenta lleva a sus operaciones de ese instrumento (C129). Cambio del 2026-12-09.
+  - Los filtros de persona y cuenta son los mismos que en Inversiones (C130): una persona o cuenta borrada se ignora y se avisa, y una cuenta que no es de la persona elegida se suelta. Decidido el 2026-12-10, al verificar.
 
 ### Valor actual (cambio del 2026-11-03)
 
-- **C34 (P0).** DADO una posición con un valor conocido de su instrumento, CUANDO se mira la posición de la cuenta, ENTONCES cada instrumento muestra, además de la cantidad y el costo, el valor actual (cantidad por el último valor conocido), en la moneda del instrumento, con la fecha de ese valor ("Valor al 02/11"). Si el valor es de otro año, la fecha lleva el año ("Valor al 02/11/2025"), así un fondo que dejó de publicar no parece de ayer. Decidido el 2026-11-03, en la revisión de código.
+- **C34 (P0).** DADO una posición con un valor conocido de su instrumento, CUANDO se mira Inversiones, ENTONCES cada instrumento, y cada cuenta en su detalle, muestra, además de la cantidad y el costo, el valor actual (cantidad por el último valor conocido), en la moneda del instrumento, con la fecha de ese valor ("Valor al 02/11"). Si el valor es de otro año, la fecha lleva el año ("Valor al 02/11/2025"), así un fondo que dejó de publicar no parece de ayer. Decidido el 2026-11-03, en la revisión de código. _Modificado el 2026-12-09 por C136: se ve en Inversiones, no en la cuenta._
 - **C35 (P0).** DADO un FCI, CUANDO se calcula su valor, ENTONCES se usa el valor de una cuotaparte, que es el publicado dividido 1.000. Ejemplo: 1.500 cuotapartes con un valor publicado de $ 2.345.678,90 valen $ 3.518.518,35.
 - **C36 (P0).** DADO una ON, CUANDO se calcula su valor, ENTONCES el precio se toma cada 100 de valor nominal. Ejemplo: 1.000 de valor nominal a US$ 102,50 valen US$ 1.025.
-- **C37 (P0).** DADO un instrumento sin ningún valor conocido, CUANDO se mira su posición, ENTONCES el valor dice "Sin precio", nunca $ 0, y el costo se sigue viendo.
+- **C37 (P0).** DADO un instrumento sin ningún valor conocido, CUANDO se mira en Inversiones, ENTONCES el valor dice "Sin precio", nunca $ 0, en su fila, en cada cuenta del detalle y en cada compra, y el costo se sigue viendo. _Modificado el 2026-12-09 por C136._
 - **C38 (P1).** DADO un valor con más de 7 días de antigüedad, CUANDO se muestra, ENTONCES se marca como desactualizado, junto a su fecha.
-- **C39 (P1).** DADO un FCI sin código CAFCI, CUANDO se mira su posición, ENTONCES dice "Sin precio" y debajo "Falta el código CAFCI", que lleva al instrumento para cargarlo. Van en dos renglones para que el enlace se toque fácil en el celular. Decidido el 2026-11-03, al verificar.
+- **C39 (P1).** DADO un FCI sin código CAFCI, CUANDO se mira en Inversiones, ENTONCES su fila y cada cuenta del detalle dicen "Sin precio" y debajo "Falta el código CAFCI", que lleva al instrumento para cargarlo. Van en dos renglones para que el enlace se toque fácil en el celular. Decidido el 2026-11-03, al verificar. _Modificado el 2026-12-09 por C136._
 - **C42 (P1).** DADO una posición o un total con valor actual, CUANDO se muestra, ENTONCES también se ve el rendimiento (valor actual menos costo, en monto y en porcentaje), en verde si gana y en rojo si pierde. Si el valor es parcial o no hay precio, no se muestra rendimiento.
   - Siempre lleva su signo, así no depende solo del color. Lo que redondea a $ 0,00 se muestra sin signo y sin color. Decidido el 2026-11-03, al verificar.
 
@@ -190,7 +203,7 @@ Avisos:
 
 Evolución de la tenencia:
 
-- **C114 (P1).** DADO un FCI en una cuenta, con al menos dos días con valor desde su primera compra, CUANDO se mira su posición, ENTONCES se puede ver un gráfico día por día con dos líneas, en la moneda del fondo: el valor de la tenencia (las cuotapartes que había ese día por el valor de cuotaparte de ese día) y lo invertido a costo ese día (C12). La distancia entre las dos es el rendimiento. Arranca el día de la primera compra o el 19/10/2026, lo que sea más tarde. El gráfico se abre desde un botón "Ver evolución" en la fila del FCI, que también lo cierra. Solo lo tiene un FCI con código CAFCI: sin código, la fila ya dice "Falta el código CAFCI" (C39). _Aclarado el 2026-12-03, al verificar el cambio: manda el código._
+- **C114 (P1).** DADO un FCI en una cuenta, con al menos dos días con valor desde su primera compra, CUANDO se mira esa cuenta en el detalle del instrumento en Inversiones, ENTONCES se puede ver un gráfico día por día con dos líneas, en la moneda del fondo: el valor de la tenencia (las cuotapartes que había ese día por el valor de cuotaparte de ese día) y lo invertido a costo ese día (C12). La distancia entre las dos es el rendimiento. Arranca el día de la primera compra o el 19/10/2026, lo que sea más tarde. El gráfico se abre desde un botón "Ver evolución" en el renglón de título de cada cuenta del detalle (C129), no en la fila sumada ni en cada compra, y el mismo botón lo cierra. El gráfico es el de esa cuenta. Solo lo tiene un FCI con código CAFCI: sin código, la cuenta ya dice "Falta el código CAFCI" (C39). _Aclarado el 2026-12-03, al verificar el cambio: manda el código. Modificado el 2026-12-09 por C137._
 - **C115 (P1).** DADO una compra o una venta dentro del gráfico, CUANDO se mira, ENTONCES las dos líneas cambian ese día, así una compra no se lee como ganancia.
 - **C116 (P1).** DADO días sin valor publicado, CUANDO se dibuja el gráfico, ENTONCES no se dibujan como cero: la línea va del último día con valor al siguiente.
 - **C117 (P1).** DADO un FCI con menos de dos días con valor desde su primera compra, CUANDO se mira su posición, ENTONCES no hay gráfico y se lee "El gráfico aparece cuando haya dos días con valor".
@@ -200,6 +213,37 @@ Rinde del fondo:
 
 - **C118 (P1).** DADO un FCI con valores guardados, CUANDO se mira su gráfico, ENTONCES junto a él se ve el rinde del fondo en los últimos 30 días y desde que hay datos: cuánto cambió el valor de la cuotaparte, en porcentaje y con la fecha desde la que se mide ("+2,1% desde el 03/11"). No depende de las compras ni de las ventas. Lleva signo y color como C42, pero se llama "rinde del fondo" para no confundirlo con el rendimiento de la posición.
 - **C119 (P1).** DADO el rinde de 30 días, que se mide hacia atrás desde la fecha del último valor y no desde hoy (así no cambia si la planilla se atrasa), CUANDO no hay valor de exactamente 30 días atrás, ENTONCES se mide desde el último valor anterior a esa fecha. Si no hay ninguno anterior, no se muestra el de 30 días y queda solo el de desde que hay datos. _Aclarado el 2026-12-03, al verificar el cambio: manda el código._
+
+### Menú (cambio del 2026-12-09)
+
+- **C123 (P0).** DADO el menú, CUANDO se lo abre, ENTONCES muestra en este orden: Resumen, Gastos, Ingresos, Operaciones, Inversiones, Tablas Mant., y después Pesaje (si la copia lo activó, C44) y Salir. Cuentas, Instrumentos, Categorías y Personas ya no están sueltas.
+- **C124 (P0).** DADO el menú, CUANDO se toca "Tablas Mant.", ENTONCES se despliegan Cuentas, Instrumentos, Categorías y Personas, en ese orden, y al tocarlo de nuevo se pliegan. Tocar una de ellas lleva a su pantalla, igual que antes.
+- **C125 (P1).** DADO una pantalla de Cuentas, Instrumentos, Categorías o Personas abierta (la lista, un detalle o un alta), CUANDO se abre el menú, ENTONCES "Tablas Mant." aparece desplegado y la entrada de esa pantalla marcada como la actual.
+- **C126 (P1).** DADO el celular o la notebook (C33), CUANDO se usa el desplegable, ENTONCES funciona igual en los dos, se puede abrir y recorrer con el teclado, y avisa si está abierto o cerrado a quien usa lector de pantalla.
+
+### Inversiones (cambio del 2026-12-09)
+
+- **C127 (P0).** DADO operaciones cargadas, CUANDO se abre Inversiones, ENTONCES hay una fila por cada instrumento que hoy tiene cantidad en alguna cuenta, con la cantidad, el costo (C12), el valor actual (C34) y el rendimiento (C42) sumados entre todas las cuentas, en la moneda del instrumento. Ejemplo: el mismo FCI con 1.000 cuotapartes en una cuenta y 500 en otra se ve una sola vez, con 1.500.
+- **C128 (P0).** DADO la lista de Inversiones, CUANDO se mira, ENTONCES las filas están agrupadas por tipo de instrumento (acción, CEDEAR, cripto, ETF, FCI, ON), cada grupo con su título, y dentro de cada grupo ordenadas por ticker. Un tipo sin nada invertido no aparece.
+- **C139 (P0).** DADO la fila de un instrumento, CUANDO se mira, ENTONCES tiene ticker y nombre en dos renglones, la cantidad, el precio promedio (lo invertido dividido la cantidad), lo invertido (C12, con las comisiones), el precio actual con su fecha ("al 08/12", C34 y C38), el valor actual y el rendimiento en monto y en porcentaje (C42). Ejemplo: 10 CRM a $ 100 y 5 a $ 80, con precio actual $ 90, dan 15, $ 93,33, $ 1.400,00, $ 90,00, $ 1.350,00 y −$ 50,00 (−3,6%).
+- **C140 (P1).** DADO un grupo de tipo, CUANDO se mira su encabezado, ENTONCES nombra las columnas según el tipo: en los FCI "Cuotapartes", "VCP promedio" y "VCP actual", con el valor de una cuotaparte (C35, el publicado dividido 1.000); en las ON "Precio c/100 VN" (C36); en los demás "Cantidad", "P. promedio" y "Precio actual". Las columnas son las mismas en todos los grupos.
+- **C129 (P0).** DADO un instrumento, CUANDO se abre su fila, ENTONCES se ve cada cuenta que lo tiene en un renglón de título (nombre de la cuenta y de su dueño, cantidad, invertido, valor y rendimiento de esa cuenta), con un enlace a sus operaciones de ese instrumento (C15). Al tocar la fila de nuevo se cierra.
+- **C141 (P0).** DADO una cuenta en el detalle de un instrumento, CUANDO se mira, ENTONCES debajo de su título está cada compra, de la más vieja a la más nueva, con su fecha, la cantidad, el precio de compra, lo invertido (cantidad por precio más la comisión), el valor actual (cantidad por el precio actual) y el rendimiento en monto y en porcentaje. No repite el ticker. Ejemplo, con precio actual $ 90: "10/05/26, 10 a $ 100,00, $ 1.000,00, $ 900,00, −$ 100,00 (−10,0%)" y "12/06/26, 5 a $ 80,00, $ 400,00, $ 450,00, +$ 50,00 (+12,5%)". Sin precio actual, cada compra dice "Sin precio" y no muestra rendimiento (C37).
+- **C142 (P0).** DADO una cuenta con ventas de ese instrumento, CUANDO se mira su detalle, ENTONCES las ventas aparecen entre las compras, en orden de fecha, marcadas como venta, con su fecha, la cantidad y el precio de venta, sin valor actual ni rendimiento. Debajo se lee "Las compras no suman la tenencia porque hubo ventas. La fila de arriba usa el precio promedio." Las compras siguen mostrándose completas, como fueron. Sin ventas, la suma de las compras da lo que dice el título de la cuenta.
+- **C143 (P1).** DADO una cuenta que vendió todo un instrumento y lo volvió a comprar, CUANDO se mira su detalle, ENTONCES solo aparecen las operaciones desde la última vez que la cuenta quedó en cero. Las anteriores siguen en Operaciones.
+- **C144 (P1).** DADO el celular, CUANDO se abre Inversiones, ENTONCES cada instrumento es una tarjeta con ticker y nombre, lo invertido, el valor actual y el rendimiento a la vista, y al abrirla se ven la cantidad, el precio promedio, el precio actual con su fecha y el detalle por cuenta. Cada compra va en dos renglones ("10/05/26 · 10 a $ 100,00" y "Invertido $ 1.000,00 → $ 900,00   −$ 100,00 (−10,0%)"). En la notebook (C33) es la tabla completa. El tipo no se repite en cada tarjeta: es el título de su grupo (C128). _Decidido el 2026-12-10, al verificar: manda el código._
+- **C130 (P0).** DADO Inversiones, CUANDO se elige una persona, ENTONCES se ven solo los instrumentos de las cuentas de esa persona, con las cantidades y montos de esas cuentas solamente. Lo mismo al elegir una cuenta. Con los dos filtros, vale la cuenta, y la lista de cuentas ofrece solo las de esa persona. Si la dirección trae una cuenta que no es de la persona elegida, la cuenta se suelta, como al cambiar de persona, y Operaciones filtra igual. _Decidido el 2026-12-10, en la revisión de código._
+- **C131 (P0).** DADO Inversiones, CUANDO se mira arriba de la lista, ENTONCES están el costo, el valor actual y el rendimiento totales, un renglón en pesos y otro en dólares, de lo que muestran los filtros. Nunca un total que sume pesos con dólares (C24). Una moneda sin nada invertido no muestra renglón. En el celular cada moneda es un bloque, con la moneda arriba y debajo sus tres montos con su etiqueta, así no hay desplazamiento de costado. _Decidido el 2026-12-10, al verificar: manda el código._
+- **C132 (P0).** DADO un total o una fila sumada donde algún instrumento o alguna cuenta no tiene precio, CUANDO se muestra, ENTONCES el valor se marca como parcial y dice cuántos instrumentos no tienen precio, como C41, y no muestra rendimiento (C42). El costo se ve igual.
+- **C133 (P0).** DADO un filtro que no deja nada (una persona o una cuenta sin inversiones), CUANDO se aplica, ENTONCES se lee "Sin inversiones" con el nombre de la persona o la cuenta, y se puede quitar el filtro. Sin ninguna operación cargada, se lee "Todavía no hay inversiones" con el enlace a "Nueva operación".
+- **C134 (P1).** DADO un filtro elegido, CUANDO se comparte o se recarga la dirección, ENTONCES Inversiones se abre con el mismo filtro.
+
+#### La posición sale de la cuenta
+
+- **C135 (P0).** Modifica C12, que ya está reescrito con el cambio. DADO operaciones cargadas, CUANDO se mira Inversiones, ENTONCES cada instrumento muestra la cantidad (compras menos ventas) y el costo de compra en la moneda de las operaciones, por cuenta en el detalle (C129) y sumado en la fila (C127). El costo de cada cuenta se calcula con precio promedio como dice C12, que no cambia; la fila suma los costos de cada cuenta.
+- **C136 (P0).** Modifica C34, C37 y C39, que ya están reescritos con el cambio. Donde dicen "la posición de la cuenta", pasan a decir "Inversiones": el valor con su fecha, "Sin precio" y "Falta el código CAFCI" se ven en la fila de cada cuenta del detalle. En la fila sumada, la fecha del valor es la del instrumento, que es la misma para todas las cuentas.
+- **C137 (P0).** Modifica C114, que ya está reescrito con el cambio. El botón "Ver evolución" de un FCI está en el renglón de título de cada cuenta del detalle (C129), no en la fila sumada ni en cada compra. El gráfico es el de esa cuenta, igual que hoy (C114 a C119, C122).
+- **C138 (P0).** DADO el detalle de una cuenta, CUANDO se lo abre, ENTONCES ya no muestra la posición. En su lugar hay un enlace "Ver sus inversiones", que abre Inversiones filtrada por esa cuenta, y el botón "Nueva operación" con la cuenta ya elegida, como hoy.
 
 ### Gastos e ingresos
 
@@ -364,6 +408,16 @@ Pesaje no es parte del propósito financiero. Es un registro semanal del peso de
 | Precio FCI: Una clase en dólares que la planilla informa en otra moneda (hay clases con dos monedas distintas en la planilla) | C107: no se guarda y avisa. Nunca se adivina la moneda |
 | Precio FCI: Más fondos de los que el servicio acepta en un pedido | Se piden por partes. Ningún fondo queda sin pedir en silencio |
 | Precio FCI: La corrida falla y el mail no sale | El último valor queda con su fecha, y a los 7 días se marca como desactualizado (C38) |
+| Inversiones: el mismo instrumento con precio en una cuenta y sin precio en otra | No puede pasar: el precio es del instrumento, no de la cuenta. Si el instrumento no tiene precio, todas sus cuentas dicen "Sin precio" |
+| Inversiones: un instrumento en pesos y otro en dólares con el mismo nombre (AAPL y AAPLD) | Son dos instrumentos distintos (C80), dos filas, cada una en su moneda |
+| Inversiones: una dirección con un filtro de una persona o cuenta borrada | Se ignora el filtro, se ve todo y se avisa que esa persona o cuenta ya no existe. Al elegir otro filtro, lo borrado sale de la dirección y el aviso se va. Pasa lo mismo en Operaciones, que comparte los filtros. _Decidido el 2026-12-10, al verificar: manda el código._ |
+| Inversiones: una venta deja la cuenta en cero | Esa cuenta desaparece del detalle. Si era la única, el instrumento desaparece de la lista |
+| Inversiones: montos con muchos dígitos en el celular | En el celular va la tarjeta (C144), no la tabla |
+| Inversiones: alguien suma a mano las compras de una cuenta con ventas y no le da | La nota de C142 explica por qué. El número que vale es el de la fila |
+| Inversiones: una compra con comisión | Lo invertido de esa compra la incluye, así las compras sin ventas suman lo mismo que la cuenta (C12) |
+| Inversiones: dos compras el mismo día | Aparecen las dos, en el orden en que se cargaron |
+| Inversiones: una compra cuyo precio es más alto que el actual y otra más bajo | Cada una muestra su propio rendimiento, en rojo o en verde, aunque la fila sumada diga otra cosa |
+| Inversiones: alguien guardó la dirección de una cuenta para ver su posición | La cuenta se abre igual y el enlace "Ver sus inversiones" lleva a lo mismo |
 
 ## 8. Preguntas abiertas
 
