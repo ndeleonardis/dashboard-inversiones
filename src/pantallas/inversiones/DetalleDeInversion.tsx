@@ -13,7 +13,7 @@ import { useListas, useOperacionesVigentes } from '../../datos/consultas.ts'
 import type { Fila, OperacionVigente } from '../../datos/repositorio.ts'
 import { formatearCantidad, formatearFecha } from '../../dominio/formato.ts'
 import { compararTextos, nombreDeCuenta, nombreDeCuentaConDueno } from '../../dominio/nombres.ts'
-import { rutaDeOperacionesFiltradas } from '../../rutas.ts'
+import { rutaDeInstrumento, rutaDeOperacionesFiltradas } from '../../rutas.ts'
 import { EvolucionDeLaPosicion } from './EvolucionDeLaPosicion.tsx'
 
 export const NOTA_DE_VENTAS = 'Las compras no suman la tenencia porque hubo ventas. La fila de arriba usa el precio promedio.'
@@ -108,7 +108,13 @@ function CuentaDelDetalle({ posicion, cuenta, personas, instrumento, operaciones
         <span>
           Invertido <Monto valor={posicion.costo} moneda={posicion.moneda} />
         </span>
-        <ValorActual valor={posicion.valor} moneda={posicion.moneda} fecha={null} />
+        {/* El valor con su fecha, "Sin precio" o lo que falta para tenerlo, como antes en la cuenta (C136). */}
+        <ValorActual valor={posicion.valor} moneda={posicion.moneda} fecha={posicion.fecha_valor} />
+        {posicion.sin_codigo_cafci && (
+          <Link to={rutaDeInstrumento(instrumento.id)} className="tabla-detalle">
+            Falta el código CAFCI
+          </Link>
+        )}
         <Rendimiento monto={posicion.rendimiento} fraccion={posicion.rendimiento_pct} moneda={posicion.moneda} />
       </div>
       {tieneEvolucion && conEvolucion && (

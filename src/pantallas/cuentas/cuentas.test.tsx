@@ -87,4 +87,16 @@ describe('cuentas', () => {
     abrirApp('/cuentas/no-existe')
     expect(await screen.findByRole('alert')).toHaveTextContent('No se encontró. Puede que alguien lo haya borrado')
   })
+
+  it('C138. el detalle ya no muestra la posición: lleva a Inversiones filtrada por la cuenta y a cargar una operación', async () => {
+    const { repositorio, cuenta } = await conEjemplo()
+    const listar = vi.spyOn(repositorio, 'listar')
+    abrirApp(`/cuentas/${cuenta.id}`, repositorio)
+
+    expect(await screen.findByRole('link', { name: 'Ver sus inversiones' })).toHaveAttribute('href', `/inversiones?cuenta=${cuenta.id}`)
+    expect(screen.getByRole('link', { name: 'Nueva operación' })).toHaveAttribute('href', `/operaciones/nueva?cuenta=${cuenta.id}`)
+    expect(screen.queryByRole('heading', { name: 'Posición' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('table')).not.toBeInTheDocument()
+    expect(listar).not.toHaveBeenCalledWith('posicion')
+  })
 })

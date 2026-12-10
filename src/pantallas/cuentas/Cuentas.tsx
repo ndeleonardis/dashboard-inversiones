@@ -13,8 +13,7 @@ import { useCambios, useListas } from '../../datos/consultas.ts'
 import { MENSAJE_NO_SE_ENCONTRO, MENSAJES_DE_COLUMNA } from '../../datos/errores.ts'
 import type { Fila } from '../../datos/repositorio.ts'
 import { compararTextos, nombreDeCuenta, porNombre } from '../../dominio/nombres.ts'
-import { RUTAS, rutaDeCuenta } from '../../rutas.ts'
-import { PosicionDeCuenta } from './PosicionDeCuenta.tsx'
+import { RUTAS, rutaDeCuenta, rutaDeInversiones, rutaDeNuevaOperacion } from '../../rutas.ts'
 
 const volverALaLista = { a: RUTAS.cuentas, texto: 'Cuentas' }
 
@@ -116,13 +115,14 @@ export function NuevaCuenta() {
   )
 }
 
-/** El detalle de una cuenta: su posición (C12), sus datos para editar y borrarla. */
+/** El detalle de una cuenta: el camino a sus inversiones (C138), sus datos para editar y borrarla. */
 export function DetalleDeCuenta() {
   const { id = '' } = useParams()
   const cargado = useListas({ cuentas: 'cuenta', personas: 'persona', tipos: 'tipo_cuenta' })
   const { editar, borrar } = useCambios()
   const navegar = useNavigate()
   const idDatos = useId()
+  const idInversiones = useId()
   const cuenta = cargado.estado === 'listo' ? cargado.datos.cuentas.find((c) => c.id === id) : undefined
 
   return (
@@ -139,7 +139,16 @@ export function DetalleDeCuenta() {
           }
           return (
             <div className="detalle">
-              <PosicionDeCuenta cuentaId={cuenta.id} />
+              {/* Lo que tiene la cuenta se ve en Inversiones, ya filtrada (C138). */}
+              <section className="seccion" aria-labelledby={idInversiones}>
+                <div className="seccion-titulo">
+                  <h2 id={idInversiones}>Inversiones</h2>
+                  <Link to={rutaDeNuevaOperacion(cuenta.id)} className="boton boton-secundario">
+                    Nueva operación
+                  </Link>
+                </div>
+                <Link to={rutaDeInversiones({ cuenta: cuenta.id })}>Ver sus inversiones</Link>
+              </section>
               <section className="seccion" aria-labelledby={idDatos}>
                 <h2 id={idDatos}>Datos de la cuenta</h2>
                 <Formulario

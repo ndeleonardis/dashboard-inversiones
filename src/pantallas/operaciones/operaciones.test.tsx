@@ -47,6 +47,40 @@ function conPosicion(repositorio: Repositorio, calcular: () => Promise<Fila<'pos
   const listar = repositorio.listar.bind(repositorio)
   vi.spyOn(repositorio, 'listar').mockImplementation(((origen: Origen) =>
     origen === 'posicion' ? calcular() : listar(origen)) as Repositorio['listar'])
+  // Inversiones también la calcula la base: acá, una fila por instrumento con
+  // las posiciones de las cuentas filtradas (C127, C130).
+  vi.spyOn(repositorio, 'inversiones').mockImplementation(async ({ persona, cuenta }) => {
+    const instrumentos = await listar('instrumento')
+    const posiciones = (await calcular()).filter((p) => (cuenta ? p.cuenta_id === cuenta : !persona || p.persona_id === persona))
+    return [...new Set(posiciones.map((p) => p.instrumento_id))].map((id) => {
+      const delInstrumento = posiciones.filter((p) => p.instrumento_id === id)
+      const suma = (columna: 'cantidad' | 'costo') => delInstrumento.reduce((total, p) => total + Number(p[columna]), 0)
+      const conPrecio = delInstrumento.every((p) => p.valor !== null)
+      return {
+        instrumento_id: id,
+        tipo: instrumentos.find((i) => i.id === id)?.tipo ?? '',
+        moneda: delInstrumento[0]!.moneda,
+        cantidad: suma('cantidad'),
+        costo: suma('costo'),
+        precio_promedio: suma('costo') / suma('cantidad'),
+        precio_actual: null,
+        fecha_valor: delInstrumento[0]!.fecha_valor,
+        valor: conPrecio ? delInstrumento.reduce((total, p) => total + Number(p.valor), 0) : null,
+        rendimiento: null,
+        rendimiento_pct: null,
+        sin_codigo_cafci: delInstrumento.some((p) => p.sin_codigo_cafci),
+      }
+    })
+  })
+}
+
+/** Abre el detalle de un instrumento en Inversiones y devuelve la cuenta pedida (C129). */
+async function cuentaEnInversiones(usuario: Usuario, ticker: string, cuenta = 'Banco Uno · Caja de ahorro (de Ana)') {
+  const boton = await screen.findByRole('button', { name: `Ver el detalle de ${ticker}` })
+  await usuario.click(boton)
+  // Puede haber más de un detalle abierto: se busca en el de este instrumento.
+  const detalle = document.getElementById(boton.getAttribute('aria-controls') ?? '')!
+  return within(detalle).findByRole('region', { name: cuenta })
 }
 
 type Usuario = ReturnType<typeof abrirApp>['usuario']
@@ -74,7 +108,6 @@ async function completar(usuario: Usuario, carga: Carga) {
 const menu = () => within(screen.getByRole('navigation', { name: 'Secciones' }))
 const guardar = () => screen.getByRole('button', { name: 'Guardar' })
 const tarjetas = () => screen.getAllByRole('link', { name: /^(Compra|Venta) · / })
-const filaDe = (tabla: HTMLElement, ticker: string) => within(tabla).getByText(ticker).closest('tr')!
 
 describe('operaciones', () => {
   it('el formulario pide cuenta, instrumento, fecha, cantidad y precio, y la comisión es opcional (C11)', async () => {
@@ -699,7 +732,7 @@ describe('operaciones', () => {
     expect((await repositorio.listar('operacion'))[0]).toMatchObject({ cantidad: 1234.5, precio_unitario: 110.25, comision: 2.5 })
   })
 
-  it('el detalle de la cuenta muestra la cantidad y el costo de cada instrumento (C12)', async () => {
+  it('Inversiones muestra, por cuenta, la cantidad y el costo de cada instrumento (C12, C135)', async () => {
     const { repositorio, beto, billetera, cuenta, aapl, aapld, on } = await conEjemplo()
     const otra = await repositorio.crear('cuenta', { persona_id: beto.id, tipo_cuenta_id: billetera.id, entidad: 'Billetera Dos' })
     const fila = (de: Fila<'cuenta'>, instrumento: Fila<'instrumento'>, cantidad: number, costo: number) => ({
@@ -712,22 +745,30 @@ describe('operaciones', () => {
       ...SIN_PRECIO,
     })
     conPosicion(repositorio, async () => [fila(cuenta, aapl, 15, 2250), fila(cuenta, aapld, 20, 311), fila(otra, on, 1000, 1027)])
+    const { usuario } = abrirApp(`/inversiones?cuenta=${cuenta.id}`, repositorio)
+
+    const aaplEnLaCuenta = await cuentaEnInversiones(usuario, 'AAPL')
+    expect(within(aaplEnLaCuenta).getByText('15')).toBeInTheDocument()
+    expect(within(aaplEnLaCuenta).getByText('$ 2.250,00')).toBeInTheDocument()
+    const aapldEnLaCuenta = await cuentaEnInversiones(usuario, 'AAPLD')
+    expect(within(aapldEnLaCuenta).getByText('20')).toBeInTheDocument()
+    expect(within(aapldEnLaCuenta).getByText('US$ 311,00')).toBeInTheDocument()
+    // La ON es de otra cuenta: con el filtro de esta cuenta no aparece.
+    expect(screen.queryByRole('button', { name: 'Ver el detalle de ONX1D' })).not.toBeInTheDocument()
+  })
+
+  it('cargar una operación desde la cuenta la deja elegida, aunque haya otras (C138)', async () => {
+    const { repositorio, beto, billetera, cuenta } = await conEjemplo()
+    await repositorio.crear('cuenta', { persona_id: beto.id, tipo_cuenta_id: billetera.id, entidad: 'Billetera Dos' })
     const { usuario } = abrirApp(`/cuentas/${cuenta.id}`, repositorio)
 
-    expect(await screen.findByRole('heading', { level: 1, name: 'Banco Uno · Caja de ahorro' })).toBeInTheDocument()
-    const posicion = await screen.findByRole('table', { name: 'Posición' })
-    expect(within(filaDe(posicion, 'AAPL')).getByText('15')).toBeInTheDocument()
-    expect(within(filaDe(posicion, 'AAPL')).getByText('$ 2.250,00')).toBeInTheDocument()
-    expect(within(filaDe(posicion, 'AAPLD')).getByText('20')).toBeInTheDocument()
-    expect(within(filaDe(posicion, 'AAPLD')).getByText('US$ 311,00')).toBeInTheDocument()
-    expect(within(posicion).queryByText('ONX1D')).not.toBeInTheDocument()
-
-    // Cargar una operación desde la cuenta la deja elegida, aunque haya otras.
-    await usuario.click(screen.getByRole('link', { name: 'Nueva operación' }))
+    await usuario.click(await screen.findByRole('link', { name: 'Nueva operación' }))
     expect(await screen.findByLabelText('Cuenta')).toHaveValue(cuenta.id)
   })
 
-  describe('valor actual de la posición (cambio valor-actual)', () => {
+  // Desde el cambio menú e Inversiones, la posición de cada cuenta se ve en el
+  // detalle de Inversiones (C136).
+  describe('valor actual de la posición en cada cuenta (C136)', () => {
     async function conValores() {
       const ejemplo = await conEjemplo()
       const { repositorio, cuenta, aapl, aapld } = ejemplo
@@ -746,46 +787,39 @@ describe('operaciones', () => {
         { ...base, instrumento_id: aapld.id, moneda: 'USD' },
         { ...base, instrumento_id: fondo.id, moneda: 'ARS', sin_codigo_cafci: true },
       ])
-      abrirApp(`/cuentas/${cuenta.id}`, repositorio)
-      const posicion = await screen.findByRole('table', { name: 'Posición' })
-      return { posicion, fondo }
+      const { usuario } = abrirApp('/inversiones', repositorio)
+      return { usuario, fondo }
     }
 
-    it('cada instrumento muestra su valor con la fecha del valor (C34)', async () => {
-      const { posicion } = await conValores()
-      expect(within(posicion).getByRole('columnheader', { name: 'Valor' })).toBeInTheDocument()
-      expect(within(filaDe(posicion, 'AAPL')).getByText('$ 345.000,00')).toBeInTheDocument()
-      expect(within(filaDe(posicion, 'AAPL')).getByText(/Valor al 02\/11/)).toBeInTheDocument()
+    it('cada cuenta muestra su valor con la fecha del valor (C34)', async () => {
+      const { usuario } = await conValores()
+      const enLaCuenta = await cuentaEnInversiones(usuario, 'AAPL')
+      expect(within(enLaCuenta).getByText('$ 345.000,00')).toBeInTheDocument()
+      expect(within(enLaCuenta).getByText(/Valor al 02\/11/)).toBeInTheDocument()
     })
 
-    it('un instrumento sin precio dice "Sin precio" y sigue mostrando su costo (C37)', async () => {
-      const { posicion } = await conValores()
-      const fila = filaDe(posicion, 'AAPLD')
-      expect(within(fila).getByText('Sin precio')).toBeInTheDocument()
-      expect(within(fila).getByText('US$ 247.702,50')).toBeInTheDocument()
-      expect(within(fila).queryByText(/US\$ 0,00/)).not.toBeInTheDocument()
+    it('una cuenta sin precio dice "Sin precio" y sigue mostrando su costo (C37)', async () => {
+      const { usuario } = await conValores()
+      const enLaCuenta = await cuentaEnInversiones(usuario, 'AAPLD')
+      expect(within(enLaCuenta).getAllByText('Sin precio').length).toBeGreaterThan(0)
+      expect(within(enLaCuenta).getByText('US$ 247.702,50')).toBeInTheDocument()
+      expect(within(enLaCuenta).queryByText(/US\$ 0,00/)).not.toBeInTheDocument()
     })
 
-    it('un FCI sin código CAFCI lo dice y lleva al instrumento para cargarlo (C39)', async () => {
-      const { posicion, fondo } = await conValores()
-      const enlace = within(filaDe(posicion, 'FONDO')).getByRole('link', { name: 'Falta el código CAFCI' })
+    it('un FCI sin código CAFCI lo dice en la cuenta y lleva al instrumento para cargarlo (C39)', async () => {
+      const { usuario, fondo } = await conValores()
+      const enlace = within(await cuentaEnInversiones(usuario, 'FONDO')).getByRole('link', { name: 'Falta el código CAFCI' })
       expect(enlace).toHaveAttribute('href', `/instrumentos/${fondo.id}`)
     })
 
     it('muestra el rendimiento en monto y porcentaje, y no lo muestra sin precio (C42)', async () => {
-      const { posicion } = await conValores()
-      expect(within(filaDe(posicion, 'AAPL')).getByText('+$ 97.297,50 (+39,3%)')).toHaveClass('rendimiento-gana')
-      expect(within(filaDe(posicion, 'AAPLD')).queryByText(/%/)).not.toBeInTheDocument()
+      const { usuario } = await conValores()
+      expect(within(await cuentaEnInversiones(usuario, 'AAPL')).getByText('+$ 97.297,50 (+39,3%)')).toHaveClass('rendimiento-gana')
+      expect(within(await cuentaEnInversiones(usuario, 'AAPLD')).queryByText(/%/)).not.toBeInTheDocument()
     })
   })
 
-  it('una cuenta sin posición lo dice', async () => {
-    const { repositorio, cuenta } = await conEjemplo()
-    abrirApp(`/cuentas/${cuenta.id}`, repositorio)
-    expect(await screen.findByText('Sin inversiones en esta cuenta.')).toBeInTheDocument()
-  })
-
-  it('después de editar o borrar una operación, la posición de la cuenta cambia (C13)', async () => {
+  it('después de editar o borrar una operación, Inversiones cambia (C13)', async () => {
     const { repositorio, ana } = await conUnaCompra()
     // Para la pantalla alcanza con una cuenta simple: cada compra es una fila.
     conPosicion(repositorio, async () =>
@@ -801,9 +835,11 @@ describe('operaciones', () => {
     )
     const { usuario } = abrirApp('/cuentas', repositorio)
     await screen.findByRole('navigation', { name: 'Secciones' })
+    // Desde la cuenta se llega a sus inversiones (C138).
     const abrirLaCuenta = async () => {
       await usuario.click(menu().getByRole('link', { name: 'Cuentas' }))
       await usuario.click(await screen.findByRole('link', { name: /Banco Uno/ }))
+      await usuario.click(await screen.findByRole('link', { name: 'Ver sus inversiones' }))
     }
     const abrirLaCompra = async () => {
       await usuario.click(menu().getByRole('link', { name: 'Operaciones' }))
@@ -811,7 +847,7 @@ describe('operaciones', () => {
     }
 
     await abrirLaCuenta()
-    expect(await screen.findByText('$ 1.000,00')).toBeInTheDocument()
+    expect(within(await cuentaEnInversiones(usuario, 'AAPL')).getByText('$ 1.000,00')).toBeInTheDocument()
 
     await abrirLaCompra()
     await completar(usuario, { cantidad: '12' })
@@ -819,8 +855,9 @@ describe('operaciones', () => {
     await screen.findByRole('link', { name: /^Compra · AAPL/ })
 
     await abrirLaCuenta()
-    expect(await screen.findByText('$ 1.200,00')).toBeInTheDocument()
-    expect(within(filaDe(screen.getByRole('table', { name: 'Posición' }), 'AAPL')).getByText('12')).toBeInTheDocument()
+    const despues = await cuentaEnInversiones(usuario, 'AAPL')
+    expect(within(despues).getByText('$ 1.200,00')).toBeInTheDocument()
+    expect(within(despues).getByText('12')).toBeInTheDocument()
 
     await abrirLaCompra()
     await usuario.click(await screen.findByRole('button', { name: 'Borrar' }))
@@ -828,7 +865,7 @@ describe('operaciones', () => {
     expect(await screen.findByText('Todavía no hay operaciones cargadas.')).toBeInTheDocument()
 
     await abrirLaCuenta()
-    expect(await screen.findByText('Sin inversiones en esta cuenta.')).toBeInTheDocument()
+    expect(await screen.findByText('Sin inversiones en Banco Uno · Caja de ahorro.')).toBeInTheDocument()
   })
 
   it('sin cuentas, pide cargar una antes', async () => {
@@ -931,7 +968,7 @@ describe('filtros de operaciones (C15)', () => {
     expect(screen.getByLabelText('Cuenta')).toHaveValue(deBeto.id)
   })
 
-  it('desde la posición de una cuenta se ven las operaciones de cada instrumento', async () => {
+  it('desde cada cuenta del detalle de Inversiones se ven sus operaciones de ese instrumento (C129)', async () => {
     const { repositorio, cuenta, aapl } = await conVariasOperaciones()
     conPosicion(repositorio, async () => [
       {
@@ -944,9 +981,10 @@ describe('filtros de operaciones (C15)', () => {
         ...SIN_PRECIO,
       },
     ])
-    const { usuario } = abrirApp(`/cuentas/${cuenta.id}`, repositorio)
+    const { usuario } = abrirApp('/inversiones', repositorio)
 
-    await usuario.click(await screen.findByRole('link', { name: 'Ver las operaciones de AAPL' }))
+    const enLaCuenta = await cuentaEnInversiones(usuario, 'AAPL')
+    await usuario.click(within(enLaCuenta).getByRole('link', { name: 'Ver las operaciones de AAPL en Banco Uno · Caja de ahorro' }))
     await screen.findByRole('link', { name: /^Compra · AAPL/ })
     expect(titulos()).toEqual(['Compra · AAPL'])
     expect(tarjetas()[0]).toHaveTextContent('Banco Uno · Caja de ahorro (de Ana)')
