@@ -2,7 +2,7 @@
 // con su objetivo, y se desactiva en lugar de borrarse si tiene pesajes.
 import { screen, within } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
-import { abrirApp, cargarEjemplo } from '../../../tests/interfaz/abrir-app.tsx'
+import { abrirApp, cargarEjemplo, irALaTabla } from '../../../tests/interfaz/abrir-app.tsx'
 import { crearRepositorioFalso } from '../../../tests/interfaz/repositorio-falso.ts'
 
 async function conLista() {
@@ -47,7 +47,7 @@ describe('quiénes se pesan', () => {
     expect(await repositorio.listar('pesaje_integrante')).toContainEqual(
       expect.objectContaining({ nombre: 'Beto Ejemplo', objetivo: 'ninguno', activo: true }),
     )
-    await usuario.click(within(screen.getByRole('navigation', { name: 'Secciones' })).getByRole('link', { name: 'Personas' }))
+    await irALaTabla(usuario, 'Personas')
     await screen.findByRole('heading', { name: 'Personas', level: 1 })
     expect(screen.queryByText('Beto Ejemplo')).toBeNull()
   })

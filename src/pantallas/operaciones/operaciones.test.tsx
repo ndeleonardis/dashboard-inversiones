@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest'
 import {
   abrirApp,
   cargarEjemplo,
+  irALaTabla,
   TIPOS_DE_INSTRUMENTO,
   TIPOS_DE_OPERACION,
 } from '../../../tests/interfaz/abrir-app.tsx'
@@ -335,7 +336,7 @@ describe('operaciones', () => {
         }),
       ])
 
-      await usuario.click(menu().getByRole('link', { name: 'Instrumentos' }))
+      await irALaTabla(usuario, 'Instrumentos')
       await usuario.click(await screen.findByRole('link', { name: /^EJM/ }))
       expect(await screen.findByText(/^Cargado por Ana el /)).toBeInTheDocument()
     })
@@ -837,7 +838,7 @@ describe('operaciones', () => {
     await screen.findByRole('navigation', { name: 'Secciones' })
     // Desde la cuenta se llega a sus inversiones (C138).
     const abrirLaCuenta = async () => {
-      await usuario.click(menu().getByRole('link', { name: 'Cuentas' }))
+      await irALaTabla(usuario, 'Cuentas')
       await usuario.click(await screen.findByRole('link', { name: /Banco Uno/ }))
       await usuario.click(await screen.findByRole('link', { name: 'Ver sus inversiones' }))
     }

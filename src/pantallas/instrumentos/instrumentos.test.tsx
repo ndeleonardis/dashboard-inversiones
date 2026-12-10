@@ -1,6 +1,6 @@
 import { screen, within } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
-import { abrirApp, cargarEjemplo, TIPOS_DE_INSTRUMENTO } from '../../../tests/interfaz/abrir-app.tsx'
+import { abrirApp, cargarEjemplo, irALaTabla, TIPOS_DE_INSTRUMENTO } from '../../../tests/interfaz/abrir-app.tsx'
 import { crearRepositorioFalso } from '../../../tests/interfaz/repositorio-falso.ts'
 
 async function conEjemplo() {
@@ -17,7 +17,6 @@ async function conEjemplo() {
   return { repositorio, cedear, on }
 }
 
-const menu = () => within(screen.getByRole('navigation', { name: 'Secciones' }))
 
 describe('instrumentos', () => {
   it('la lista muestra ticker, nombre, tipo y moneda, y el vencimiento de las ON', async () => {
@@ -174,7 +173,7 @@ describe('instrumentos', () => {
     await usuario.click(screen.getByRole('button', { name: 'Guardar' }))
     expect(await screen.findByRole('link', { name: /ON Ejemplo 2028/ })).toBeInTheDocument()
 
-    await usuario.click(menu().getByRole('link', { name: 'Instrumentos' }))
+    await irALaTabla(usuario, 'Instrumentos')
     expect(await screen.findByRole('link', { name: /ONX1D/ })).toBeInTheDocument()
   })
 })

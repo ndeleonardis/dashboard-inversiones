@@ -1,6 +1,6 @@
 // Abre la app entera, con la sesión de un miembro y el repositorio falso, en la
 // ruta pedida. Así los tests de pantallas recorren la app como una persona.
-import { render } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import App from '../../src/App.tsx'
 import type { Fila, Repositorio } from '../../src/datos/repositorio.ts'
@@ -21,7 +21,18 @@ export function abrirApp(
   return { usuario, repositorio }
 }
 
-const deFabrica = { creado_por: null, creado_en: '2026-10-26T12:00:00Z', modificado_por: null, modificado_en: null }
+/**
+ * Va a Cuentas, Instrumentos, Categorías o Personas desde el menú: están dentro
+ * del desplegable "Tablas Mant.", que se abre si hace falta (C124).
+ */
+export async function irALaTabla(usuario: ReturnType<typeof userEvent.setup>, nombre: string) {
+  const menu = within(screen.getByRole('navigation', { name: 'Secciones' }))
+  const grupo = menu.getByRole('button', { name: 'Tablas Mant.' })
+  if (grupo.getAttribute('aria-expanded') !== 'true') await usuario.click(grupo)
+  await usuario.click(menu.getByRole('link', { name: nombre }))
+}
+
+const deFabrica ={ creado_por: null, creado_en: '2026-10-26T12:00:00Z', modificado_por: null, modificado_en: null }
 
 /** Los seis tipos de instrumento, como los carga la migración. Tienen código en lugar de id. */
 export const TIPOS_DE_INSTRUMENTO: Fila<'tipo_instrumento'>[] = [

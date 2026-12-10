@@ -1,21 +1,30 @@
 // Lo que comparten todas las pantallas: la cabecera con el menú de secciones,
 // el contenido y la barra flotante para cargar. En el celular el menú se abre
 // con un botón. Desde 768 px queda siempre a la vista (C33). Pesaje, si la
-// copia lo prende, va al final y separado de lo financiero (C44).
-import { useId, useState, type ReactNode } from 'react'
-import { Link, NavLink } from 'react-router'
+// copia lo prende, va al final y separado de lo financiero (C44). Las tablas
+// de mantenimiento van juntas en el desplegable "Tablas Mant." (C123, C124).
+import { useId, useRef, useState, type ReactNode } from 'react'
+import { Link, NavLink, useLocation } from 'react-router'
 import { RUTAS } from '../rutas.ts'
 
+// Lo que se usa todos los días (C123).
 const SECCIONES = [
   { ruta: RUTAS.resumen, nombre: 'Resumen' },
   { ruta: RUTAS.gastos, nombre: 'Gastos' },
   { ruta: RUTAS.ingresos, nombre: 'Ingresos' },
   { ruta: RUTAS.operaciones, nombre: 'Operaciones' },
+  { ruta: RUTAS.inversiones, nombre: 'Inversiones' },
+]
+
+// Las tablas que se cargan una vez y se corrigen poco, en un desplegable (C124).
+const TABLAS = [
   { ruta: RUTAS.cuentas, nombre: 'Cuentas' },
-  { ruta: RUTAS.personas, nombre: 'Personas' },
   { ruta: RUTAS.instrumentos, nombre: 'Instrumentos' },
   { ruta: RUTAS.categorias, nombre: 'Categorías' },
+  { ruta: RUTAS.personas, nombre: 'Personas' },
 ]
+
+const enLasTablas = (ruta: string) => TABLAS.some((tabla) => ruta === tabla.ruta || ruta.startsWith(`${tabla.ruta}/`))
 
 const ACCIONES = [
   { ruta: RUTAS.gastoNuevo, texto: 'Gasto', nombre: 'Cargar gasto' },
@@ -43,7 +52,16 @@ type PropsEstructura = { alSalir: () => void | Promise<void>; pesaje?: boolean; 
 
 export function Estructura({ alSalir, pesaje = false, children }: PropsEstructura) {
   const [menuAbierto, setMenuAbierto] = useState(false)
+  const [tablasAbiertas, setTablasAbiertas] = useState(false)
+  const { pathname } = useLocation()
   const idMenu = useId()
+  const idTablas = useId()
+  const botonTablas = useRef<HTMLButtonElement>(null)
+  const enUnaTabla = enLasTablas(pathname)
+  const elegir = () => {
+    setMenuAbierto(false)
+    setTablasAbiertas(false)
+  }
 
   return (
     <div className="estructura">
@@ -56,7 +74,11 @@ export function Estructura({ alSalir, pesaje = false, children }: PropsEstructur
           className="boton-menu"
           aria-expanded={menuAbierto}
           aria-controls={idMenu}
-          onClick={() => setMenuAbierto((abierto) => !abierto)}
+          onClick={() => {
+            // Al abrir el menú en una pantalla de las tablas, se ve dónde se está (C125).
+            setTablasAbiertas(!menuAbierto && enUnaTabla)
+            setMenuAbierto((abierto) => !abierto)
+          }}
         >
           <IconoMenu />
           Menú
@@ -65,14 +87,48 @@ export function Estructura({ alSalir, pesaje = false, children }: PropsEstructur
           <ul>
             {SECCIONES.map((seccion) => (
               <li key={seccion.ruta}>
-                <NavLink to={seccion.ruta} end={seccion.ruta === RUTAS.resumen} onClick={() => setMenuAbierto(false)}>
+                <NavLink to={seccion.ruta} end={seccion.ruta === RUTAS.resumen} onClick={elegir}>
                   {seccion.nombre}
                 </NavLink>
               </li>
             ))}
+            <li
+              className="menu-grupo"
+              // Se cierra con Escape, que devuelve el foco al botón, y cuando el foco sale del grupo (C126).
+              onKeyDown={(evento) => {
+                if (evento.key === 'Escape' && tablasAbiertas) {
+                  setTablasAbiertas(false)
+                  botonTablas.current?.focus()
+                }
+              }}
+              onBlur={(evento) => {
+                if (!evento.currentTarget.contains(evento.relatedTarget)) setTablasAbiertas(false)
+              }}
+            >
+              <button
+                ref={botonTablas}
+                type="button"
+                className="menu-grupo-boton"
+                aria-expanded={tablasAbiertas}
+                aria-controls={idTablas}
+                data-actual={enUnaTabla}
+                onClick={() => setTablasAbiertas((abiertas) => !abiertas)}
+              >
+                Tablas Mant.
+              </button>
+              <ul id={idTablas} className="menu-grupo-lista" hidden={!tablasAbiertas}>
+                {TABLAS.map((tabla) => (
+                  <li key={tabla.ruta}>
+                    <NavLink to={tabla.ruta} onClick={elegir}>
+                      {tabla.nombre}
+                    </NavLink>
+                  </li>
+                ))}
+              </ul>
+            </li>
             {pesaje && (
               <li className="menu-aparte">
-                <NavLink to={RUTAS.pesaje} onClick={() => setMenuAbierto(false)}>
+                <NavLink to={RUTAS.pesaje} onClick={elegir}>
                   Pesaje
                 </NavLink>
               </li>

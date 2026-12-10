@@ -1,6 +1,6 @@
-import { screen, within } from '@testing-library/react'
+import { screen } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
-import { abrirApp, cargarEjemplo } from '../../../tests/interfaz/abrir-app.tsx'
+import { abrirApp, cargarEjemplo, irALaTabla } from '../../../tests/interfaz/abrir-app.tsx'
 import { crearRepositorioFalso } from '../../../tests/interfaz/repositorio-falso.ts'
 
 async function conEjemplo() {
@@ -8,7 +8,6 @@ async function conEjemplo() {
   return { repositorio, ...(await cargarEjemplo(repositorio)) }
 }
 
-const menu = () => within(screen.getByRole('navigation', { name: 'Secciones' }))
 
 describe('cuentas', () => {
   it('cada cuenta muestra su tipo y su dueño', async () => {
@@ -73,7 +72,7 @@ describe('cuentas', () => {
     await usuario.click(screen.getByRole('button', { name: 'Sí, borrar' }))
 
     expect(await screen.findByRole('alert')).toHaveTextContent('No se puede borrar: esta cuenta tiene operaciones cargadas')
-    await usuario.click(menu().getByRole('link', { name: 'Cuentas' }))
+    await irALaTabla(usuario, 'Cuentas')
     expect(await screen.findByRole('link', { name: /Banco Uno/ })).toBeInTheDocument()
   })
 
