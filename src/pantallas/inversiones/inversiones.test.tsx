@@ -172,6 +172,33 @@ describe('la lista de Inversiones', () => {
   })
 })
 
+describe('la tarjeta del celular (C144)', () => {
+  it('cerrada muestra ticker, invertido, valor y rendimiento; cantidad, promedio y precio actual quedan para cuando se abre', async () => {
+    const { repositorio } = await conInversiones(({ crm }) => ({ inversiones: { '|': [fila(crm.id, 'CEDEAR', 'ARS')] } }))
+    const { usuario } = abrirApp('/inversiones', repositorio)
+
+    await screen.findByText('CRM', { selector: '.inversion-ticker' })
+    const secundarias = within(filaDe('CRM'))
+      .getAllByRole('cell')
+      .map((celda) => celda.classList.contains('inversion-secundario'))
+    expect(secundarias).toEqual([false, true, true, false, true, false, false])
+    // Cada celda dice su columna, para la tarjeta, sin sumarlo al texto que se lee.
+    expect(within(filaDe('CRM')).getAllByRole('cell').slice(1).map((celda) => celda.dataset.etiqueta)).toEqual([
+      'Cantidad',
+      'P. promedio',
+      'Invertido',
+      'Precio actual',
+      'Valor actual',
+      'Rendimiento',
+    ])
+
+    // Al abrirla, la fila lo dice, y el CSS muestra lo que faltaba.
+    expect(filaDe('CRM')).toHaveAttribute('data-abierta', 'false')
+    await usuario.click(screen.getByRole('button', { name: 'Ver el detalle de CRM' }))
+    expect(filaDe('CRM')).toHaveAttribute('data-abierta', 'true')
+  })
+})
+
 describe('los totales (C131, C132)', () => {
   it('un renglón por moneda, con invertido, valor y rendimiento, sin sumar pesos con dólares', async () => {
     const { repositorio } = await conInversiones(({ crm }) => ({
