@@ -9,14 +9,18 @@ import type {
   Cambios,
   DatosDeInstrumento,
   Fila,
+  FilaDeInversion,
   FilaResumenMes,
+  FiltroDeInversiones,
   OperacionSinInstrumento,
+  OperacionVigente,
   Origen,
   PesoParaGuardar,
   PuntoDeEvolucion,
   RindeDelFondo,
   TablaConId,
   TablaDelMes,
+  TotalDeInversiones,
 } from './repositorio.ts'
 
 export type Cargado<D> = { estado: 'cargando' } | { estado: 'error'; reintentar: () => void } | { estado: 'listo'; datos: D }
@@ -94,6 +98,27 @@ export function useEvolucionDelFondo(
     queryFn: () => repositorio.rindeDelFondo(instrumentoId),
   })
   return comoCargado([evolucion, rinde], () => ({ puntos: evolucion.data ?? [], rinde: rinde.data ?? null }))
+}
+
+/** Inversiones con sus filtros: una fila por instrumento y los totales por moneda (C127, C131). */
+export function useInversiones(
+  filtro: FiltroDeInversiones,
+): Cargado<{ filas: FilaDeInversion[]; totales: TotalDeInversiones[] }> {
+  const repositorio = useRepositorio()
+  const clave = [filtro.persona ?? '', filtro.cuenta ?? '']
+  const filas = useQuery({ queryKey: ['inversiones', ...clave], queryFn: () => repositorio.inversiones(filtro) })
+  const totales = useQuery({ queryKey: ['totalesDeInversiones', ...clave], queryFn: () => repositorio.totalesDeInversiones(filtro) })
+  return comoCargado([filas, totales], () => ({ filas: filas.data ?? [], totales: totales.data ?? [] }))
+}
+
+/** Las operaciones vigentes de un instrumento (C141). Se piden al abrir su fila. */
+export function useOperacionesVigentes(instrumentoId: string): Cargado<OperacionVigente[]> {
+  const repositorio = useRepositorio()
+  const resultado = useQuery({
+    queryKey: ['operacionesVigentes', instrumentoId],
+    queryFn: () => repositorio.operacionesVigentes(instrumentoId),
+  })
+  return comoCargado([resultado], () => resultado.data ?? [])
 }
 
 export function useCambios() {

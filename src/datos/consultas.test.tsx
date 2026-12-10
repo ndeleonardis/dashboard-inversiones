@@ -3,7 +3,7 @@ import { act, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import { crearRepositorioFalso } from '../../tests/interfaz/repositorio-falso.ts'
-import { useCambios, useListas, useResumenMes } from './consultas.ts'
+import { useCambios, useInversiones, useListas, useOperacionesVigentes, useResumenMes } from './consultas.ts'
 import { ProveedorDeRepositorio } from './contexto.tsx'
 
 function Resumen() {
@@ -54,6 +54,64 @@ describe('consultas', () => {
 
     await usuario.click(screen.getByRole('button', { name: 'Borrar' }))
     await waitFor(() => expect(resumenMes).toHaveBeenCalledTimes(3))
+  })
+})
+
+function Inversiones() {
+  const cargado = useInversiones({ persona: 'p1' })
+  const vigentes = useOperacionesVigentes('i1')
+  return <p>{cargado.estado === 'listo' && vigentes.estado === 'listo' ? 'Inversiones a la vista' : 'Cargando'}</p>
+}
+
+function NuevaOperacion() {
+  const { crear } = useCambios()
+  return (
+    <button
+      type="button"
+      onClick={() =>
+        void crear('operacion', {
+          cuenta_id: 'c1',
+          instrumento_id: 'i1',
+          tipo: 'COMPRA',
+          fecha: '2026-10-05',
+          cantidad: '1',
+          precio_unitario: '10',
+          moneda: 'ARS',
+        })
+      }
+    >
+      Comprar
+    </button>
+  )
+}
+
+describe('Inversiones', () => {
+  it('después de cargar una operación, Inversiones, sus totales y el detalle se vuelven a pedir (C13)', async () => {
+    const repositorio = crearRepositorioFalso()
+    const inversiones = vi.spyOn(repositorio, 'inversiones')
+    const totales = vi.spyOn(repositorio, 'totalesDeInversiones')
+    const vigentes = vi.spyOn(repositorio, 'operacionesVigentes')
+    const usuario = userEvent.setup()
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <ProveedorDeRepositorio repositorio={repositorio}>
+          <Inversiones />
+          <NuevaOperacion />
+        </ProveedorDeRepositorio>
+      </QueryClientProvider>,
+    )
+
+    await screen.findByText('Inversiones a la vista')
+    expect(inversiones).toHaveBeenCalledWith({ persona: 'p1' })
+    expect(totales).toHaveBeenCalledWith({ persona: 'p1' })
+    expect(vigentes).toHaveBeenCalledWith('i1')
+
+    await usuario.click(screen.getByRole('button', { name: 'Comprar' }))
+    await waitFor(() => {
+      expect(inversiones).toHaveBeenCalledTimes(2)
+      expect(totales).toHaveBeenCalledTimes(2)
+      expect(vigentes).toHaveBeenCalledTimes(2)
+    })
   })
 })
 

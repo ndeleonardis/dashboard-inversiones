@@ -9,7 +9,10 @@ import type {
   Alta,
   Cambios,
   Fila,
+  FilaDeInversion,
   FilaResumenMes,
+  FiltroDeInversiones,
+  OperacionVigente,
   Origen,
   PesoParaGuardar,
   PuntoDeEvolucion,
@@ -17,6 +20,7 @@ import type {
   RindeDelFondo,
   TablaConId,
   TablaDelMes,
+  TotalDeInversiones,
 } from '../../src/datos/repositorio.ts'
 import { mesDe, mesSiguiente } from '../../src/dominio/fechas.ts'
 
@@ -26,6 +30,10 @@ export type DatosFalsos = { [T in Origen]?: Fila<T>[] } & {
   evolucion?: Record<string, PuntoDeEvolucion[]>
   /** El rinde de cada fondo, por id de instrumento. */
   rinde?: Record<string, RindeDelFondo>
+  /** Lo que devuelve Inversiones para cada filtro, con la clave "persona|cuenta" ("|" es sin filtros). */
+  inversiones?: Record<string, FilaDeInversion[]>
+  /** Los totales para cada filtro, con la misma clave. */
+  totales?: Record<string, TotalDeInversiones[]>
   esMiembro?: boolean
   /** El email de quien está conectado. Queda en la autoría de lo que se carga. */
   email?: string
@@ -77,7 +85,17 @@ function comoLaBase(datos: object): FilaSuelta {
 }
 
 export function crearRepositorioFalso(datos: DatosFalsos = {}): Repositorio {
-  const { resumenMes = [], evolucion = {}, rinde = {}, esMiembro = true, email = 'ana@example.com', ...iniciales } = datos
+  const {
+    resumenMes = [],
+    evolucion = {},
+    rinde = {},
+    inversiones = {},
+    totales = {},
+    esMiembro = true,
+    email = 'ana@example.com',
+    ...iniciales
+  } = datos
+  const claveDeFiltro = ({ persona = '', cuenta = '' }: FiltroDeInversiones) => `${persona}|${cuenta}`
   const tablas = new Map<Origen, FilaSuelta[]>(
     Object.entries(iniciales).map(([origen, filas]) => [origen as Origen, filas.map((fila) => ({ ...fila }))]),
   )
@@ -217,6 +235,21 @@ export function crearRepositorioFalso(datos: DatosFalsos = {}): Repositorio {
     async rindeDelFondo(instrumentoId) {
       const fila = rinde[instrumentoId]
       return fila ? { ...fila } : null
+    },
+
+    async inversiones(filtro) {
+      return (inversiones[claveDeFiltro(filtro)] ?? []).map((fila) => ({ ...fila }))
+    },
+
+    async totalesDeInversiones(filtro) {
+      return (totales[claveDeFiltro(filtro)] ?? []).map((fila) => ({ ...fila }))
+    },
+
+    // Como la vista de la base, que ya trae solo la tenencia actual (C143).
+    async operacionesVigentes(instrumentoId) {
+      return filasDe('operacion_vigente')
+        .filter((fila) => fila.instrumento_id === instrumentoId)
+        .map((fila) => ({ ...fila })) as OperacionVigente[]
     },
 
     async esMiembro() {

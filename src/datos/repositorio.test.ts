@@ -3,7 +3,13 @@ import { describe, expect, expectTypeOf, it, vi } from 'vitest'
 import { crearRepositorioFalso } from '../../tests/interfaz/repositorio-falso.ts'
 import { MONEDAS } from '../dominio/moneda.ts'
 import { ErrorDeLaApp, traducirError } from './errores.ts'
-import { crearRepositorioSupabase, type Fila } from './repositorio.ts'
+import {
+  crearRepositorioSupabase,
+  type Fila,
+  type FilaDeInversion,
+  type OperacionVigente,
+  type TotalDeInversiones,
+} from './repositorio.ts'
 import { Constants, type Database } from './tipos-base.ts'
 
 const ID = '0b6c1f4e-7a52-4c3e-9d1a-2f8e5b7c9a10'
@@ -155,6 +161,13 @@ describe('repositorio con Supabase', () => {
     expectTypeOf<Funciones['instrumentos_a_cotizar']['Returns'][number]['ultima_fecha']>().toEqualTypeOf<string | null>()
     expectTypeOf<Funciones['rinde_del_fondo']['Returns'][number]['rinde_30_dias']>().toEqualTypeOf<number | null>()
     expectTypeOf<Funciones['rinde_del_fondo']['Returns'][number]['desde_total']>().toEqualTypeOf<string | null>()
+    expectTypeOf<FilaDeInversion['precio_actual']>().toEqualTypeOf<number | null>()
+    expectTypeOf<FilaDeInversion['valor']>().toEqualTypeOf<number | null>()
+    expectTypeOf<FilaDeInversion['costo']>().toEqualTypeOf<number>()
+    expectTypeOf<TotalDeInversiones['valor']>().toEqualTypeOf<number | null>()
+    // Una venta no tiene invertido ni valor (C142).
+    expectTypeOf<OperacionVigente['invertido']>().toEqualTypeOf<number | null>()
+    expectTypeOf<OperacionVigente['cantidad']>().toEqualTypeOf<number>()
   })
 
   it('la evolución de una posición y el rinde del fondo se piden con la cuenta y el instrumento (C114, C118)', async () => {
@@ -169,6 +182,61 @@ describe('repositorio con Supabase', () => {
     expect(await rinde.repositorio.rindeDelFondo(ID)).toEqual(fila)
     expect(rinde.pedidos[0]?.url).toContain('/rest/v1/rpc/rinde_del_fondo')
     expect(rinde.enviados).toEqual([{ p_instrumento: ID }])
+  })
+
+  it('Inversiones y sus totales se piden con los filtros, sin mandar los vacíos (C127, C130, C131)', async () => {
+    const { repositorio, pedidos, enviados } = conRespuesta(200, [])
+    await repositorio.inversiones({})
+    await repositorio.inversiones({ persona: ID })
+    await repositorio.totalesDeInversiones({ cuenta: ID })
+    await repositorio.totalesDeInversiones({ persona: '', cuenta: '' })
+    expect(pedidos.map((p) => p.url)).toEqual([
+      expect.stringContaining('/rest/v1/rpc/inversiones'),
+      expect.stringContaining('/rest/v1/rpc/inversiones'),
+      expect.stringContaining('/rest/v1/rpc/totales_de_inversiones'),
+      expect.stringContaining('/rest/v1/rpc/totales_de_inversiones'),
+    ])
+    expect(enviados).toEqual([{}, { p_persona: ID }, { p_cuenta: ID }, {}])
+  })
+
+  it('las operaciones vigentes se piden de un solo instrumento, en el orden de la posición (C141)', async () => {
+    const { repositorio, pedidos } = conRespuesta(200, [])
+    await repositorio.operacionesVigentes(ID)
+    expect(pedidos).toEqual([
+      {
+        metodo: 'GET',
+        url: expect.stringContaining(`/rest/v1/operacion_vigente?select=*&instrumento_id=eq.${ID}&order=fecha.asc%2Corden.asc`),
+      },
+    ])
+  })
+
+  it('el repositorio falso responde Inversiones según el filtro, y las operaciones vigentes de un instrumento', async () => {
+    const fila = {
+      instrumento_id: ID,
+      tipo: 'CEDEAR',
+      moneda: 'ARS' as const,
+      cantidad: 1,
+      costo: 10,
+      precio_promedio: 10,
+      precio_actual: null,
+      fecha_valor: null,
+      valor: null,
+      rendimiento: null,
+      rendimiento_pct: null,
+      sin_codigo_cafci: false,
+    }
+    const vigente = { id: ID, cuenta_id: ID, persona_id: ID, instrumento_id: ID, tipo: 'COMPRA', fecha: '2026-05-10', orden: 1 }
+    const falso = crearRepositorioFalso({
+      inversiones: { '|': [fila], [`${ID}|`]: [] },
+      totales: { '|': [{ moneda: 'ARS', costo: 10, valor: null, instrumentos_sin_precio: 1, rendimiento: null, rendimiento_pct: null }] },
+      operacion_vigente: [{ ...vigente, cantidad: 1, precio_unitario: 10, comision: 0, moneda: 'ARS', invertido: 10, valor: null, rendimiento: null, rendimiento_pct: null }],
+    })
+    expect(await falso.inversiones({})).toEqual([fila])
+    expect(await falso.inversiones({ persona: ID })).toEqual([])
+    expect(await falso.inversiones({ cuenta: ID })).toEqual([])
+    expect(await falso.totalesDeInversiones({})).toHaveLength(1)
+    expect(await falso.operacionesVigentes(ID)).toHaveLength(1)
+    expect(await falso.operacionesVigentes('otro')).toEqual([])
   })
 
   it('un fondo sin valores no tiene rinde: devuelve null y no un cero (regla 5)', async () => {

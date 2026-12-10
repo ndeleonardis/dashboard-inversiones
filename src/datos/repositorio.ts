@@ -61,6 +61,26 @@ export type PuntoDeEvolucion = Esquema['Functions']['evolucion_de_la_posicion'][
  */
 export type RindeDelFondo = Esquema['Functions']['rinde_del_fondo']['Returns'][number]
 
+/** Los filtros de Inversiones. Con cuenta, vale la cuenta (C130). Vacío es todo. */
+export type FiltroDeInversiones = { persona?: string; cuenta?: string }
+
+/**
+ * Un instrumento con lo que tiene en las cuentas filtradas, sumado (C127). Los
+ * precios van en la unidad que se muestra (C140). Sin precio, el precio
+ * actual, el valor y el rendimiento vienen null y nunca 0 (regla 5).
+ */
+export type FilaDeInversion = Esquema['Functions']['inversiones']['Returns'][number]
+
+/** Lo invertido en una moneda (C131). Con algún instrumento sin precio, el valor es parcial (C132). */
+export type TotalDeInversiones = Esquema['Functions']['totales_de_inversiones']['Returns'][number]
+
+/**
+ * Una operación de la tenencia actual de una cuenta (C141, C143). Una venta no
+ * tiene invertido, valor ni rendimiento (C142), y una compra sin precio no
+ * tiene valor ni rendimiento (regla 5).
+ */
+export type OperacionVigente = Omit<Fila<'operacion_vigente'>, 'invertido'> & { invertido: number | null }
+
 /** Un instrumento con sus datos propios (C10). Los de otro tipo van en null. */
 export type DatosDeInstrumento = {
   tipo: string
@@ -122,6 +142,12 @@ export interface Repositorio {
   evolucionDeLaPosicion(cuentaId: string, instrumentoId: string): Promise<PuntoDeEvolucion[]>
   /** El rinde del fondo, o null si todavía no tiene ningún valor (C118). */
   rindeDelFondo(instrumentoId: string): Promise<RindeDelFondo | null>
+  /** Una fila por instrumento, sumada entre las cuentas que dejan los filtros (C127, C130). */
+  inversiones(filtro: FiltroDeInversiones): Promise<FilaDeInversion[]>
+  /** Una fila por moneda con algo invertido, con los mismos filtros (C131). */
+  totalesDeInversiones(filtro: FiltroDeInversiones): Promise<TotalDeInversiones[]>
+  /** Las operaciones de la tenencia actual de un instrumento en cada cuenta, en orden (C141). */
+  operacionesVigentes(instrumentoId: string): Promise<OperacionVigente[]>
   /** Si quien está conectado tiene su email cargado en una persona. */
   esMiembro(): Promise<boolean>
 }
@@ -219,6 +245,32 @@ export function crearRepositorioSupabase(cliente: Cliente): Repositorio {
       if (error) throw error
       // La base no devuelve filas si el fondo no tiene ningún valor.
       return data[0] ?? null
+    },
+
+    async inversiones({ persona, cuenta }) {
+      const { data, error } = await cliente.rpc('inversiones', argumentos({ persona: persona || null, cuenta: cuenta || null }))
+      if (error) throw error
+      return data
+    },
+
+    async totalesDeInversiones({ persona, cuenta }) {
+      const { data, error } = await cliente.rpc(
+        'totales_de_inversiones',
+        argumentos({ persona: persona || null, cuenta: cuenta || null }),
+      )
+      if (error) throw error
+      return data
+    },
+
+    async operacionesVigentes(instrumentoId) {
+      const { data, error } = await cliente
+        .from('operacion_vigente')
+        .select('*')
+        .eq('instrumento_id', instrumentoId)
+        .order('fecha')
+        .order('orden')
+      if (error) throw error
+      return data as OperacionVigente[]
     },
 
     async esMiembro() {

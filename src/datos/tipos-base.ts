@@ -857,6 +857,26 @@ export type Database = {
           },
         ]
       }
+      operacion_vigente: {
+        Row: {
+          cantidad: number | null
+          comision: number | null
+          cuenta_id: string | null
+          fecha: string | null
+          id: string | null
+          instrumento_id: string | null
+          invertido: number | null
+          moneda: Database["public"]["Enums"]["moneda"] | null
+          orden: number | null
+          persona_id: string | null
+          precio_unitario: number | null
+          rendimiento: number | null
+          rendimiento_pct: number | null
+          tipo: string | null
+          valor: number | null
+        }
+        Relationships: []
+      }
       ultimos_movimientos: {
         Row: {
           categoria: string | null
@@ -914,6 +934,34 @@ export type Database = {
           ticker: string
           tipo: string
           ultima_fecha: string | null
+        }[]
+      }
+      inversiones: {
+        Args: { p_cuenta?: string; p_persona?: string }
+        Returns: {
+          cantidad: number
+          costo: number
+          fecha_valor: string | null
+          instrumento_id: string
+          moneda: Database["public"]["Enums"]["moneda"]
+          precio_actual: number | null
+          precio_promedio: number
+          rendimiento: number | null
+          rendimiento_pct: number | null
+          sin_codigo_cafci: boolean
+          tipo: string
+          valor: number | null
+        }[]
+      }
+      totales_de_inversiones: {
+        Args: { p_cuenta?: string; p_persona?: string }
+        Returns: {
+          costo: number
+          instrumentos_sin_precio: number
+          moneda: Database["public"]["Enums"]["moneda"]
+          rendimiento: number | null
+          rendimiento_pct: number | null
+          valor: number | null
         }[]
       }
       paso_costo_promedio: {
