@@ -20,8 +20,10 @@ const FUNCIONES_PARA_MIEMBROS = [
   'guardar_instrumento',
   'guardar_operacion_con_instrumento',
   'guardar_pesajes',
+  'inversiones',
   'resumen_mes',
   'rinde_del_fondo',
+  'totales_de_inversiones',
   'validar_posicion',
 ]
 
