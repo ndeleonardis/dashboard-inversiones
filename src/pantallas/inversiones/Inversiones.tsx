@@ -121,7 +121,7 @@ function Totales({ totales }: { totales: TotalDeInversiones[] }) {
     <section className="seccion" aria-labelledby={idTitulo}>
       <h2 id={idTitulo}>Totales</h2>
       <div className="tarjeta">
-        <table className="tabla" aria-label="Totales">
+        <table className="tabla inversiones-totales" aria-label="Totales">
           <thead>
             <tr>
               <th scope="col">Moneda</th>
@@ -140,13 +140,13 @@ function Totales({ totales }: { totales: TotalDeInversiones[] }) {
             {totales.map((total) => (
               <tr key={total.moneda}>
                 <td>{NOMBRE_DE_MONEDA[total.moneda]}</td>
-                <td className="numero">
+                <td className="numero" data-etiqueta="Invertido">
                   <Monto valor={total.costo} moneda={total.moneda} />
                 </td>
-                <td className="numero">
+                <td className="numero" data-etiqueta="Valor actual">
                   <ValorActual valor={total.valor} moneda={total.moneda} fecha={null} sinPrecio={total.instrumentos_sin_precio} />
                 </td>
-                <td className="numero">
+                <td className="numero" data-etiqueta="Rendimiento">
                   <Rendimiento monto={total.rendimiento} fraccion={total.rendimiento_pct} moneda={total.moneda} />
                 </td>
               </tr>

@@ -1018,7 +1018,90 @@ a.boton {
   font-weight: var(--font-weight-semibold);
 }
 
+/* En la tarjeta del celular el valor actual va a la izquierda, bajo su etiqueta. */
+.inversion-celda .valor-actual {
+  justify-items: start;
+}
+
+/* En la tarjeta el rendimiento puede bajar de renglón para no pasarse del ancho. */
+.inversion-celda .rendimiento {
+  white-space: normal;
+}
+
+/* Los totales de Inversiones en el celular: cada moneda es un bloque, con la
+   moneda arriba y debajo sus tres montos con su etiqueta. Así no se desplaza
+   de costado a 375 px. Desde 768 px es una tabla común. */
+@media (max-width: 767.98px) {
+  .inversiones-totales thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .inversiones-totales tr {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--space-2) var(--space-3);
+    padding-top: var(--space-3);
+    border-top: 1px solid var(--color-border-highlight);
+  }
+
+  .inversiones-totales tr:first-child {
+    padding-top: 0;
+    border-top: none;
+  }
+
+  .inversiones-totales tr + tr {
+    margin-top: var(--space-3);
+  }
+
+  .inversiones-totales td,
+  .inversiones-totales td.numero {
+    display: grid;
+    align-content: start;
+    justify-items: start;
+    gap: 2px;
+    min-width: 0;
+    padding: 0;
+    border-top: none;
+    text-align: left;
+    white-space: normal;
+  }
+
+  .inversiones-totales td:first-child {
+    grid-column: 1 / -1;
+    font-weight: var(--font-weight-bold);
+  }
+
+  .inversiones-totales td[data-etiqueta]::before {
+    content: attr(data-etiqueta);
+    color: var(--color-text-secondary);
+    font-size: var(--font-size-caption);
+    font-weight: var(--font-weight-semibold);
+  }
+
+  .inversiones-totales .valor-actual {
+    justify-items: start;
+  }
+
+  .inversiones-totales .valor-parcial,
+  .inversiones-totales .rendimiento {
+    white-space: normal;
+  }
+}
+
 @media (min-width: 768px) {
+  .inversion-celda .valor-actual {
+    justify-items: end;
+  }
+
+  .inversion-celda .rendimiento {
+    white-space: nowrap;
+  }
+
   /* En la notebook, una tabla: las filas comparten columnas con subgrid. */
   .inversiones {
     grid-template-columns: minmax(10rem, 2fr) repeat(6, minmax(max-content, 1fr));
