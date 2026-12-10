@@ -48,8 +48,11 @@ type PropsFiltrosDePersonaYCuenta<F extends DePersonaYCuenta> = {
   cambiar: (cambios: Partial<F>) => void
   personas: Fila<'persona'>[]
   cuentas: Fila<'cuenta'>[]
-  /** Otros filtros de la misma lista, que van después de persona y cuenta. */
-  otros?: ReactNode
+  /**
+   * Otros filtros de la misma lista, que van después de persona y cuenta. Reciben
+   * con qué cambiar el filtro, que de paso saca de la dirección lo que se ignoró.
+   */
+  otros?: (cambiar: (cambios: Partial<F>) => void) => ReactNode
   /** Lo que se muestra con los filtros que valen. */
   children: (filtro: F) => ReactNode
 }
@@ -63,12 +66,15 @@ export function FiltrosDePersonaYCuenta<F extends DePersonaYCuenta>({
   children,
 }: PropsFiltrosDePersonaYCuenta<F>) {
   const personaBorrada = pedido.persona !== '' && !personas.some((p) => p.id === pedido.persona)
-  const cuentaBorrada = pedido.cuenta !== '' && !cuentas.some((c) => c.id === pedido.cuenta)
-  const filtro: F = {
-    ...pedido,
-    persona: personaBorrada ? '' : pedido.persona,
-    cuenta: cuentaBorrada ? '' : pedido.cuenta,
-  }
+  const cuentaPedida = cuentas.find((c) => c.id === pedido.cuenta)
+  const cuentaBorrada = pedido.cuenta !== '' && !cuentaPedida
+  const persona = personaBorrada ? '' : pedido.persona
+  // Una cuenta que no es de la persona elegida se suelta, como al cambiar de
+  // persona: así Operaciones e Inversiones filtran lo mismo (C130).
+  const cuenta = cuentaPedida && (!persona || cuentaPedida.persona_id === persona) ? pedido.cuenta : ''
+  const filtro: F = { ...pedido, persona, cuenta }
+  // Al elegir otro filtro, lo que se ignoró sale de la dirección y el aviso se va.
+  const cambiarDesdeLoQueVale = (cambios: Partial<F>) => cambiar({ persona, cuenta, ...cambios } as Partial<F>)
   const avisos = [
     personaBorrada && 'Esa persona ya no existe. Se ve todo.',
     cuentaBorrada && 'Esa cuenta ya no existe. Se ve todo.',
@@ -89,7 +95,7 @@ export function FiltrosDePersonaYCuenta<F extends DePersonaYCuenta>({
           alCambiar={(persona) => {
             // La cuenta elegida se suelta si no es de la persona nueva.
             const sigue = cuentas.some((c) => c.id === filtro.cuenta && (!persona || c.persona_id === persona))
-            cambiar({ persona, cuenta: sigue ? filtro.cuenta : '' } as Partial<F>)
+            cambiarDesdeLoQueVale({ persona, cuenta: sigue ? filtro.cuenta : '' } as Partial<F>)
           }}
         />
         <Filtro
@@ -99,9 +105,9 @@ export function FiltrosDePersonaYCuenta<F extends DePersonaYCuenta>({
           opciones={cuentasParaElegir
             .map((c) => ({ valor: c.id, texto: nombreDeCuentaConDueno(c, personas) }))
             .sort((a, b) => compararTextos(a.texto, b.texto))}
-          alCambiar={(cuenta) => cambiar({ cuenta } as Partial<F>)}
+          alCambiar={(cuenta) => cambiarDesdeLoQueVale({ cuenta } as Partial<F>)}
         />
-        {otros}
+        {otros?.(cambiarDesdeLoQueVale)}
         {conFiltros && (
           <button type="button" className="boton boton-secundario" onClick={() => cambiar(vacio)}>
             Sacar los filtros

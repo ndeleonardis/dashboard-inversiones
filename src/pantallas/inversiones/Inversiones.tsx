@@ -226,7 +226,8 @@ function FilaDeInstrumento({ fila, instrumento, columnas, contexto }: PropsFila)
             type="button"
             className="inversion-abrir"
             aria-expanded={abierta}
-            aria-controls={idDetalle}
+            // El detalle solo está en la página abierto: cerrado no hay a qué apuntar.
+            aria-controls={abierta ? idDetalle : undefined}
             aria-label={`Ver el detalle de ${instrumento?.ticker ?? ''}`}
             onClick={() => setAbierta((antes) => !antes)}
           >
@@ -268,7 +269,7 @@ function FilaDeInstrumento({ fila, instrumento, columnas, contexto }: PropsFila)
       </div>
       {abierta && instrumento && (
         <div role="row" id={idDetalle} className="inversion-detalle">
-          <div role="cell" className="inversion-detalle-celda">
+          <div role="cell" aria-colspan={7} className="inversion-detalle-celda">
             <DetalleDeInversion instrumento={instrumento} {...contexto} />
           </div>
         </div>

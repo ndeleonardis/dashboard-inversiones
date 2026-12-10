@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router'
 import { describe, expect, it, vi } from 'vitest'
@@ -101,6 +101,21 @@ describe('Estructura', () => {
     await usuario.keyboard('{Escape}')
     expect(grupo).toHaveAttribute('aria-expanded', 'false')
     expect(grupo).toHaveFocus()
+  })
+
+  it('C126. un toque fuera del grupo lo cierra, aunque el botón no haya quedado con el foco', () => {
+    enLaRuta('/gastos')
+    const menu = within(screen.getByRole('navigation', { name: 'Secciones' }))
+    const grupo = menu.getByRole('button', { name: 'Tablas Mant.' })
+    // Safari no le da el foco a un botón al tocarlo: no hay blur que lo cierre.
+    fireEvent.click(grupo)
+    expect(grupo).not.toHaveFocus()
+    expect(grupo).toHaveAttribute('aria-expanded', 'true')
+
+    fireEvent.pointerDown(menu.getByRole('link', { name: 'Cuentas' }))
+    expect(grupo).toHaveAttribute('aria-expanded', 'true')
+    fireEvent.pointerDown(screen.getByRole('heading', { name: 'Contenido' }))
+    expect(grupo).toHaveAttribute('aria-expanded', 'false')
   })
 
   it('en el celular, el botón abre el menú y elegir una sección lo cierra, también dentro de Tablas Mant.', async () => {

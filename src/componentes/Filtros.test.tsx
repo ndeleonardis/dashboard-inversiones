@@ -78,6 +78,19 @@ describe('filtros de persona y cuenta', () => {
     expect(screen.getByRole('status')).toHaveTextContent('Esa cuenta ya no existe. Se ve todo.')
   })
 
+  it('después de avisar, elegir otro filtro saca de la dirección lo que ya no existe', async () => {
+    const usuario = abrir('/inversiones?persona=borrada')
+    await usuario.selectOptions(screen.getByLabelText('Cuenta'), 'c-beto')
+    expect(direccion()).toBe('/inversiones?cuenta=c-beto')
+    expect(screen.queryByRole('status')).not.toBeInTheDocument()
+  })
+
+  it('una cuenta que no es de la persona elegida se suelta, como al cambiar de persona (C130)', () => {
+    abrir('/inversiones?persona=ana&cuenta=c-beto')
+    expect(vale()).toBe('ana|')
+    expect(screen.getByLabelText('Cuenta')).toHaveValue('')
+  })
+
   it('con filtros, se pueden sacar todos de una vez', async () => {
     const usuario = abrir('/inversiones?persona=ana&cuenta=c-ana')
     await usuario.click(screen.getByRole('button', { name: 'Sacar los filtros' }))

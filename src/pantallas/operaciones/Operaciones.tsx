@@ -403,7 +403,7 @@ export function ListaDeOperaciones() {
               cambiar={cambiar}
               personas={personas}
               cuentas={cuentas}
-              otros={
+              otros={(cambiarDesdeLoQueVale) => (
                 <Filtro
                   etiqueta="Instrumento"
                   valor={pedido.instrumento}
@@ -411,9 +411,9 @@ export function ListaDeOperaciones() {
                   opciones={[...instrumentos]
                     .sort((a, b) => compararTextos(a.ticker, b.ticker))
                     .map((i) => ({ valor: i.id, texto: `${i.ticker} · ${NOMBRE_DE_MONEDA[i.moneda]}` }))}
-                  alCambiar={(instrumento) => cambiar({ instrumento })}
+                  alCambiar={(instrumento) => cambiarDesdeLoQueVale({ instrumento })}
                 />
-              }
+              )}
             >
               {(filtro) => {
                 const visibles = operaciones.filter(

@@ -3,7 +3,7 @@
 // con un botón. Desde 768 px queda siempre a la vista (C33). Pesaje, si la
 // copia lo prende, va al final y separado de lo financiero (C44). Las tablas
 // de mantenimiento van juntas en el desplegable "Tablas Mant." (C123, C124).
-import { useId, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { Link, NavLink, useLocation } from 'react-router'
 import { RUTAS } from '../rutas.ts'
 
@@ -57,6 +57,17 @@ export function Estructura({ alSalir, pesaje = false, children }: PropsEstructur
   const idMenu = useId()
   const idTablas = useId()
   const botonTablas = useRef<HTMLButtonElement>(null)
+  const grupoTablas = useRef<HTMLLIElement>(null)
+  // Abierto, un toque fuera del grupo lo cierra. El blur no alcanza: Safari no
+  // le da el foco a un botón al tocarlo (C126).
+  useEffect(() => {
+    if (!tablasAbiertas) return
+    const alTocar = (evento: PointerEvent) => {
+      if (!grupoTablas.current?.contains(evento.target as Node)) setTablasAbiertas(false)
+    }
+    document.addEventListener('pointerdown', alTocar)
+    return () => document.removeEventListener('pointerdown', alTocar)
+  }, [tablasAbiertas])
   const enUnaTabla = enLasTablas(pathname)
   const elegir = () => {
     setMenuAbierto(false)
@@ -93,6 +104,7 @@ export function Estructura({ alSalir, pesaje = false, children }: PropsEstructur
               </li>
             ))}
             <li
+              ref={grupoTablas}
               className="menu-grupo"
               // Se cierra con Escape, que devuelve el foco al botón, y cuando el foco sale del grupo (C126).
               onKeyDown={(evento) => {

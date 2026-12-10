@@ -38,7 +38,7 @@ export const rutaDeOperacionesFiltradas = (filtro: { persona?: string; cuenta?: 
 /** Inversiones ya filtrada por persona o por cuenta (C134, C138). */
 export const rutaDeInversiones = (filtro: { persona?: string; cuenta?: string }) =>
   `${RUTAS.inversiones}?${new URLSearchParams(filtro)}`
-export const rutaDePesaje =(id: string) => `${RUTAS.pesaje}/${id}`
+export const rutaDePesaje = (id: string) => `${RUTAS.pesaje}/${id}`
 export const rutaDeIntegranteDePesaje = (id: string) => `${RUTAS.pesajeIntegrantes}/${id}`
 /** La lista de pesajes de una sola persona o mascota, con su gráfico (C57, C58). */
 export const rutaDePesajesDe = (integranteId: string) => `${RUTAS.pesaje}?${new URLSearchParams({ quien: integranteId })}`

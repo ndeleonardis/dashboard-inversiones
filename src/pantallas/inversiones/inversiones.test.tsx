@@ -367,8 +367,13 @@ describe('el detalle de un instrumento', () => {
   const abrirDetalle = async (usuario: ReturnType<typeof abrirApp>['usuario']) => {
     const boton = await screen.findByRole('button', { name: 'Ver el detalle de CRM' })
     expect(boton).toHaveAttribute('aria-expanded', 'false')
+    // Cerrada, el detalle no está en la página: el botón no apunta a nada.
+    expect(boton).not.toHaveAttribute('aria-controls')
     await usuario.click(boton)
     expect(boton).toHaveAttribute('aria-expanded', 'true')
+    // Abierta, el detalle es un renglón que ocupa las siete columnas.
+    const detalle = document.getElementById(boton.getAttribute('aria-controls') ?? '')!
+    expect(within(detalle).getAllByRole('cell')[0]).toHaveAttribute('aria-colspan', '7')
     return boton
   }
 
