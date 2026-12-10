@@ -7,7 +7,7 @@ import { screen, within } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import { abrirApp, cargarEjemplo, TIPOS_DE_INSTRUMENTO } from '../../../tests/interfaz/abrir-app.tsx'
 import { crearRepositorioFalso } from '../../../tests/interfaz/repositorio-falso.ts'
-import type { FilaDeInversion, TotalDeInversiones } from '../../datos/repositorio.ts'
+import type { Fila, FilaDeInversion, TotalDeInversiones } from '../../datos/repositorio.ts'
 
 // Intl separa el símbolo del número con un espacio duro (U+00A0).
 const texto = (elemento: Element) => (elemento.textContent ?? '').replace(/ /g, ' ')
@@ -258,5 +258,185 @@ describe('filtros y vacíos (C130, C133, C134)', () => {
     expect(await screen.findByText(/Todavía no hay inversiones/)).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Nueva operación' })).toHaveAttribute('href', '/operaciones/nueva')
     expect(screen.queryByRole('table', { name: 'Totales' })).not.toBeInTheDocument()
+  })
+})
+
+// T6. El detalle de un instrumento: cada cuenta con su subtotal (C129), y
+// debajo sus compras y ventas de la tenencia actual (C141, C142).
+describe('el detalle de un instrumento', () => {
+  const SIN_VALOR = { valor: null, rendimiento: null, rendimiento_pct: null }
+
+  async function conDetalle({ conVenta = false, sinPrecio = false } = {}) {
+    const repositorio = crearRepositorioFalso({ tipo_instrumento: TIPOS_DE_INSTRUMENTO })
+    const ids = await crearEjemplo(repositorio)
+    const { ana, beto, cuenta, billetera, crm } = ids
+    const deBeto = await repositorio.crear('cuenta', { persona_id: beto.id, tipo_cuenta_id: billetera.id, entidad: 'Billetera Dos' })
+    const precio = sinPrecio ? SIN_VALOR : null
+    const posicion = (cuentaId: string, personaId: string, cantidad: number, costo: number, valor: number) => ({
+      cuenta_id: cuentaId,
+      persona_id: personaId,
+      instrumento_id: crm.id,
+      moneda: 'ARS' as const,
+      cantidad,
+      costo,
+      fecha_valor: sinPrecio ? null : '2026-12-08',
+      valor,
+      rendimiento: valor - costo,
+      rendimiento_pct: (valor - costo) / costo,
+      sin_codigo_cafci: false,
+      ...precio,
+    })
+    const operacion = (cuentaId: string, personaId: string, orden: number, resto: Record<string, unknown>) => ({
+      id: `op-${orden}`,
+      cuenta_id: cuentaId,
+      persona_id: personaId,
+      instrumento_id: crm.id,
+      orden,
+      moneda: 'ARS' as const,
+      comision: 0,
+      ...resto,
+    })
+    const compra = (cuentaId: string, personaId: string, orden: number, fecha: string, cantidad: number, precioUnitario: number, valor: number) =>
+      operacion(cuentaId, personaId, orden, {
+        tipo: 'COMPRA',
+        fecha,
+        cantidad,
+        precio_unitario: precioUnitario,
+        invertido: cantidad * precioUnitario,
+        valor,
+        rendimiento: valor - cantidad * precioUnitario,
+        rendimiento_pct: (valor - cantidad * precioUnitario) / (cantidad * precioUnitario),
+        ...precio,
+      })
+    const datos = {
+      posicion: [posicion(cuenta.id, ana.id, conVenta ? 7 : 15, conVenta ? 653.33 : 1400, conVenta ? 630 : 1350), posicion(deBeto.id, beto.id, 2, 180, 180)],
+      operacion_vigente: [
+        compra(cuenta.id, ana.id, 1, '2026-05-10', 10, 100, 900),
+        ...(conVenta
+          ? [operacion(cuenta.id, ana.id, 2, { tipo: 'VENTA', fecha: '2026-06-01', cantidad: 8, precio_unitario: 110, invertido: null, ...SIN_VALOR })]
+          : []),
+        compra(cuenta.id, ana.id, 3, '2026-06-12', 5, 80, 450),
+        compra(deBeto.id, beto.id, 4, '2026-07-01', 2, 90, 180),
+      ],
+    }
+    // El ejemplo se armó en un repositorio aparte: este lleva además lo que calcularía la base.
+    const conDatos = crearRepositorioFalso({
+      tipo_instrumento: TIPOS_DE_INSTRUMENTO,
+      persona: [ana, beto],
+      tipo_cuenta: [ids.banco, billetera],
+      cuenta: [cuenta, deBeto],
+      instrumento: [crm, ids.aapl, ids.fondo, ids.on],
+      posicion: datos.posicion,
+      // Una venta trae invertido en null, que el tipo de la vista no admite (C142).
+      operacion_vigente: datos.operacion_vigente as unknown as Fila<'operacion_vigente'>[],
+      inversiones: {
+        '|': [fila(crm.id, 'CEDEAR', 'ARS', { cantidad: conVenta ? 9 : 17, costo: 1580 })],
+        [`|${cuenta.id}`]: [fila(crm.id, 'CEDEAR', 'ARS')],
+      },
+    })
+    return { repositorio: conDatos, ...ids, deBeto }
+  }
+
+  const abrirDetalle = async (usuario: ReturnType<typeof abrirApp>['usuario']) => {
+    const boton = await screen.findByRole('button', { name: 'Ver el detalle de CRM' })
+    expect(boton).toHaveAttribute('aria-expanded', 'false')
+    await usuario.click(boton)
+    expect(boton).toHaveAttribute('aria-expanded', 'true')
+    return boton
+  }
+
+  const cuentaDelDetalle = (nombre: string) => screen.findByRole('region', { name: nombre })
+
+  it('C129. al abrir la fila se ve cada cuenta con su dueño, su subtotal y el enlace a sus operaciones, y se cierra', async () => {
+    const { repositorio, cuenta, crm } = await conDetalle()
+    const { usuario } = abrirApp('/inversiones', repositorio)
+    const boton = await abrirDetalle(usuario)
+
+    const deAna = await cuentaDelDetalle('Banco Uno · Caja de ahorro (de Ana)')
+    expect(await cuentaDelDetalle('Billetera Dos (de Beto)')).toBeInTheDocument()
+    const titulo = texto(within(deAna).getByRole('heading'))
+    expect(titulo).toContain('Banco Uno · Caja de ahorro (de Ana)')
+    const subtotal = texto(deAna.querySelector('.inversion-cuenta-subtotal')!)
+    expect(subtotal).toContain('15')
+    expect(subtotal).toContain('$ 1.400,00')
+    expect(subtotal).toContain('$ 1.350,00')
+    expect(subtotal).toContain('-$ 50,00')
+    expect(within(deAna).getByRole('link', { name: 'Ver las operaciones de CRM en Banco Uno · Caja de ahorro' })).toHaveAttribute(
+      'href',
+      `/operaciones?cuenta=${cuenta.id}&instrumento=${crm.id}`,
+    )
+
+    await usuario.click(boton)
+    expect(screen.queryByRole('region', { name: 'Billetera Dos (de Beto)' })).not.toBeInTheDocument()
+  })
+
+  it('C141. cada compra muestra fecha, cantidad, precio, invertido, valor y rendimiento, sin repetir el ticker', async () => {
+    const { repositorio } = await conDetalle()
+    const { usuario } = abrirApp('/inversiones', repositorio)
+    await abrirDetalle(usuario)
+
+    const deAna = await cuentaDelDetalle('Banco Uno · Caja de ahorro (de Ana)')
+    const compras = within(deAna).getAllByRole('listitem').map(texto)
+    expect(compras).toHaveLength(2)
+    expect(compras[0]).toContain('10/05/2026 · 10 a $ 100,00')
+    expect(compras[0]).toContain('Invertido $ 1.000,00')
+    expect(compras[0]).toContain('$ 900,00')
+    expect(compras[0]).toContain('-$ 100,00 (-10%)')
+    expect(compras[1]).toContain('12/06/2026 · 5 a $ 80,00')
+    expect(compras[1]).toContain('+$ 50,00 (+12,5%)')
+    expect(compras.join(' ')).not.toContain('CRM')
+    // Sin ventas, las compras suman la tenencia y no hace falta la nota.
+    expect(within(deAna).queryByText(/no suman la tenencia/)).not.toBeInTheDocument()
+  })
+
+  it('C142. una venta va en su lugar, marcada, sin valor ni rendimiento, y con la nota de por qué no suman', async () => {
+    const { repositorio } = await conDetalle({ conVenta: true })
+    const { usuario } = abrirApp('/inversiones', repositorio)
+    await abrirDetalle(usuario)
+
+    const deAna = await cuentaDelDetalle('Banco Uno · Caja de ahorro (de Ana)')
+    const operaciones = within(deAna).getAllByRole('listitem').map(texto)
+    expect(operaciones).toHaveLength(3)
+    expect(operaciones[1]).toBe('Venta · 01/06/2026 · 8 a $ 110,00')
+    expect(operaciones[2]).toContain('12/06/2026 · 5 a $ 80,00')
+    expect(
+      within(deAna).getByText('Las compras no suman la tenencia porque hubo ventas. La fila de arriba usa el precio promedio.'),
+    ).toBeInTheDocument()
+    // La otra cuenta no vendió: no lleva la nota.
+    const deBeto = await cuentaDelDetalle('Billetera Dos (de Beto)')
+    expect(within(deBeto).queryByText(/no suman la tenencia/)).not.toBeInTheDocument()
+  })
+
+  it('C37. sin precio, cada compra dice "Sin precio" y no tiene rendimiento', async () => {
+    const { repositorio } = await conDetalle({ sinPrecio: true })
+    const { usuario } = abrirApp('/inversiones', repositorio)
+    await abrirDetalle(usuario)
+
+    const deAna = await cuentaDelDetalle('Banco Uno · Caja de ahorro (de Ana)')
+    const [primera] = within(deAna).getAllByRole('listitem').map(texto)
+    expect(primera).toContain('Invertido $ 1.000,00')
+    expect(primera).toContain('Sin precio')
+    expect(primera).not.toContain('%')
+  })
+
+  it('C130. con el filtro de cuenta, el detalle muestra solo esa cuenta', async () => {
+    const { repositorio, cuenta } = await conDetalle()
+    const { usuario } = abrirApp(`/inversiones?cuenta=${cuenta.id}`, repositorio)
+    await abrirDetalle(usuario)
+
+    expect(await cuentaDelDetalle('Banco Uno · Caja de ahorro (de Ana)')).toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: 'Billetera Dos (de Beto)' })).not.toBeInTheDocument()
+  })
+
+  it('C130. con el filtro de persona, el detalle muestra solo sus cuentas', async () => {
+    const { repositorio, beto, crm } = await conDetalle()
+    const conPersona = repositorio as ReturnType<typeof crearRepositorioFalso>
+    const inversiones = conPersona.inversiones.bind(conPersona)
+    conPersona.inversiones = async (filtro) => (filtro.persona === beto.id ? [fila(crm.id, 'CEDEAR', 'ARS')] : inversiones(filtro))
+    const { usuario } = abrirApp(`/inversiones?persona=${beto.id}`, repositorio)
+    await abrirDetalle(usuario)
+
+    expect(await cuentaDelDetalle('Billetera Dos (de Beto)')).toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: 'Banco Uno · Caja de ahorro (de Ana)' })).not.toBeInTheDocument()
   })
 })

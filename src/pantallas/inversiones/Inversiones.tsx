@@ -7,7 +7,7 @@
 // Cada grupo es una tabla con roles ARIA sobre elementos comunes, así la misma
 // estructura se ve como tabla en la notebook y como tarjeta en el celular
 // (C144): el CSS decide.
-import { useId } from 'react'
+import { useId, useState } from 'react'
 import { Link } from 'react-router'
 import { Carga } from '../../componentes/Carga.tsx'
 import { Encabezado } from '../../componentes/Encabezado.tsx'
@@ -21,6 +21,7 @@ import { formatearCantidad, formatearPrecioDeInversion } from '../../dominio/for
 import { NOMBRE_DE_MONEDA } from '../../dominio/moneda.ts'
 import { compararTextos, nombreDeCuenta } from '../../dominio/nombres.ts'
 import { RUTAS, rutaDeInstrumento } from '../../rutas.ts'
+import { DetalleDeInversion } from './DetalleDeInversion.tsx'
 
 const CAMPOS_DE_FILTRO = ['persona', 'cuenta'] as const
 
@@ -85,7 +86,13 @@ function ListaDeInversiones({ filtro, personas, cuentas, instrumentos, tipos }: 
           <div className="detalle">
             {totales.length > 0 && <Totales totales={totales} />}
             {grupos.map(({ tipo, filas: delTipo }) => (
-              <GrupoDeInversiones key={tipo.codigo} tipo={tipo} filas={delTipo} instrumentoDe={instrumentoDe} />
+              <GrupoDeInversiones
+                key={tipo.codigo}
+                tipo={tipo}
+                filas={delTipo}
+                instrumentoDe={instrumentoDe}
+                contexto={{ filtro, cuentas, personas }}
+              />
             ))}
           </div>
         )
@@ -155,10 +162,14 @@ type PropsGrupo = {
   tipo: Fila<'tipo_instrumento'>
   filas: FilaDeInversion[]
   instrumentoDe: (fila: FilaDeInversion) => Fila<'instrumento'> | undefined
+  contexto: Contexto
 }
 
+/** Lo que necesita el detalle de cada fila: los filtros que valen y los nombres de cuentas y personas. */
+type Contexto = { filtro: Filtro; cuentas: Fila<'cuenta'>[]; personas: Fila<'persona'>[] }
+
 /** Un tipo de instrumento, con su título y sus columnas (C128, C140). */
-function GrupoDeInversiones({ tipo, filas, instrumentoDe }: PropsGrupo) {
+function GrupoDeInversiones({ tipo, filas, instrumentoDe, contexto }: PropsGrupo) {
   const columnas = columnasDe(tipo.codigo)
   const encabezados = [columnas.instrumento, columnas.cantidad, columnas.promedio, 'Invertido', columnas.actual, 'Valor actual', 'Rendimiento']
   return (
@@ -176,7 +187,13 @@ function GrupoDeInversiones({ tipo, filas, instrumentoDe }: PropsGrupo) {
         </div>
         <div role="rowgroup">
           {filas.map((fila) => (
-            <FilaDeInstrumento key={fila.instrumento_id} fila={fila} instrumento={instrumentoDe(fila)} columnas={columnas} />
+            <FilaDeInstrumento
+              key={fila.instrumento_id}
+              fila={fila}
+              instrumento={instrumentoDe(fila)}
+              columnas={columnas}
+              contexto={contexto}
+            />
           ))}
         </div>
       </div>
@@ -184,52 +201,78 @@ function GrupoDeInversiones({ tipo, filas, instrumentoDe }: PropsGrupo) {
   )
 }
 
-type PropsFila = { fila: FilaDeInversion; instrumento: Fila<'instrumento'> | undefined; columnas: Columnas }
+type PropsFila = {
+  fila: FilaDeInversion
+  instrumento: Fila<'instrumento'> | undefined
+  columnas: Columnas
+  contexto: Contexto
+}
 
 /**
- * Un instrumento sumado entre cuentas (C127, C139). Las celdas que la tarjeta
- * del celular muestra recién al abrirla llevan inversion-secundario (C144), y
- * cada celda dice su columna en data-etiqueta, para la tarjeta.
+ * Un instrumento sumado entre cuentas (C127, C139). Al tocarlo se abre debajo
+ * su detalle por cuenta (C129). Las celdas que la tarjeta del celular muestra
+ * recién al abrirla llevan inversion-secundario (C144), y cada celda dice su
+ * columna en data-etiqueta, para la tarjeta.
  */
-function FilaDeInstrumento({ fila, instrumento, columnas }: PropsFila) {
+function FilaDeInstrumento({ fila, instrumento, columnas, contexto }: PropsFila) {
+  const [abierta, setAbierta] = useState(false)
+  const idDetalle = useId()
   const precio = (valor: number) => formatearPrecioDeInversion(valor, fila.moneda, fila.tipo)
   return (
-    <div role="row" className="inversion-fila">
-      <span role="cell" className="inversion-celda inversion-instrumento">
-        <span className="inversion-ticker">{instrumento?.ticker}</span>
-        <span className="tabla-detalle">{instrumento?.nombre}</span>
-      </span>
-      <span role="cell" className="inversion-celda inversion-secundario numero" data-etiqueta={columnas.cantidad}>
-        {formatearCantidad(fila.cantidad)}
-      </span>
-      <span role="cell" className="inversion-celda inversion-secundario numero" data-etiqueta={columnas.promedio}>
-        <span className="monto">{precio(fila.precio_promedio)}</span>
-      </span>
-      <span role="cell" className="inversion-celda numero" data-etiqueta="Invertido">
-        <Monto valor={fila.costo} moneda={fila.moneda} />
-      </span>
-      <span role="cell" className="inversion-celda inversion-secundario numero" data-etiqueta={columnas.actual}>
-        {fila.precio_actual === null ? (
-          <span className="sin-precio">Sin precio</span>
-        ) : (
-          <span className="valor-actual">
-            <span className="monto">{precio(fila.precio_actual)}</span>
-            {fila.fecha_valor !== null && <FechaDelValor fecha={fila.fecha_valor} prefijo="al" />}
-          </span>
-        )}
-      </span>
-      <span role="cell" className="inversion-celda numero" data-etiqueta="Valor actual">
-        <ValorActual valor={fila.valor} moneda={fila.moneda} fecha={null} />
-        {/* Sin código no hay de dónde traer el valor del fondo (C39). */}
-        {fila.sin_codigo_cafci && (
-          <Link to={rutaDeInstrumento(fila.instrumento_id)} className="tabla-detalle">
-            Falta el código CAFCI
-          </Link>
-        )}
-      </span>
-      <span role="cell" className="inversion-celda numero" data-etiqueta="Rendimiento">
-        <Rendimiento monto={fila.rendimiento} fraccion={fila.rendimiento_pct} moneda={fila.moneda} />
-      </span>
-    </div>
+    <>
+      <div role="row" className="inversion-fila" data-abierta={abierta}>
+        <span role="cell" className="inversion-celda inversion-instrumento">
+          <button
+            type="button"
+            className="inversion-abrir"
+            aria-expanded={abierta}
+            aria-controls={idDetalle}
+            aria-label={`Ver el detalle de ${instrumento?.ticker ?? ''}`}
+            onClick={() => setAbierta((antes) => !antes)}
+          >
+            <span className="inversion-ticker">{instrumento?.ticker}</span>
+            <span className="tabla-detalle">{instrumento?.nombre}</span>
+          </button>
+        </span>
+        <span role="cell" className="inversion-celda inversion-secundario numero" data-etiqueta={columnas.cantidad}>
+          {formatearCantidad(fila.cantidad)}
+        </span>
+        <span role="cell" className="inversion-celda inversion-secundario numero" data-etiqueta={columnas.promedio}>
+          <span className="monto">{precio(fila.precio_promedio)}</span>
+        </span>
+        <span role="cell" className="inversion-celda numero" data-etiqueta="Invertido">
+          <Monto valor={fila.costo} moneda={fila.moneda} />
+        </span>
+        <span role="cell" className="inversion-celda inversion-secundario numero" data-etiqueta={columnas.actual}>
+          {fila.precio_actual === null ? (
+            <span className="sin-precio">Sin precio</span>
+          ) : (
+            <span className="valor-actual">
+              <span className="monto">{precio(fila.precio_actual)}</span>
+              {fila.fecha_valor !== null && <FechaDelValor fecha={fila.fecha_valor} prefijo="al" />}
+            </span>
+          )}
+        </span>
+        <span role="cell" className="inversion-celda numero" data-etiqueta="Valor actual">
+          <ValorActual valor={fila.valor} moneda={fila.moneda} fecha={null} />
+          {/* Sin código no hay de dónde traer el valor del fondo (C39). */}
+          {fila.sin_codigo_cafci && (
+            <Link to={rutaDeInstrumento(fila.instrumento_id)} className="tabla-detalle">
+              Falta el código CAFCI
+            </Link>
+          )}
+        </span>
+        <span role="cell" className="inversion-celda numero" data-etiqueta="Rendimiento">
+          <Rendimiento monto={fila.rendimiento} fraccion={fila.rendimiento_pct} moneda={fila.moneda} />
+        </span>
+      </div>
+      {abierta && instrumento && (
+        <div role="row" id={idDetalle} className="inversion-detalle">
+          <div role="cell" className="inversion-detalle-celda">
+            <DetalleDeInversion instrumento={instrumento} {...contexto} />
+          </div>
+        </div>
+      )}
+    </>
   )
 }
