@@ -41,6 +41,8 @@ from (values
   ('Broker Ejemplo', 'EJM', 'ARS', 'VENTA', -20, 5, 21000, 90),
   ('Broker Ejemplo', 'DEMO', 'ARS', 'COMPRA', -40, 100, 1200, 0),
   ('Broker Ejemplo', 'FCIEJ', 'ARS', 'COMPRA', -30, 5000, 12.5, 0),
+  -- El mismo fondo en otra cuenta, para ver en Inversiones una fila sumada con dos cuentas.
+  ('Banco Ejemplo', 'FCIEJ', 'ARS', 'COMPRA', -15, 2000, 13, 0),
   ('Broker Ejemplo', 'EJMD', 'USD', 'COMPRA', -60, 20, 15, 1),
   ('Broker del Exterior Ejemplo', 'ETFEJ', 'USD', 'COMPRA', -70, 3, 520, 0),
   ('Broker del Exterior Ejemplo', 'ONEJD', 'USD', 'COMPRA', -45, 1000, 98.5, 2),

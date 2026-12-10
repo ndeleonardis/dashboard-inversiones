@@ -67,6 +67,14 @@ erDiagram
 - `instrumentos_a_cotizar()` suma `ultima_fecha`, la fecha del último valor guardado de cada instrumento, que el flujo usa para saber a cuáles les falta el histórico.
 - **Evolución del total invertido (por persona o del grupo).** Todavía no existe, porque los demás instrumentos no tienen histórico. Cuando lo tengan, se arma con las mismas piezas: valor y costo a una fecha, por cuenta. Nada de lo de arriba lo impide.
 
+### Inversiones
+
+> Cambio `docs/changes/2026-12-09-menu-e-inversiones/`. Todo lee con los permisos de quien pregunta (`security invoker`), así que el RLS sigue valiendo.
+
+- `inversiones(persona, cuenta)` devuelve una fila por instrumento con lo que hay en las cuentas filtradas: cantidad, costo (la suma de los costos de cada cuenta, cada uno con precio promedio), precio promedio, precio actual, fecha del valor, valor y rendimiento. Con cuenta vale la cuenta, si no la persona, y sin ninguna, todo. Los precios van en la unidad que se muestra: por cuotaparte en un FCI y cada 100 de valor nominal en una ON. Sin precio, el precio actual, el valor y el rendimiento vienen vacíos, nunca en cero.
+- `totales_de_inversiones(persona, cuenta)` devuelve una fila por moneda con algo invertido, con los mismos filtros. Con algún instrumento sin precio, el valor es parcial, dice cuántos faltan y no hay rendimiento, igual que `invertido_grupo`.
+- `operacion_vigente` (vista) tiene cada operación de la tenencia actual de cada cuenta e instrumento: las que vienen después de la última vez que la cuenta quedó en cero. Una compra trae lo invertido (con la comisión), su valor con el último precio y su rendimiento. Una venta los trae vacíos, porque el costo sigue el precio promedio y una venta no sale de una compra en particular.
+
 ### Pesaje, aparte de lo financiero
 
 Pesaje es un módulo opcional (`docs/changes/2026-11-03-pesaje/`). Sus tablas no se relacionan con ninguna financiera: quienes se pesan no son personas del grupo, así una mascota nunca aparece en cuentas, gastos ni ingresos.

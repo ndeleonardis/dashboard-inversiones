@@ -341,6 +341,18 @@ Arriba de la grilla de Gastos, una tarjeta muestra en qué se fue la plata del m
 
 En la posición de una cuenta, cada FCI con código CAFCI tiene un botón de texto, "Ver evolución", debajo de su nombre. Al tocarlo se abre, debajo de la fila, una tarjeta con dos líneas día por día, en la moneda del fondo: el valor de la tenencia, en la tinta de la marca (`--color-surface-active`) y continua, y lo invertido, en `--color-text-secondary` y punteado. Se distinguen por el trazo y no solo por el color, y una leyenda con palabras los nombra. Comparten escala, porque la distancia entre las dos es el rendimiento, y esa escala va del mínimo al máximo de las dos. El eje horizontal respeta el tiempo: un fin de semana sin valor deja su hueco y nunca se dibuja como cero. Arriba, una lectura con el valor, lo invertido y la fecha del día elegido, que sigue al puntero o al foco. Los montos del eje van cortos ("$ 2,3 M") y siempre con su moneda. Debajo, el rinde del fondo en los últimos 30 días y desde que hay datos, cada uno con su signo y la fecha desde la que se mide, en verde si sube y en rojo si baja. Se llama "rinde del fondo" para no confundirlo con el rendimiento de la posición. Con menos de dos días con valor no hay gráfico: dice "El gráfico aparece cuando haya dos días con valor".
 
+### Inversiones
+
+> Agregado el 2026-12-10.
+
+Inversiones agrupa los instrumentos por tipo, cada grupo en una tarjeta con su título. En el celular cada instrumento es un bloque dentro de la tarjeta: arriba el ticker en negrita con el nombre debajo en `--color-text-secondary`, y abajo tres cifras en columnas (invertido, valor actual y rendimiento), cada una con su etiqueta chica arriba. Un chevron a la derecha del ticker abre el instrumento, y recién ahí aparecen la cantidad, el precio promedio y el precio actual con su fecha. Desde 768 px es una tabla de siete columnas, con las cifras a la derecha y tabulares, y los encabezados nombran las columnas según el tipo (cuotapartes y VCP en los FCI, precio cada 100 VN en las ON). Al abrir un instrumento aparece debajo cada cuenta en un bloque de `--color-surface-card-subtle` con radio `--radius-md`: el nombre de la cuenta y su dueño, el subtotal en un renglón y cada compra en dos renglones (fecha, cantidad y precio; después invertido → valor y rendimiento). Una venta va en `--color-text-secondary` con "Venta" en semibold, sin valor ni rendimiento. Arriba de los grupos, una tarjeta de totales con un renglón por moneda.
+
+### Menú con Tablas Mant.
+
+> Agregado el 2026-12-10.
+
+Cuentas, Instrumentos, Categorías y Personas van dentro de "Tablas Mant.", un botón del menú con un chevron que gira al abrirse. En el celular las cuatro entradas aparecen debajo, con sangría. Desde 768 px flotan en una tarjeta rosa con `--shadow-dock`, alineada a la derecha del botón. Estando en una de esas pantallas, el botón lleva un borde fino en la tinta de la marca, para que se vea en qué sección se está.
+
 ### Pantallas grandes
 
 > Agregado el 2026-10-26. La guía de arriba es solo para celular, y LemonHouse también se usa desde la notebook.

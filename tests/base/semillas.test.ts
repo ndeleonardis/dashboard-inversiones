@@ -54,6 +54,25 @@ describe('semillas de ejemplo (C28)', () => {
     expect(Number(ultimo?.valor)).toBe(13250.75)
   })
 
+  it('dejan un instrumento en dos cuentas y uno con ventas, para ver el detalle de Inversiones (menú e Inversiones T10)', async () => {
+    const enDosCuentas = await base.admin.consultar<{ ticker: string }>(
+      `select i.ticker from posicion p join instrumento i on i.id = p.instrumento_id
+       group by i.ticker having count(*) > 1`,
+    )
+    expect(enDosCuentas.length).toBeGreaterThan(0)
+    const [sumada] = await base.admin.consultar<{ cantidad: string }>(
+      `select x.cantidad::text from public.inversiones() x join instrumento i on i.id = x.instrumento_id where i.ticker = $1`,
+      [enDosCuentas[0]!.ticker],
+    )
+    const [porCuenta] = await base.admin.consultar<{ cantidad: string }>(
+      `select sum(p.cantidad)::text as cantidad from posicion p join instrumento i on i.id = p.instrumento_id where i.ticker = $1`,
+      [enDosCuentas[0]!.ticker],
+    )
+    expect(Number(sumada?.cantidad)).toBe(Number(porCuenta?.cantidad))
+    const ventas = await base.admin.consultar(`select 1 from operacion_vigente where tipo = 'VENTA'`)
+    expect(ventas.length).toBeGreaterThan(0)
+  })
+
   it('dejan quienes se pesan con cada objetivo, uno desactivado y una semana en la que falta alguien (pesaje T4)', async () => {
     const objetivos = await base.admin.consultar<{ objetivo: string }>('select distinct objetivo from pesaje_integrante order by 1')
     expect(objetivos.map((f) => f.objetivo)).toEqual(['bajar', 'ninguno', 'subir'])
