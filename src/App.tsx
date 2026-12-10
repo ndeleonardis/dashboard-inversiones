@@ -10,6 +10,7 @@ import { ProveedorDeRepositorio } from './datos/contexto.tsx'
 import type { Repositorio } from './datos/repositorio.ts'
 import { EditarCategoria, ListaDeCategorias, NuevaCategoria } from './pantallas/categorias/Categorias.tsx'
 import { DetalleDeCuenta, ListaDeCuentas, NuevaCuenta } from './pantallas/cuentas/Cuentas.tsx'
+import { Inversiones } from './pantallas/inversiones/Inversiones.tsx'
 import { Entrar } from './pantallas/Entrar.tsx'
 import { EditarGasto, ListaDeGastos, NuevoGasto } from './pantallas/gastos/Gastos.tsx'
 import { EditarIngreso, ListaDeIngresos, NuevoIngreso } from './pantallas/ingresos/Ingresos.tsx'
@@ -64,6 +65,7 @@ export default function App({ autenticacion, repositorio, avisoInicial = null, p
                   <Route path={RUTAS.personas} element={<ListaDePersonas />} />
                   <Route path={RUTAS.personaNueva} element={<NuevaPersona />} />
                   <Route path={`${RUTAS.personas}/:id`} element={<EditarPersona />} />
+                  <Route path={RUTAS.inversiones} element={<Inversiones />} />
                   <Route path={RUTAS.cuentas} element={<ListaDeCuentas />} />
                   <Route path={RUTAS.cuentaNueva} element={<NuevaCuenta />} />
                   <Route path={`${RUTAS.cuentas}/:id`} element={<DetalleDeCuenta />} />

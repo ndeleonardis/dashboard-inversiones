@@ -29,6 +29,30 @@ export function formatearPrecio(valor: Numero, moneda: Moneda): string {
   return formatosDePrecio[moneda].format(comoNumero(valor))
 }
 
+const formatoDePrecioFijo = (moneda: Moneda, decimales: number) =>
+  new Intl.NumberFormat('es-AR', {
+    style: 'currency',
+    currency: moneda,
+    minimumFractionDigits: decimales,
+    maximumFractionDigits: decimales,
+  })
+const formatosDePrecioDeInversion = {
+  centavos: { ARS: formatoDePrecioFijo('ARS', 2), USD: formatoDePrecioFijo('USD', 2) },
+  cuotaparte: { ARS: formatoDePrecioFijo('ARS', 4), USD: formatoDePrecioFijo('USD', 4) },
+} satisfies Record<string, Record<Moneda, Intl.NumberFormat>>
+
+/**
+ * Un precio de Inversiones (C139, C140). El promedio es una división, así que
+ * no se muestran todos sus decimales: centavos, salvo el valor de una
+ * cuotaparte de un FCI, que se lee con 4 ("US$ 1,0900"). Un precio de menos
+ * de una unidad (una cripto chica) se muestra entero, para no leerse como cero.
+ */
+export function formatearPrecioDeInversion(valor: Numero, moneda: Moneda, tipo: string): string {
+  if (tipo === 'FCI') return formatosDePrecioDeInversion.cuotaparte[moneda].format(comoNumero(valor))
+  if (Math.abs(Number(valor)) < 1) return formatearPrecio(valor, moneda)
+  return formatosDePrecioDeInversion.centavos[moneda].format(comoNumero(valor))
+}
+
 const formatosDeVariacion: Record<Moneda, Intl.NumberFormat> = {
   ARS: new Intl.NumberFormat('es-AR', { style: 'currency', currency: 'ARS', minimumFractionDigits: 2, signDisplay: 'exceptZero' }),
   USD: new Intl.NumberFormat('es-AR', { style: 'currency', currency: 'USD', minimumFractionDigits: 2, signDisplay: 'exceptZero' }),

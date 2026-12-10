@@ -16,17 +16,25 @@ type PropsValorActual = {
   reloj?: Date
 }
 
+/**
+ * "Valor al 02/11", o "al 02/11" junto a un precio (C34). Un valor de otro año
+ * lleva el año, así un fondo que dejó de publicar no parece de ayer. Uno de
+ * más de 7 días se marca como desactualizado (C38).
+ */
+export function FechaDelValor({ fecha, prefijo, reloj }: { fecha: string; prefijo: string; reloj?: Date | undefined }) {
+  return (
+    <span className="valor-fecha">
+      {prefijo} {fecha.slice(0, 4) === hoy(reloj).slice(0, 4) ? formatearDiaYMes(fecha) : formatearFecha(fecha)}
+      {estaDesactualizado(fecha, reloj) && <span className="valor-desactualizado"> · desactualizado</span>}
+    </span>
+  )
+}
+
 export function ValorActual({ valor, moneda, fecha, sinPrecio = 0, reloj }: PropsValorActual) {
   return (
     <span className="valor-actual">
       {valor === null ? <span className="sin-precio">Sin precio</span> : <Monto valor={valor} moneda={moneda} />}
-      {valor !== null && fecha !== null && (
-        <span className="valor-fecha">
-          {/* Un valor de otro año lleva el año, así un fondo que dejó de publicar no parece de ayer. */}
-          Valor al {fecha.slice(0, 4) === hoy(reloj).slice(0, 4) ? formatearDiaYMes(fecha) : formatearFecha(fecha)}
-          {estaDesactualizado(fecha, reloj) && <span className="valor-desactualizado"> · desactualizado</span>}
-        </span>
-      )}
+      {valor !== null && fecha !== null && <FechaDelValor fecha={fecha} prefijo="Valor al" reloj={reloj} />}
       {sinPrecio > 0 && (
         <span className="valor-parcial">
           Parcial: {sinPrecio} {sinPrecio === 1 ? 'instrumento' : 'instrumentos'} sin precio

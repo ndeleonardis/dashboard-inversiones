@@ -9,6 +9,7 @@ import {
   formatearParte,
   formatearPorcentaje,
   formatearPrecio,
+  formatearPrecioDeInversion,
   formatearVariacion,
 } from './formato.ts'
 import { MONEDAS } from './moneda.ts'
@@ -48,6 +49,22 @@ describe('precios unitarios', () => {
   it('con menos de 2 decimales salen como un monto', () => {
     expect(sinEspacioDuro(formatearPrecio('1500', 'ARS'))).toBe('$ 1.500,00')
     expect(sinEspacioDuro(formatearPrecio('102.5', 'USD'))).toBe('US$ 102,50')
+  })
+})
+
+describe('precios de Inversiones (C139, C140)', () => {
+  it('un precio promedio sale con centavos, no con todos los decimales de la división', () => {
+    expect(sinEspacioDuro(formatearPrecioDeInversion('93.3333333333333333', 'ARS', 'CEDEAR'))).toBe('$ 93,33')
+    expect(sinEspacioDuro(formatearPrecioDeInversion('102.5', 'USD', 'ON'))).toBe('US$ 102,50')
+  })
+
+  it('el valor de una cuotaparte sale con 4 decimales, que es como se lee', () => {
+    expect(sinEspacioDuro(formatearPrecioDeInversion('1.09', 'USD', 'FCI'))).toBe('US$ 1,0900')
+    expect(sinEspacioDuro(formatearPrecioDeInversion('1.10204', 'USD', 'FCI'))).toBe('US$ 1,1020')
+  })
+
+  it('un precio de menos de una unidad no se redondea a cero', () => {
+    expect(sinEspacioDuro(formatearPrecioDeInversion('0.00012345', 'USD', 'CRIPTO'))).toBe('US$ 0,00012345')
   })
 })
 
