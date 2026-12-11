@@ -4,7 +4,9 @@ import {
   abrirApp,
   cargarEjemplo,
   irALaTabla,
+  MERCADOS,
   TIPOS_DE_INSTRUMENTO,
+  TIPOS_DE_MERCADO,
   TIPOS_DE_OPERACION,
 } from '../../../tests/interfaz/abrir-app.tsx'
 import { crearRepositorioFalso } from '../../../tests/interfaz/repositorio-falso.ts'
@@ -903,6 +905,95 @@ describe('operaciones', () => {
 
     expect(await screen.findByLabelText('Cantidad')).toHaveValue('10')
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+})
+
+describe('el mercado de un activo nuevo (cambio precio de USA y cripto)', () => {
+  async function abrirNueva() {
+    const repositorio = crearRepositorioFalso({
+      tipo_instrumento: TIPOS_DE_INSTRUMENTO,
+      tipo_operacion: TIPOS_DE_OPERACION,
+      mercado: MERCADOS,
+      tipo_mercado: TIPOS_DE_MERCADO,
+    })
+    const ejemplo = await cargarEjemplo(repositorio)
+    const { usuario } = abrirApp('/operaciones/nueva', repositorio)
+    const elegirTipo = async (tipo: string) => usuario.selectOptions(await screen.findByLabelText('Tipo de activo'), tipo)
+    const cargar = async (ticker: string) => {
+      await usuario.type(screen.getByLabelText('Ticker'), ticker)
+      await usuario.type(screen.getByLabelText('Nombre'), 'Ejemplo')
+      await completar(usuario, { cantidad: '2', precio: '250' })
+      await usuario.click(guardar())
+    }
+    return { repositorio, usuario, elegirTipo, cargar, ...ejemplo }
+  }
+  const mercado = () => screen.getByLabelText('Mercado') as HTMLSelectElement
+  const moneda = () => screen.getByLabelText('Moneda') as HTMLSelectElement
+  const guardado = async (repositorio: Repositorio, ticker: string) => {
+    await screen.findByRole('link', { name: new RegExp(`^Compra · ${ticker}`) })
+    return (await repositorio.listar('instrumento')).find((i) => i.ticker === ticker)
+  }
+
+  it('una acción nueva pide el mercado, que arranca en Argentina, y un ETF arranca en USA (C161)', async () => {
+    const { elegirTipo } = await abrirNueva()
+    await elegirTipo('ACCION')
+    expect(mercado().value).toBe('ARG')
+    expect(within(mercado()).getAllByRole('option').map((o) => o.textContent)).toEqual(['Elegí el mercado', 'Argentina', 'USA'])
+    await elegirTipo('ETF')
+    expect(mercado().value).toBe('USA')
+  })
+
+  it.each(['CEDEAR', 'ON', 'FCI', 'CRIPTO'])('un %s nuevo no pregunta el mercado (C162)', async (tipo) => {
+    const { elegirTipo } = await abrirNueva()
+    await elegirTipo(tipo)
+    expect(screen.getByLabelText('Ticker')).toBeInTheDocument()
+    expect(screen.queryByLabelText('Mercado')).not.toBeInTheDocument()
+  })
+
+  it('con USA la moneda queda en dólares y no se puede cambiar, y se guarda en USA y en USD (C161, regla 2)', async () => {
+    const { usuario, elegirTipo, cargar, repositorio } = await abrirNueva()
+    await elegirTipo('ACCION')
+    await usuario.selectOptions(moneda(), 'ARS')
+    await usuario.selectOptions(mercado(), 'USA')
+    expect(moneda().value).toBe('USD')
+    expect(moneda()).toBeDisabled()
+    // Volver a Argentina habilita la moneda sin borrar lo elegido.
+    await usuario.selectOptions(mercado(), 'ARG')
+    expect(moneda()).toBeEnabled()
+    expect(moneda().value).toBe('USD')
+    await usuario.selectOptions(mercado(), 'USA')
+    await cargar('CRM')
+    expect(await guardado(repositorio, 'CRM')).toMatchObject({ tipo: 'ACCION', mercado: 'USA', moneda: 'USD' })
+  })
+
+  it('una cripto nueva queda en dólares y no se puede cambiar, y se guarda en Cripto y en USD (C162, regla 2)', async () => {
+    const { elegirTipo, cargar, repositorio } = await abrirNueva()
+    await elegirTipo('CRIPTO')
+    expect(moneda().value).toBe('USD')
+    expect(moneda()).toBeDisabled()
+    await cargar('BTC')
+    expect(await guardado(repositorio, 'BTC')).toMatchObject({ tipo: 'CRIPTO', mercado: 'CRIPTO', moneda: 'USD' })
+  })
+
+  it('una acción argentina se guarda en Argentina, con la moneda elegida', async () => {
+    const { usuario, elegirTipo, cargar, repositorio } = await abrirNueva()
+    await elegirTipo('ACCION')
+    await usuario.selectOptions(moneda(), 'ARS')
+    await cargar('GGAL')
+    expect(await guardado(repositorio, 'GGAL')).toMatchObject({ mercado: 'ARG', moneda: 'ARS' })
+  })
+
+  it('un error de la base sobre el mercado marca el campo (C163)', async () => {
+    const { repositorio, usuario, elegirTipo, cargar } = await abrirNueva()
+    vi.spyOn(repositorio, 'guardarOperacionConInstrumento').mockRejectedValueOnce({
+      code: '23503',
+      message: 'insert or update on table "instrumento" violates foreign key constraint "instrumento_tipo_mercado_fk"',
+    })
+    await elegirTipo('ACCION')
+    await usuario.selectOptions(moneda(), 'USD')
+    await cargar('CRM')
+    expect(await screen.findByText('Ese mercado no corresponde a este tipo de instrumento')).toBeInTheDocument()
+    expect(mercado()).toHaveAttribute('aria-invalid', 'true')
   })
 })
 

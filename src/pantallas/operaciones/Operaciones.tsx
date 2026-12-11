@@ -29,7 +29,14 @@ import { MONEDAS, NOMBRE_DE_MONEDA, type Moneda } from '../../dominio/moneda.ts'
 import { compararTextos, nombreDeCuentaConDueno, porNombre } from '../../dominio/nombres.ts'
 import { leerNumero, type NumeroLeido, type ReglasDeNumero } from '../../dominio/numeros.ts'
 import { RUTAS, rutaDeOperacion } from '../../rutas.ts'
-import { ACTIVO_VACIO, CamposDelActivo, datosDeActivo, validarActivo } from '../instrumentos/campos.tsx'
+import {
+  ACTIVO_VACIO,
+  CamposDelActivo,
+  datosDeActivo,
+  inicioDelMercado,
+  mercadosDelTipo,
+  validarActivo,
+} from '../instrumentos/campos.tsx'
 import { confirmarFecha } from '../movimientos.tsx'
 
 // Los códigos fijos de tipo_operacion. La posición de la base los usa.
@@ -44,6 +51,8 @@ const CATALOGOS = {
   instrumentos: 'instrumento',
   tiposDeInstrumento: 'tipo_instrumento',
   tiposDeOperacion: 'tipo_operacion',
+  mercados: 'mercado',
+  tiposDeMercado: 'tipo_mercado',
 } as const
 
 type Catalogos = {
@@ -52,6 +61,8 @@ type Catalogos = {
   instrumentos: Fila<'instrumento'>[]
   tiposDeInstrumento: Fila<'tipo_instrumento'>[]
   tiposDeOperacion: Fila<'tipo_operacion'>[]
+  mercados: Fila<'mercado'>[]
+  tiposDeMercado: Fila<'tipo_mercado'>[]
 }
 
 type ValoresDeOperacion = {
@@ -247,6 +258,8 @@ function CamposDeOperacion({
   instrumentos,
   tiposDeInstrumento,
   tiposDeOperacion,
+  mercados,
+  tiposDeMercado,
   admiteNuevo = false,
 }: PropsCampos) {
   const { valores, cambiar } = useFormulario()
@@ -299,8 +312,14 @@ function CamposDeOperacion({
         opciones={porNombre(tiposDeInstrumento).map((tipo) => ({ valor: tipo.codigo, texto: tipo.nombre }))}
         sinElegir={ELEGI_EL_TIPO_DE_ACTIVO}
         ayuda={sinActivos ? (esVenta ? `${ningunoCargado} para vender` : ningunoCargado) : undefined}
-        // El activo elegido era del tipo anterior (C79).
-        alCambiar={soltarElActivo}
+        // El activo elegido era del tipo anterior (C79). El mercado arranca en el del tipo nuevo (C161, C162).
+        alCambiar={(tipo) => {
+          soltarElActivo()
+          if (!admiteNuevo) return
+          const inicio = inicioDelMercado(mercadosDelTipo(tipo, mercados, tiposDeMercado))
+          cambiar('mercado', inicio.mercado)
+          if (inicio.moneda) cambiar('moneda', inicio.moneda)
+        }}
       />
       {/* Con uno elegido que dejó de existir, el campo sigue para mostrar por qué. */}
       {tipoDeActivo && (deEsteTipo.length > 0 || hayUnoElegido(valores)) && (
@@ -327,6 +346,7 @@ function CamposDeOperacion({
           )}
           <CamposDelActivo
             tipo={tipoDeActivo}
+            mercados={mercadosDelTipo(tipoDeActivo, mercados, tiposDeMercado)}
             aviso={
               repetido && (
                 <div role="status" className="formulario-aviso">

@@ -159,6 +159,7 @@ export function EditarInstrumento() {
                 clave={`instrumento-${instrumento.id}`}
                 inicial={{
                   tipo: instrumento.tipo,
+                  mercado: instrumento.mercado,
                   ticker: instrumento.ticker,
                   nombre: instrumento.nombre,
                   moneda: instrumento.moneda,

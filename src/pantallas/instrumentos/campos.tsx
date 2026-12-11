@@ -4,9 +4,9 @@
 // un solo lugar.
 import type { ReactNode } from 'react'
 import { Campo } from '../../componentes/Campo.tsx'
-import type { Errores, Valores } from '../../componentes/Formulario.tsx'
+import { useFormulario, type Errores, type Valores } from '../../componentes/Formulario.tsx'
 import { ErrorDeLaApp, MENSAJES_DE_COLUMNA, MENSAJES_DE_RESTRICCION } from '../../datos/errores.ts'
-import type { DatosDeInstrumento } from '../../datos/repositorio.ts'
+import type { DatosDeInstrumento, Fila } from '../../datos/repositorio.ts'
 import { OPCIONES_DE_MONEDA, type Moneda } from '../../dominio/moneda.ts'
 import { leerNumero } from '../../dominio/numeros.ts'
 
@@ -16,6 +16,7 @@ export const FCI = 'FCI'
 export const CEDEAR = 'CEDEAR'
 
 export type ValoresDeActivo = {
+  mercado: string
   ticker: string
   nombre: string
   moneda: string
@@ -29,7 +30,37 @@ export type ValoresDeActivo = {
 
 export const SIN_DATOS_PROPIOS = { codigo_cafci: '', ratio: '', subyacente: '', emisor: '', valor_nominal_residual: '' }
 
-export const ACTIVO_VACIO: ValoresDeActivo = { ticker: '', nombre: '', moneda: '', vencimiento: '', ...SIN_DATOS_PROPIOS }
+export const ACTIVO_VACIO: ValoresDeActivo = {
+  mercado: '',
+  ticker: '',
+  nombre: '',
+  moneda: '',
+  vencimiento: '',
+  ...SIN_DATOS_PROPIOS,
+}
+
+/** Un mercado que admite un tipo de instrumento, con lo que hace falta para el formulario (C161, C162). */
+export type MercadoDelTipo = { codigo: string; nombre: string; solo_dolares: boolean; por_defecto: boolean }
+
+/** Los mercados que admite un tipo, según el catálogo de la base: el formulario no repite la regla. */
+export function mercadosDelTipo(
+  tipo: string | undefined,
+  mercados: Fila<'mercado'>[],
+  tiposDeMercado: Fila<'tipo_mercado'>[],
+): MercadoDelTipo[] {
+  return tiposDeMercado.flatMap((tm) => {
+    const mercado = mercados.find((m) => m.codigo === tm.mercado)
+    if (tm.tipo !== tipo || !mercado) return []
+    return [{ codigo: mercado.codigo, nombre: mercado.nombre, solo_dolares: mercado.solo_dolares, por_defecto: tm.por_defecto }]
+  })
+}
+
+/** Lo que se elige al cambiar el tipo: su mercado por defecto, y dólares si ese mercado va solo en dólares. */
+export function inicioDelMercado(mercados: MercadoDelTipo[]): { mercado: string; moneda?: 'USD' } {
+  const porDefecto = mercados.find((m) => m.por_defecto)
+  if (!porDefecto) return { mercado: '' }
+  return porDefecto.solo_dolares ? { mercado: porDefecto.codigo, moneda: 'USD' } : { mercado: porDefecto.codigo }
+}
 
 // El ratio y el valor residual admiten hasta 8 decimales, como en la base.
 const REGLAS_DE_DETALLE = { decimales: 8 }
@@ -78,21 +109,39 @@ export function datosDeActivo(tipo: string, valores: ValoresDeActivo): DatosDeIn
     subyacente: tipo === CEDEAR ? texto('subyacente') : null,
     emisor: tipo === ON ? texto('emisor') : null,
     valor_nominal_residual: tipo === ON ? numero('valor_nominal_residual') : null,
-    // Todavía sin campo en el formulario: la base pone el de su tipo, y al editar deja el que tenía.
-    mercado: null,
+    // Vacío: la base pone el de su tipo, y al editar deja el que tenía.
+    mercado: valores.mercado.trim() || null,
   }
 }
 
 type PropsCamposDelActivo = {
   tipo: string | undefined
+  /** Los mercados que admite el tipo. Con más de uno se pregunta (C161). */
+  mercados?: MercadoDelTipo[]
   /** Un aviso sobre el ticker y la moneda, que va pegado a ellos y antes de los datos opcionales. */
   aviso?: ReactNode
 }
 
 /** Los campos del instrumento, sin el del tipo. Los propios aparecen según el tipo. */
-export function CamposDelActivo({ tipo, aviso }: PropsCamposDelActivo) {
+export function CamposDelActivo({ tipo, aviso, mercados = [] }: PropsCamposDelActivo) {
+  const { valores, cambiar } = useFormulario()
+  const elegido = mercados.find((m) => m.codigo === valores.mercado)
+  // USA y Cripto van solo en dólares (C161, C162, regla 2): la moneda queda fija.
+  const soloDolares = Boolean(elegido?.solo_dolares)
   return (
     <>
+      {mercados.length > 1 && (
+        <Campo
+          nombre="mercado"
+          etiqueta="Mercado"
+          opciones={mercados.map((m) => ({ valor: m.codigo, texto: m.nombre }))}
+          sinElegir="Elegí el mercado"
+          ayuda="Dónde cotiza: de ahí sale su precio"
+          alCambiar={(codigo) => {
+            if (mercados.find((m) => m.codigo === codigo)?.solo_dolares) cambiar('moneda', 'USD')
+          }}
+        />
+      )}
       <Campo
         nombre="ticker"
         etiqueta="Ticker"
@@ -101,7 +150,14 @@ export function CamposDelActivo({ tipo, aviso }: PropsCamposDelActivo) {
         autoComplete="off"
       />
       <Campo nombre="nombre" etiqueta="Nombre" autoComplete="off" />
-      <Campo nombre="moneda" etiqueta="Moneda" opciones={OPCIONES_DE_MONEDA} sinElegir="Elegí la moneda" />
+      <Campo
+        nombre="moneda"
+        etiqueta="Moneda"
+        opciones={OPCIONES_DE_MONEDA}
+        sinElegir="Elegí la moneda"
+        disabled={soloDolares}
+        ayuda={soloDolares ? `En ${elegido?.nombre} se carga en dólares` : undefined}
+      />
       {aviso}
       {tipo === ON && <Campo nombre="vencimiento" etiqueta="Vencimiento" type="date" />}
       {tipo === FCI && (
