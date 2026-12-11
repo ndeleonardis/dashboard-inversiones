@@ -932,6 +932,7 @@ export type Database = {
           id: string
           moneda: Database["public"]["Enums"]["moneda"]
           ticker: string
+          precio_cada: number
           tipo: string
           ultima_fecha: string | null
         }[]
@@ -998,6 +999,8 @@ export type Database = {
           rinde_total: number | null
         }[]
       }
+      reservar_aviso_del_dia: { Args: never; Returns: boolean }
+      reservar_pedido_de_precios: { Args: never; Returns: boolean }
       resumen_mes: {
         Args: { p_mes: string; p_persona?: string }
         Returns: {

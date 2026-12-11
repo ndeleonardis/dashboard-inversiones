@@ -82,6 +82,7 @@ export const MENSAJES_DE_RESTRICCION: Record<string, ErrorParaMostrar> = {
   precio_valor_decimales: sinCampo('El precio tiene hasta 8 decimales'),
   precio_cada_positivo: sinCampo('Cada cuántas unidades cotiza tiene que ser mayor que cero'),
   precio_fuente_no_vacia: sinCampo('El precio necesita su fuente'),
+  pedido_de_precios_una_fila: sinCampo('El pedido de precios tiene una sola fila'),
   pesaje_integrante_nombre_no_vacio: enCampo('Poné un nombre', 'nombre'),
   pesaje_integrante_nombre_unico: enCampo('Ya hay alguien con ese nombre en la lista', 'nombre'),
   pesaje_integrante_objetivo_valido: enCampo('Elegí bajar, subir o sin objetivo', 'objetivo'),

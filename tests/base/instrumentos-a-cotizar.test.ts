@@ -34,9 +34,20 @@ describe('instrumentos_a_cotizar()', () => {
     const filas = await base.cargaPrecios.consultar('select * from public.instrumentos_a_cotizar()')
     // La clave es con lo que se pide el precio: el código CAFCI de un FCI y el ticker del resto.
     expect(filas).toEqual([
-      { id: cedear, tipo: 'CEDEAR', ticker: 'EJEMD', moneda: 'USD', codigo_cafci: null, clave: 'EJEMD', ultima_fecha: null },
-      { id: fondo, tipo: 'FCI', ticker: 'FONDOA', moneda: 'ARS', codigo_cafci: '1234', clave: '1234', ultima_fecha: null },
+      { id: cedear, tipo: 'CEDEAR', ticker: 'EJEMD', moneda: 'USD', codigo_cafci: null, clave: 'EJEMD', ultima_fecha: null, precio_cada: 1 },
+      { id: fondo, tipo: 'FCI', ticker: 'FONDOA', moneda: 'ARS', codigo_cafci: '1234', clave: '1234', ultima_fecha: null, precio_cada: 1 },
     ])
+  })
+
+  it('precio_cada es el del tipo: 100 para la ON y 1 para el resto (C152)', async () => {
+    const [on] = await base.admin.consultar<{ id: string }>(
+      `insert into instrumento (tipo, ticker, nombre, moneda, vencimiento) values ('ON', 'EJEOD', 'ON Ejemplo', 'USD', '2030-01-01') returning id`,
+    )
+    const filas = await base.cargaPrecios.consultar<{ id: string; precio_cada: number }>(
+      'select id, precio_cada from public.instrumentos_a_cotizar()',
+    )
+    expect(filas.find((f) => f.id === on!.id)?.precio_cada).toBe(100)
+    expect(filas.find((f) => f.id === cedear)?.precio_cada).toBe(1)
   })
 
   it('ultima_fecha es la del último valor guardado, o null si no hay ninguno (C110)', async () => {
