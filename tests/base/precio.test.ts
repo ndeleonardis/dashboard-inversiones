@@ -314,3 +314,75 @@ describe('moneda que no coincide con la del instrumento', () => {
     expect((await preciosDe(id)).map((p) => [p.fecha, p.valor])).toEqual([['2026-11-02', '1.5']])
   })
 })
+
+// T2 (precio de acciones, CEDEARs y ONs). Lo que el flujo que corre al abrir
+// la app le pide a guardar_precios: la clave es el ticker exacto, cada sale de
+// instrumentos_a_cotizar() y el precio del día se pisa cada vez que se pide.
+describe('precios de acciones, CEDEARs y ONs', () => {
+  async function delMercado(tipo: 'ACCION' | 'CEDEAR' | 'ON', ticker: string, moneda: 'ARS' | 'USD') {
+    const [fila] = await base.admin.consultar<{ id: string }>(
+      `insert into instrumento (tipo, ticker, nombre, moneda, vencimiento) values ($1, $2, 'Ejemplo', $3, $4) returning id`,
+      [tipo, ticker, moneda, tipo === 'ON' ? '2030-06-30' : null],
+    )
+    const id = fila!.id
+    const [aCotizar] = (
+      await base.cargaPrecios.consultar<{ id: string; clave: string; precio_cada: number }>(
+        'select id, clave, precio_cada from public.instrumentos_a_cotizar()',
+      )
+    ).filter((f) => f.id === id)
+    return { id, clave: aCotizar!.clave, cada: aCotizar!.precio_cada }
+  }
+
+  const delFlujo = (i: { id: string; clave: string; cada: number }, cambios: Partial<Precio> = {}): Precio => ({
+    instrumento_id: i.id,
+    fecha: '2026-12-10',
+    valor: '245.5',
+    cada: i.cada,
+    moneda: 'USD',
+    fuente: 'PPI',
+    clave: i.clave,
+    ...cambios,
+  })
+
+  it('un CEDEAR en dólares se guarda con su ticker exacto como clave (C151)', async () => {
+    const cedear = await delMercado('CEDEAR', 'EJCD', 'USD')
+    expect(cedear.clave).toBe('EJCD')
+    expect(await guardar([delFlujo(cedear)])).toEqual({ guardados: 1, salteados: 0 })
+    expect(await preciosDe(cedear.id)).toEqual([{ fecha: '2026-12-10', valor: '245.5', cada: 1, fuente: 'PPI' }])
+  })
+
+  it('el precio en otra moneda se saltea y los demás de la corrida se guardan (C151)', async () => {
+    const enDolares = await delMercado('CEDEAR', 'EJDD', 'USD')
+    const enPesos = await delMercado('ACCION', 'EJAP', 'ARS')
+    expect(await guardar([delFlujo(enDolares, { moneda: 'ARS' }), delFlujo(enPesos, { moneda: 'ARS', valor: '1520' })])).toEqual({
+      guardados: 1,
+      salteados: 1,
+    })
+    expect(await preciosDe(enDolares.id)).toEqual([])
+    expect(await preciosDe(enPesos.id)).toHaveLength(1)
+  })
+
+  it('un precio pedido con el ticker de la otra especie se saltea (C151)', async () => {
+    const cedear = await delMercado('CEDEAR', 'EJED', 'USD')
+    expect(await guardar([delFlujo(cedear, { clave: 'EJE' })])).toEqual({ guardados: 0, salteados: 1 })
+  })
+
+  it('pedir varias veces en el día deja una fila con el último precio, y el día anterior no cambia (C154)', async () => {
+    const accion = await delMercado('ACCION', 'EJFP', 'ARS')
+    await guardar([delFlujo(accion, { fecha: '2026-12-09', valor: '1500', moneda: 'ARS' })])
+    await guardar([delFlujo(accion, { valor: '1510', moneda: 'ARS' })])
+    await guardar([delFlujo(accion, { valor: '1525.25', moneda: 'ARS' })])
+    expect(await preciosDe(accion.id)).toEqual([
+      { fecha: '2026-12-09', valor: '1500', cada: 1, fuente: 'PPI' },
+      { fecha: '2026-12-10', valor: '1525.25', cada: 1, fuente: 'PPI' },
+    ])
+  })
+
+  it('una ON se guarda cada 100 de valor nominal, como la trae la lista a cotizar (C152)', async () => {
+    // Su valor en la posición (cantidad × precio ÷ 100) lo prueba C36 en posicion-valor.test.ts.
+    const on = await delMercado('ON', 'EJGOD', 'USD')
+    expect(on.cada).toBe(100)
+    await guardar([delFlujo(on, { valor: '102.5' })])
+    expect(await preciosDe(on.id)).toEqual([{ fecha: '2026-12-10', valor: '102.5', cada: 100, fuente: 'PPI' }])
+  })
+})

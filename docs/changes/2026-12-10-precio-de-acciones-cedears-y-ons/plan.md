@@ -63,7 +63,7 @@ Se corren desde PowerShell, porque desde Git Bash Vitest falla con la mayúscula
 | **n8n atiende el pedido al abrir la app**, con un flujo nuevo que empieza en un Webhook. Reusa el login de `carga_precios`, el correo y el patrón de lógica con tests de los FCI | Una función de Supabase (Edge Function). Suma otro entorno (Deno) sin tests en el repo y un proveedor de correo nuevo. Además, para escribir precios necesitaría la clave de servicio, que saltea todo el RLS |
 | **La app llama a `/api/precios` en su propio dominio, y Nginx lo pasa al webhook de n8n por la red interna.** El PRD ya preveía publicar `/api` desde Nginx. La CSP (`connect-src 'self'`) no cambia y n8n no necesita CORS | Llamar directo a la dirección pública de n8n. Obliga a poner el dominio de n8n en la CSP y a configurar CORS en n8n, y el dominio quedaría en el código (regla 6) |
 | **La base decide quién puede pedir y cada cuánto.** `reservar_pedido_de_precios()` es `security definer`, la ejecutan solo los usuarios con sesión, falla si quien llama no es miembro (C158) y devuelve `true` solo si el último pedido fue hace más de 20 minutos. En ese mismo `update` anota el pedido nuevo, así que dos aperturas a la vez dan un solo `true` (C149). n8n la llama por la API REST de Supabase con el token de quien abrió la app, que le reenvía Nginx. n8n no necesita el secreto de los tokens de Supabase | Validar el token en n8n. Necesita el secreto de firma del proyecto, otro secreto más en otro lugar |
-| **El límite de 20 minutos se guarda en la base**, en una tabla de una sola fila (`pedido_de_precios`), con RLS y sin permisos para nadie, que solo tocan sus funciones | Guardarlo en n8n (static data). No se puede probar con Vitest, y se pierde si se reimporta el flujo |
+| **El límite de 20 minutos se guarda en la base**, en una tabla de una sola fila (`pedido_de_precios`), con RLS, que solo escriben sus funciones. Los miembros la leen, como todo en la copia (lo exige `acceso.test.ts`) | Guardarlo en n8n (static data). No se puede probar con Vitest, y se pierde si se reimporta el flujo |
 | **Un mail por día como mucho**, con `reservar_aviso_del_dia()`, que ejecuta solo `carga_precios`, en la misma tabla. Lo usan el mail de problemas y el de falla (C156) | Mandar un mail por apertura. Con varias aperturas por día se volvería ruido |
 | **Login a PPI en cada pedido**, sin guardar tokens. Los pedidos están separados por 20 minutos o más, así que renovar no ahorra nada. Resuelve la pregunta abierta sobre la duración del token: no hace falta saberla | Guardar el token de renovación. Pide estado persistente en n8n y no tiene ventaja con esta frecuencia |
 | **Por cada instrumento, dos consultas a PPI.** `MarketData/SearchInstrument` confirma que la especie existe con ese ticker exacto y dice su moneda (C151), y `MarketData/Current` trae el precio y su fecha y hora. El precio actual no trae la moneda, así que sin la búsqueda no habría cómo cumplir la regla 2 | Deducir la moneda del sufijo del ticker (`D`, `C`). Falla con tickers que terminan en esas letras sin serlo, y la spec pide que la fuente lo confirme |
@@ -94,7 +94,7 @@ Cada tarea sigue el ciclo de `CLAUDE.md`: test que falla, código, suite complet
 ### Fase 1. Base
 
 **T1. Reservar el pedido y el aviso del día, y `precio_cada` en la lista a cotizar.** Migración nueva.
-- Tabla `pedido_de_precios`, de una sola fila (`id boolean primary key default true check (id)`), con `pedido_en timestamptz` y `avisado_el date`. Tiene RLS y nadie tiene permisos sobre ella.
+- Tabla `pedido_de_precios`, de una sola fila (`id boolean primary key default true check (id)`), con `pedido_en timestamptz` y `avisado_el date`. Tiene RLS y autoría. Los miembros la leen, porque la guarda de acceso exige que un miembro vea todas las tablas; nadie la escribe directo. Ajustado al implementar T1.
 - `reservar_pedido_de_precios() returns boolean`:
   - es `security definer`;
   - la ejecuta solo `authenticated`;
@@ -107,7 +107,7 @@ Cada tarea sigue el ciclo de `CLAUDE.md`: test que falla, código, suite complet
   - con `pedido_en` corrido 21 minutos atrás vuelve a dar `true` (**C148**);
   - un usuario con sesión que no es miembro recibe error, y el anónimo y `carga_precios` no pueden ejecutarla (**C158**);
   - `reservar_aviso_del_dia` da `true` una vez y `false` el mismo día, y solo la ejecuta `carga_precios` (**C156**);
-  - nadie lee ni escribe la tabla directo.
+  - nadie escribe la tabla directo; un miembro la lee y quien no es del grupo no ve nada.
 - **Test.** `tests/base/instrumentos-a-cotizar.test.ts`: una ON trae `precio_cada` 100 y una acción 1 (**C152**). Sigue sin cantidades ni personas.
 - **Depende de** nada.
 
