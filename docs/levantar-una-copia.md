@@ -298,6 +298,7 @@ Para probarlo en desarrollo, la misma línea va en `.env.development`. Para apag
 
 ## Para tener en cuenta
 
+- **Si al subir las migraciones una falla con "already exists"**, puede que esté aplicada pero no anotada en la lista de migraciones del proyecto (pasó el 2026-12-11 con dos del 2026-12-10). Antes de tocar nada, comprobá en el SQL Editor que existe lo que crea (funciones, vistas, tablas). Si existe, anotala como aplicada sin volver a correrla: `insert into supabase_migrations.schema_migrations (version, name) values ('AAAAMMDDHHMMSS', 'nombre');`, y subí de nuevo.
 - **Supabase Free pausa el proyecto** después de una semana sin uso. Los datos quedan, y se reactiva desde el panel.
 - **La v1 no arma backups** de la base. Queda pendiente como un cambio aparte (sección 10 del plan de la v1). Hasta que exista, no tires el registro que usabas antes.
 - **Para desarrollar**, se repite todo con otro proyecto de Supabase y `.env.development`. En ese proyecto, `npm run db:subir` también carga los datos de ejemplo, y `npm run dev` levanta la app en `http://localhost:5173`, que va como Site URL.

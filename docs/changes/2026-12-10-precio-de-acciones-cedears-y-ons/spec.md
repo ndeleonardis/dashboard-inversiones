@@ -96,11 +96,16 @@ Traer el precio cada 20 minutos aunque nadie mire no sirve de nada: lo que impor
 | Los términos de PPI prohíben retransmitir el dato a terceros | Los precios se ven solo dentro del grupo, con login (C158), y nunca se publican. Cada copia usa las claves de PPI de su propio grupo |
 | Precio de un día sin operaciones | Se guarda con la fecha del último precio operado (C153), nunca como si fuera de hoy |
 | Una copia de otro grupo sin cuenta en PPI | Sus acciones, CEDEARs y ONs quedan en "Sin precio" (regla 5). Nada de PPI queda fijo en el código: las claves son de cada copia (regla 6) |
+| PPI devuelve un precio con fecha posterior a hoy | Se saltea solo ese instrumento y el mail lo nombra, porque la base rechazaría el pedido entero. Decidido el 2026-12-11, al verificar: manda el código |
+| PPI devuelve un precio con más de 8 decimales | Se redondea a 8, porque la base no guarda más. Decidido el 2026-12-11, al verificar: manda el código |
+| El mismo día hay instrumentos sin precio y además un pedido que falla | Los dos avisos comparten el tope de un mail por día (C156): sale el primero y el otro no. Decidido el 2026-12-11, al verificar: manda el código |
+| Alguien golpea la ruta del pedido de precios desde afuera | Además del tope de 20 minutos de la base (C149), el servidor acepta como mucho 10 pedidos por minuto desde una misma dirección, y solo POST. Decidido el 2026-12-11, al verificar: manda el código |
+| Al subir las migraciones al real, una dice que algo "already exists" | Pasó el 2026-12-11: dos migraciones del 2026-12-10 estaban aplicadas pero no anotadas en la lista de migraciones del proyecto. Se comprobó que existían sus funciones y su vista, y se anotaron como aplicadas sin volver a correrlas. La guía lo explica en "Para tener en cuenta" |
 
 ## 8. Preguntas abiertas
 
-- **No bloqueante.** ¿En qué moneda viene el precio? El precio actual de PPI no trae la moneda; la búsqueda de instrumentos sí. Se confirma con un precio real de una especie en pesos y otra en dólares antes de guardar nada (C151).
-- **No bloqueante.** ¿Cuánto duran el token y el token de renovación de PPI, y las claves de API se pueden anular sin cambiar la contraseña de la cuenta? La documentación no lo dice. Se ve al implementar.
-- **No bloqueante.** ¿El sandbox de PPI sirve para las pruebas? No dice si sus precios son reales. Si no sirve, las pruebas usan respuestas de ejemplo y la prueba contra PPI se hace con la cuenta real, solo leyendo precios (C159).
-- **No bloqueante.** ¿Qué liquidación se pide (inmediata o a 24 horas)? Cambia un poco el precio. Se elige al implementar, la misma para todos los instrumentos.
+- **Resuelta el 2026-12-11.** ¿En qué moneda viene el precio? La búsqueda de instrumentos de PPI la informa, y se comprobó con datos reales en pesos (GGAL, SPY) y en dólares (SPYD).
+- **Resuelta el 2026-12-11.** ¿Cuánto duran el token y el token de renovación de PPI? No importa: se entra a PPI en cada pedido, que llegan cada 20 minutos o más. Si las claves se pueden anular sin cambiar la contraseña sigue sin documentarse: se anulan desde la cuenta, en Gestiones.
+- **Resuelta el 2026-12-11.** ¿El sandbox de PPI sirve para las pruebas? No hizo falta: los tests usan respuestas de ejemplo, y la prueba contra PPI se hizo con la cuenta real, solo leyendo precios (C159).
+- **Resuelta el 2026-12-11.** ¿Qué liquidación se pide? A 24 horas, la misma para todos los instrumentos.
 - **No bloqueante.** ¿Las ON que ya amortizaron cotizan cada 100 de valor nominal original o del residual? Se confirma con un precio real de PPI.
