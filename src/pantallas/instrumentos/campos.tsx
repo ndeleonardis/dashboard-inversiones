@@ -78,6 +78,8 @@ export function datosDeActivo(tipo: string, valores: ValoresDeActivo): DatosDeIn
     subyacente: tipo === CEDEAR ? texto('subyacente') : null,
     emisor: tipo === ON ? texto('emisor') : null,
     valor_nominal_residual: tipo === ON ? numero('valor_nominal_residual') : null,
+    // Todavía sin campo en el formulario: la base pone el de su tipo, y al editar deja el que tenía.
+    mercado: null,
   }
 }
 

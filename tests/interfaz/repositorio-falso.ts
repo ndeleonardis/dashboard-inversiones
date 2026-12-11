@@ -44,6 +44,42 @@ export type DatosFalsos = { [T in Origen]?: Fila<T>[] } & {
 
 type FilaSuelta = Record<string, unknown>
 
+const deFabrica = { creado_por: null, creado_en: '2026-10-26T12:00:00Z', modificado_por: null, modificado_en: null }
+
+/** Los mercados, como los carga la migración (C161). USA y Cripto van solo en dólares. */
+export const MERCADOS: Fila<'mercado'>[] = [
+  { codigo: 'ARG', nombre: 'Argentina', solo_dolares: false, ...deFabrica },
+  { codigo: 'USA', nombre: 'USA', solo_dolares: true, ...deFabrica },
+  { codigo: 'CRIPTO', nombre: 'Cripto', solo_dolares: true, ...deFabrica },
+]
+
+/** Qué mercados admite cada tipo, y cuál arranca elegido, como los carga la migración (C161, C162). */
+export const TIPOS_DE_MERCADO: Fila<'tipo_mercado'>[] = [
+  { tipo: 'ACCION', mercado: 'ARG', por_defecto: true, ...deFabrica },
+  { tipo: 'ACCION', mercado: 'USA', por_defecto: false, ...deFabrica },
+  { tipo: 'ETF', mercado: 'ARG', por_defecto: false, ...deFabrica },
+  { tipo: 'ETF', mercado: 'USA', por_defecto: true, ...deFabrica },
+  { tipo: 'CEDEAR', mercado: 'ARG', por_defecto: true, ...deFabrica },
+  { tipo: 'ON', mercado: 'ARG', por_defecto: true, ...deFabrica },
+  { tipo: 'FCI', mercado: 'ARG', por_defecto: true, ...deFabrica },
+  { tipo: 'CRIPTO', mercado: 'CRIPTO', por_defecto: true, ...deFabrica },
+]
+
+const mercadoPorDefecto = (tipo: unknown) => TIPOS_DE_MERCADO.find((t) => t.tipo === tipo && t.por_defecto)?.mercado ?? 'ARG'
+
+// Los controles del mercado, como los de la base (C163), para que la pantalla traduzca el mismo error.
+function controlarMercado(fila: FilaSuelta) {
+  if (!TIPOS_DE_MERCADO.some((t) => t.tipo === fila.tipo && t.mercado === fila.mercado)) {
+    throw {
+      code: '23503',
+      message: 'insert or update on table "instrumento" violates foreign key constraint "instrumento_tipo_mercado_fk"',
+    }
+  }
+  if (MERCADOS.find((m) => m.codigo === fila.mercado)?.solo_dolares && fila.moneda !== 'USD') {
+    throw { code: '23514', message: 'new row for relation "instrumento" violates check constraint "instrumento_solo_dolares"' }
+  }
+}
+
 // Lo que la base completa sola cuando no se manda, además del id y la autoría.
 const POR_DEFECTO: { [T in TablaConId]?: Partial<Fila<T>> } = {
   persona: { email: null },
@@ -150,6 +186,8 @@ export function crearRepositorioFalso(datos: DatosFalsos = {}): Repositorio {
     async crear<T extends TablaConId>(tabla: T, alta: Alta<T>) {
       const fila = {
         ...POR_DEFECTO[tabla],
+        // Sin mercado, el de su tipo, como el trigger de la base (C162).
+        ...(tabla === 'instrumento' ? { mercado: mercadoPorDefecto((alta as FilaSuelta).tipo) } : {}),
         ...comoLaBase(alta),
         id: crypto.randomUUID(),
         ...(tabla === 'operacion' ? { orden: ++orden } : {}),
@@ -176,8 +214,12 @@ export function crearRepositorioFalso(datos: DatosFalsos = {}): Repositorio {
     // Como la función de la base: el instrumento y su detalle juntos. El
     // detalle sin datos se borra. Que sea del tipo correcto lo controla la base.
     async guardarInstrumento(datos, id) {
-      const { codigo_cafci, ratio, subyacente, emisor, valor_nominal_residual, ...instrumento } = datos
+      const { codigo_cafci, ratio, subyacente, emisor, valor_nominal_residual, mercado, ...resto } = datos
       const valores: FilaSuelta = { codigo_cafci, ratio, subyacente, emisor, valor_nominal_residual }
+      // Sin mercado: al crear, el de su tipo; al editar, el que tenía.
+      const anterior = id ? buscar('instrumento', id) : null
+      const instrumento = { ...resto, mercado: mercado ?? (anterior?.mercado as string | undefined) ?? mercadoPorDefecto(resto.tipo) }
+      controlarMercado(instrumento)
       const guardado = id
         ? await repositorio.editar('instrumento', id, instrumento)
         : await repositorio.crear('instrumento', instrumento)

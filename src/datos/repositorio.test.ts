@@ -27,6 +27,8 @@ const FCI_NUEVO = {
   subyacente: null,
   emisor: null,
   valor_nominal_residual: null,
+  // Sin mercado: la base pone el de su tipo (C162).
+  mercado: null,
 } as const
 
 type Pedido = { metodo: string; url: string }
@@ -105,6 +107,7 @@ describe('repositorio con Supabase', () => {
       subyacente: 'EJM',
       emisor: null,
       valor_nominal_residual: null,
+      mercado: null,
     } as const
     await expect(repositorio.guardarInstrumento(datos, ID)).resolves.toBe(ID)
     expect(pedidos).toEqual([{ metodo: 'POST', url: expect.stringContaining('/rest/v1/rpc/guardar_instrumento') }])
@@ -119,6 +122,17 @@ describe('repositorio con Supabase', () => {
         p_subyacente: 'EJM',
       },
     ])
+  })
+
+  it('el mercado elegido viaja con el instrumento (C161, C164)', async () => {
+    const { repositorio, enviados } = conRespuesta(200, ID)
+    const accion = { ...FCI_NUEVO, tipo: 'ACCION', ticker: 'CRM', codigo_cafci: null, mercado: 'USA' }
+    await repositorio.guardarInstrumento(accion, ID)
+    await repositorio.guardarOperacionConInstrumento(
+      { cuenta_id: ID, tipo: 'COMPRA', fecha: '2026-12-11', cantidad: '1', precio_unitario: '250', comision: '0' },
+      accion,
+    )
+    expect(enviados.map((e) => (e as { p_mercado?: string }).p_mercado)).toEqual(['USA', 'USA'])
   })
 
   it('una compra con un instrumento nuevo va en una sola llamada, con los datos de los dos (C83)', async () => {

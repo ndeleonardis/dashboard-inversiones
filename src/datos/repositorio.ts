@@ -93,6 +93,8 @@ export type DatosDeInstrumento = {
   subyacente: string | null
   emisor: string | null
   valor_nominal_residual: string | null
+  /** Argentina, USA o Cripto (C161). Sin mercado, la base pone el de su tipo; al editar, deja el que tenía. */
+  mercado: string | null
 }
 
 /** Una operación sin su instrumento, que todavía no existe. La moneda es la del instrumento. */

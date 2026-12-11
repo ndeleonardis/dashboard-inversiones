@@ -216,6 +216,7 @@ export type Database = {
           creado_en: string
           creado_por: string | null
           id: string
+          mercado: string
           modificado_en: string | null
           modificado_por: string | null
           moneda: Database["public"]["Enums"]["moneda"]
@@ -228,6 +229,7 @@ export type Database = {
           creado_en?: string
           creado_por?: string | null
           id?: string
+          mercado?: string
           modificado_en?: string | null
           modificado_por?: string | null
           moneda: Database["public"]["Enums"]["moneda"]
@@ -240,6 +242,7 @@ export type Database = {
           creado_en?: string
           creado_por?: string | null
           id?: string
+          mercado?: string
           modificado_en?: string | null
           modificado_por?: string | null
           moneda?: Database["public"]["Enums"]["moneda"]
@@ -249,6 +252,13 @@ export type Database = {
           vencimiento?: string | null
         }
         Relationships: [
+          {
+            foreignKeyName: "instrumento_tipo_mercado_fk"
+            columns: ["tipo", "mercado"]
+            isOneToOne: false
+            referencedRelation: "tipo_mercado"
+            referencedColumns: ["tipo", "mercado"]
+          },
           {
             foreignKeyName: "instrumento_tipo_fk"
             columns: ["tipo"]
@@ -377,6 +387,36 @@ export type Database = {
             referencedColumns: ["id", "tipo"]
           },
         ]
+      }
+      mercado: {
+        Row: {
+          codigo: string
+          creado_en: string
+          creado_por: string | null
+          modificado_en: string | null
+          modificado_por: string | null
+          nombre: string
+          solo_dolares: boolean
+        }
+        Insert: {
+          codigo: string
+          creado_en?: string
+          creado_por?: string | null
+          modificado_en?: string | null
+          modificado_por?: string | null
+          nombre: string
+          solo_dolares?: boolean
+        }
+        Update: {
+          codigo?: string
+          creado_en?: string
+          creado_por?: string | null
+          modificado_en?: string | null
+          modificado_por?: string | null
+          nombre?: string
+          solo_dolares?: boolean
+        }
+        Relationships: []
       }
       operacion: {
         Row: {
@@ -729,6 +769,51 @@ export type Database = {
         }
         Relationships: []
       }
+      tipo_mercado: {
+        Row: {
+          creado_en: string
+          creado_por: string | null
+          modificado_en: string | null
+          modificado_por: string | null
+          mercado: string
+          por_defecto: boolean
+          tipo: string
+        }
+        Insert: {
+          creado_en?: string
+          creado_por?: string | null
+          modificado_en?: string | null
+          modificado_por?: string | null
+          mercado: string
+          por_defecto?: boolean
+          tipo: string
+        }
+        Update: {
+          creado_en?: string
+          creado_por?: string | null
+          modificado_en?: string | null
+          modificado_por?: string | null
+          mercado?: string
+          por_defecto?: boolean
+          tipo?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "tipo_mercado_mercado_fk"
+            columns: ["mercado"]
+            isOneToOne: false
+            referencedRelation: "mercado"
+            referencedColumns: ["codigo"]
+          },
+          {
+            foreignKeyName: "tipo_mercado_tipo_fk"
+            columns: ["tipo"]
+            isOneToOne: false
+            referencedRelation: "tipo_instrumento"
+            referencedColumns: ["codigo"]
+          },
+        ]
+      }
       tipo_operacion: {
         Row: {
           codigo: string
@@ -902,6 +987,7 @@ export type Database = {
           p_codigo_cafci?: string
           p_emisor?: string
           p_id?: string
+          p_mercado?: string
           p_moneda: Database["public"]["Enums"]["moneda"]
           p_nombre: string
           p_ratio?: number
@@ -930,6 +1016,7 @@ export type Database = {
           clave: string
           codigo_cafci: string
           id: string
+          mercado: string
           moneda: Database["public"]["Enums"]["moneda"]
           ticker: string
           precio_cada: number

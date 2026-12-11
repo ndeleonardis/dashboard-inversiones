@@ -7,6 +7,8 @@ import type { Fila, Repositorio } from '../../src/datos/repositorio.ts'
 import { crearAutenticacionFalsa } from './autenticacion-falsa.ts'
 import { crearRepositorioFalso } from './repositorio-falso.ts'
 
+export { MERCADOS, TIPOS_DE_MERCADO } from './repositorio-falso.ts'
+
 /** El email de quien está conectado en los tests. Es el de Ana en cargarEjemplo. */
 export const EMAIL_CONECTADO = 'ana@example.com'
 

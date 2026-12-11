@@ -247,6 +247,7 @@ describe('datos propios de cada instrumento (C10)', () => {
       subyacente: null,
       emisor: null,
       valor_nominal_residual: null,
+      mercado: null,
     })
     const { usuario } = abrirApp(`/instrumentos/${id}`, repositorio)
 
