@@ -26,6 +26,7 @@ type Instrumento = {
   clave: string | null
   ultima_fecha: string | null
   precio_cada: number
+  mercado: string
 }
 
 const instrumento = (id: string, tipo: string, ticker: string, moneda: 'ARS' | 'USD', cambios: Partial<Instrumento> = {}): Instrumento => ({
@@ -37,6 +38,8 @@ const instrumento = (id: string, tipo: string, ticker: string, moneda: 'ARS' | '
   clave: ticker,
   ultima_fecha: null,
   precio_cada: tipo === 'ON' ? 100 : 1,
+  // El mercado por defecto de cada tipo (cambio del 2026-12-11).
+  mercado: tipo === 'ETF' ? 'USA' : tipo === 'CRIPTO' ? 'CRIPTO' : 'ARG',
   ...cambios,
 })
 
