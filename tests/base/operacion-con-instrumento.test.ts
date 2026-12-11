@@ -114,7 +114,9 @@ describe('compra con un instrumento nuevo (cambio instrumento-en-la-operacion)',
 
   it('con un ticker y una moneda que ya existen no se guarda nada (C84)', async () => {
     await guardar({ tipo: 'CEDEAR', ticker: 'REPETIDO' })
-    const error = await errorDe(guardar({ tipo: 'ETF', ticker: 'REPETIDO' }))
+    // Otro tipo con el mismo ticker y la misma moneda. No un ETF: en pesos y sin
+    // mercado arranca en USA, que no admite pesos (C163).
+    const error = await errorDe(guardar({ tipo: 'ACCION', ticker: 'REPETIDO' }))
     expect(error.constraint).toBe('instrumento_ticker_moneda_unico')
     const [{ cuantas } = { cuantas: -1 }] = await base.admin.consultar<{ cuantas: number }>(
       `select count(*)::int as cuantas from operacion o join instrumento i on i.id = o.instrumento_id where i.ticker = 'REPETIDO'`,

@@ -44,6 +44,11 @@ export const MENSAJES_DE_RESTRICCION: Record<string, ErrorParaMostrar> = {
   instrumento_ticker_moneda_unico: enCampo('Ya existe ese ticker en esa moneda', 'ticker'),
   instrumento_id_moneda_unico: sinCampo(MENSAJE_GENERICO),
   instrumento_id_tipo_unico: sinCampo(MENSAJE_GENERICO),
+  // USA y Cripto van solo en dólares (C163, regla 2).
+  instrumento_solo_dolares: enCampo('En ese mercado se carga en dólares', 'moneda'),
+  mercado_codigo_valido: sinCampo('El código del mercado no es válido'),
+  mercado_nombre_no_vacio: enCampo('Poné un nombre', 'nombre'),
+  tipo_mercado_un_por_defecto: sinCampo('Cada tipo de instrumento tiene un solo mercado por defecto'),
   instrumento_fci_tipo_fci: enCampo('El código CAFCI es solo para un FCI', 'codigo_cafci'),
   instrumento_fci_codigo_cafci_no_vacio: enCampo('Poné el código CAFCI', 'codigo_cafci'),
   instrumento_cedear_tipo_cedear: enCampo('El ratio y el subyacente son solo para un CEDEAR', 'ratio'),
@@ -111,6 +116,18 @@ export const CLAVES_FORANEAS: Record<string, MensajesDeClaveForanea> = {
   instrumento_tipo_fk: {
     enUso: 'No se puede borrar: hay instrumentos de este tipo',
     alGuardar: enCampo('El tipo de instrumento elegido no existe', 'tipo'),
+  },
+  instrumento_tipo_mercado_fk: {
+    enUso: 'No se puede borrar: hay instrumentos de ese tipo en ese mercado',
+    alGuardar: enCampo('Ese mercado no corresponde a este tipo de instrumento', 'mercado'),
+  },
+  tipo_mercado_tipo_fk: {
+    enUso: 'No se puede borrar: el tipo tiene mercados',
+    alGuardar: sinCampo('El tipo de instrumento elegido no existe'),
+  },
+  tipo_mercado_mercado_fk: {
+    enUso: 'No se puede borrar: hay tipos de instrumento en este mercado',
+    alGuardar: sinCampo('El mercado elegido no existe'),
   },
   instrumento_fci_instrumento_fk: {
     enUso: 'No se puede cambiar el tipo: el instrumento tiene datos de FCI cargados',
@@ -182,6 +199,7 @@ export const MENSAJES_DE_COLUMNA: Record<string, string> = {
   entidad: 'Poné el banco o broker',
   tipo: 'Elegí el tipo',
   ticker: 'Poné el ticker',
+  mercado: 'Elegí el mercado',
   moneda: 'Elegí la moneda',
   cuenta_id: 'Elegí la cuenta',
   instrumento_id: 'Elegí el instrumento',

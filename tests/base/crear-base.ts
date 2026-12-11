@@ -21,6 +21,8 @@ export interface BaseDePrueba {
   authAdmin: Consultor
   /** El proceso externo que trae los precios. Entra con su propio login. */
   cargaPrecios: Consultor
+  /** Aplica las migraciones que quedaron afuera por `antesDe`. */
+  aplicarPendientes(): Promise<void>
   cerrar(): Promise<void>
 }
 
@@ -39,17 +41,30 @@ export function listarMigraciones(): string[] {
     .map((archivo) => join(CARPETA_MIGRACIONES, archivo))
 }
 
-export async function crearBase(opciones: { semillas?: boolean } = {}): Promise<BaseDePrueba> {
+/**
+ * Crea la base con todas las migraciones. Con `antesDe` (el nombre de un
+ * archivo de migración) se frena justo antes de esa, para cargar datos como
+ * estaban y probar la migración con `aplicarPendientes()`.
+ */
+export async function crearBase(opciones: { semillas?: boolean; antesDe?: string } = {}): Promise<BaseDePrueba> {
   const pg = new PGlite()
   await pg.exec(readFileSync('tests/base/supabase-de-fabrica.sql', 'utf8'))
-  const archivos = [...listarMigraciones(), ...(opciones.semillas ? ['supabase/seed.sql'] : [])]
-  for (const archivo of archivos) {
-    try {
-      await pg.exec(readFileSync(archivo, 'utf8'))
-    } catch (error) {
-      throw new Error(`Falló ${archivo}: ${(error as Error).message}`)
+  const todas = listarMigraciones()
+  const corte = opciones.antesDe ? todas.findIndex((archivo) => archivo.endsWith(opciones.antesDe!)) : -1
+  if (opciones.antesDe && corte < 0) throw new Error(`No existe la migración ${opciones.antesDe}`)
+  const aplicadas = corte < 0 ? todas : todas.slice(0, corte)
+  let pendientes = corte < 0 ? [] : todas.slice(corte)
+
+  const aplicar = async (archivos: string[]) => {
+    for (const archivo of archivos) {
+      try {
+        await pg.exec(readFileSync(archivo, 'utf8'))
+      } catch (error) {
+        throw new Error(`Falló ${archivo}: ${(error as Error).message}`)
+      }
     }
   }
+  await aplicar([...aplicadas, ...(opciones.semillas && pendientes.length === 0 ? ['supabase/seed.sql'] : [])])
 
   // Igual que la API de Supabase: cada consulta es una transacción con su rol
   // y los datos del token de la sesión.
@@ -71,6 +86,11 @@ export async function crearBase(opciones: { semillas?: boolean } = {}): Promise<
     anonimo: como('anon', { role: 'anon' }),
     authAdmin: como('supabase_auth_admin', {}),
     cargaPrecios: como('carga_precios', {}),
+    aplicarPendientes: async () => {
+      const archivos = pendientes
+      pendientes = []
+      await aplicar(archivos)
+    },
     cerrar: () => pg.close(),
   }
 }
