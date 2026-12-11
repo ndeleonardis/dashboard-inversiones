@@ -1,7 +1,7 @@
 // La sesión de quien usa la app. Entra con Google, y además la base tiene que
 // confirmar que es miembro. Si le sacaron la invitación, sale (C3).
 import { useQueryClient } from '@tanstack/react-query'
-import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react'
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
 import { borrarBorradores } from '../componentes/Formulario.tsx'
 import { useRepositorio } from '../datos/contexto.tsx'
 import type { Autenticacion } from './autenticacion.ts'
@@ -81,6 +81,23 @@ export function ProveedorDeSesion({ autenticacion, avisoInicial = null, children
       vigente = false
     }
   }, [email, repositorio, salir])
+
+  // Al abrir la app, cuando la base confirma que es del grupo, se le pide al
+  // servidor que traiga precios de mercado, una vez por apertura y sin
+  // esperarlo (C148, C150). Si guardó alguno, se vuelven a leer los datos y la
+  // pantalla se actualiza sola. Si falla, no se nota: siguen los precios
+  // guardados (C155).
+  const preciosPedidosPara = useRef<string | null>(null)
+  useEffect(() => {
+    if (!miembro || preciosPedidosPara.current === miembro) return
+    preciosPedidosPara.current = miembro
+    repositorio.pedirPreciosDeMercado().then(
+      (respuesta) => {
+        if (respuesta && respuesta.guardados > 0) void consultas.invalidateQueries()
+      },
+      () => {},
+    )
+  }, [miembro, repositorio, consultas])
 
   async function entrar() {
     setAviso(null)
