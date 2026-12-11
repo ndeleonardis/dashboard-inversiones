@@ -1,8 +1,12 @@
-// Arma n8n/precios-fci.json, el flujo de las 23:30 que copia los valores de los
-// FCI. El flujo es un cascarón: pasa datos de un nodo a otro y las decisiones
-// están en n8n/logica.js, que acá se pega en cada nodo de código (n8n no puede
-// importar archivos). Se corre con `npm run flujo`, y un test comprueba que el
-// JSON versionado sea el que sale de acá.
+// Arma los dos flujos de n8n que traen precios:
+// - n8n/precios-fci.json, el de las 23:30 que copia los valores de los FCI, con
+//   la lógica de n8n/logica.js;
+// - n8n/precios-mercado.json, el que trae de PPI el precio de las acciones, los
+//   CEDEARs y las ONs cuando alguien abre la app, con n8n/logica-mercado.js.
+// Los flujos son cascarones: pasan datos de un nodo a otro y las decisiones
+// están en la lógica, que acá se pega en cada nodo de código (n8n no puede
+// importar archivos). Se corre con `npm run flujo`, y un test comprueba que
+// cada JSON versionado sea el que sale de acá.
 //
 // Credenciales y destinatario van por nombre: los valores los carga quien
 // administra la copia en n8n, nunca el repo (regla 7).
@@ -11,6 +15,8 @@ import { fileURLToPath } from 'node:url'
 
 export const ARCHIVO_DEL_FLUJO = 'n8n/precios-fci.json'
 const ARCHIVO_DE_LOGICA = 'n8n/logica.js'
+export const ARCHIVO_DEL_FLUJO_DE_MERCADO = 'n8n/precios-mercado.json'
+const ARCHIVO_DE_LOGICA_DE_MERCADO = 'n8n/logica-mercado.js'
 
 /** Donde escucha el servicio de cuotapartes dentro de la red del stack. */
 const SERVICIO = 'http://cuotapartes:8000'
@@ -26,8 +32,8 @@ const CORREO = { smtp: { id: null, name: 'Correo de avisos' } }
 export const normalizarSaltos = (texto) => texto.replace(/\r\n/g, '\n')
 
 /** La lógica tal como va en un nodo de código: sin las palabras `export`. */
-export function lecturaDeLogica() {
-  return normalizarSaltos(readFileSync(ARCHIVO_DE_LOGICA, 'utf8')).replace(/^export /gm, '')
+export function lecturaDeLogica(archivo = ARCHIVO_DE_LOGICA) {
+  return normalizarSaltos(readFileSync(archivo, 'utf8')).replace(/^export /gm, '')
 }
 
 const HOY = `const hoy = new Date().toLocaleDateString('en-CA', { timeZone: '${ZONA}' });`
@@ -56,10 +62,10 @@ const nodo = execution.lastNodeExecuted ?? 'sin dato';
 const mensaje = execution.error?.message ?? 'sin dato';
 return [{ json: armarMailDeFalla(nodo, mensaje) }];`
 
-const conLogica = (cuerpo) => `${lecturaDeLogica()}\n${cuerpo}\n`
+const conLogica = (cuerpo, archivo) => `${lecturaDeLogica(archivo)}\n${cuerpo}\n`
 
-const nodoDeCodigo = (name, posicion, cuerpo) => ({
-  parameters: { jsCode: conLogica(cuerpo) },
+const nodoDeCodigo = (name, posicion, cuerpo, archivo = ARCHIVO_DE_LOGICA) => ({
+  parameters: { jsCode: conLogica(cuerpo, archivo) },
   type: 'n8n-nodes-base.code',
   typeVersion: 2,
   position: posicion,
@@ -204,7 +210,261 @@ export function armarFlujo() {
   }
 }
 
+// ---------------------------------------------------------------------------
+// El flujo de los precios de mercado (acciones, CEDEARs y ONs), al abrir la app.
+
+/** La API de PPI. Las claves no van acá: son la credencial "PPI claves de API". */
+const PPI = 'https://clientapi.portfoliopersonal.com/api/1.0'
+const PPI_CRED = { httpCustomAuth: { id: null, name: 'PPI claves de API' } }
+const WEBHOOK = 'Al abrir la app'
+const LOGICA_MERCADO = ARCHIVO_DE_LOGICA_DE_MERCADO
+
+const codigoDeMercado = (name, posicion, cuerpo) => nodoDeCodigo(name, posicion, cuerpo, LOGICA_MERCADO)
+
+/** Un pedido HTTP que devuelve el código de estado y no corta el flujo si falla: la lógica decide. */
+const respuestaCompleta = { response: { response: { fullResponse: true, neverError: true } } }
+
+const respuestaAlWebhook = (name, posicion, cuerpo, codigo = 200) => ({
+  parameters: { respondWith: 'json', responseBody: cuerpo, options: { responseCode: codigo } },
+  type: 'n8n-nodes-base.respondToWebhook',
+  typeVersion: 1.1,
+  position: posicion,
+  name,
+})
+
+const condicionVerdadera = (id, expresion) => ({
+  conditions: {
+    options: { caseSensitive: true, leftValue: '', typeValidation: 'strict', version: 2 },
+    conditions: [{ id, leftValue: expresion, rightValue: '', operator: { type: 'boolean', operation: 'true', singleValue: true } }],
+    combinator: 'and',
+  },
+  options: {},
+})
+
+const si = (name, posicion, id, expresion) => ({
+  parameters: condicionVerdadera(id, expresion),
+  type: 'n8n-nodes-base.if',
+  typeVersion: 2.2,
+  position: posicion,
+  name,
+})
+
+const reservarElAviso = (name, posicion) => ({
+  parameters: { operation: 'executeQuery', query: 'select public.reservar_aviso_del_dia() as primero', options: {} },
+  type: 'n8n-nodes-base.postgres',
+  typeVersion: 2.5,
+  position: posicion,
+  name,
+  credentials: BASE,
+})
+
+const pedidoAPpi = (name, posicion, ruta, consulta) => ({
+  parameters: {
+    url: `${PPI}${ruta}`,
+    authentication: 'genericCredentialType',
+    genericAuthType: 'httpCustomAuth',
+    sendQuery: true,
+    queryParameters: { parameters: consulta },
+    sendHeaders: true,
+    headerParameters: {
+      parameters: [{ name: 'Authorization', value: "=Bearer {{ $('Entrar a PPI').first().json.accessToken }}" }],
+    },
+    options: respuestaCompleta,
+  },
+  type: 'n8n-nodes-base.httpRequest',
+  typeVersion: 4.2,
+  position: posicion,
+  name,
+  credentials: PPI_CRED,
+})
+
+const DECIDIR_CON_LA_RESERVA = `return [{ json: { estado: leerReserva($input.first().json) } }];`
+
+const ELEGIR_LOS_INSTRUMENTOS = `return instrumentosDeMercado($input.all().map((i) => i.json)).map((json) => ({ json }));`
+
+const ARMAR_LAS_CONSULTAS = `const instrumentos = $('¿Hay algo para pedir?').all().map((i) => i.json);
+return instrumentos.map((i) => ({ json: { instrumento_id: i.id, ...consultaDePpi(i) } }));`
+
+const ARMAR_LOS_PRECIOS_DE_MERCADO = `${HOY}
+const instrumentos = $('¿Hay algo para pedir?').all().map((i) => i.json);
+const consultas = $('Armar las consultas').all().map((i) => i.json);
+const busquedas = $('Buscar la especie').all().map((i) => i.json);
+const actuales = $input.all().map((i) => i.json);
+const respuestas = consultas.map((c, n) => respuestaDePpi(c.instrumento_id, busquedas[n], actuales[n]));
+const { precios, problemas } = armarPreciosDeMercado(instrumentos, respuestas, hoy);
+return [{ json: { precios, problemas, mail: armarMailDeMercado(problemas) } }];`
+
+const ARMAR_EL_MAIL_DE_FALLA_DE_MERCADO = `const { execution } = $('Si el pedido falla').first().json;
+const nodo = execution.lastNodeExecuted ?? 'sin dato';
+const mensaje = execution.error?.message ?? 'sin dato';
+return [{ json: armarMailDeFallaDeMercado(nodo, mensaje) }];`
+
+const salidaDelSwitch = (estado) => ({
+  conditions: {
+    options: { caseSensitive: true, leftValue: '', typeValidation: 'strict', version: 2 },
+    conditions: [{ leftValue: '={{ $json.estado }}', rightValue: estado, operator: { type: 'string', operation: 'equals' } }],
+    combinator: 'and',
+  },
+  renameOutput: true,
+  outputKey: estado,
+})
+
+const unirSalidas = (...salidas) => ({ main: salidas.map((nombres) => nombres.map((node) => ({ node, type: 'main', index: 0 }))) })
+
+export function armarFlujoDeMercado() {
+  const nodes = [
+    {
+      parameters: { httpMethod: 'POST', path: 'lemonhouse-precios', responseMode: 'responseNode', options: {} },
+      type: 'n8n-nodes-base.webhook',
+      typeVersion: 2,
+      position: [0, 0],
+      name: WEBHOOK,
+      webhookId: 'lemonhouse-precios',
+    },
+    {
+      // La base decide con la sesión de quien abrió la app: si no es del
+      // grupo, o si alguien pidió hace menos de 20 minutos, no se pide nada.
+      parameters: {
+        method: 'POST',
+        url: '={{ $env.SUPABASE_URL }}/rest/v1/rpc/reservar_pedido_de_precios',
+        sendHeaders: true,
+        headerParameters: {
+          parameters: [
+            { name: 'apikey', value: '={{ $env.SUPABASE_CLAVE_PUBLICABLE }}' },
+            { name: 'Authorization', value: `={{ $('${WEBHOOK}').first().json.headers.authorization }}` },
+          ],
+        },
+        sendBody: true,
+        specifyBody: 'json',
+        jsonBody: '{}',
+        options: respuestaCompleta,
+      },
+      type: 'n8n-nodes-base.httpRequest',
+      typeVersion: 4.2,
+      position: [240, 0],
+      name: 'Reservar el pedido',
+    },
+    codigoDeMercado('Decidir con la reserva', [480, 0], DECIDIR_CON_LA_RESERVA),
+    {
+      parameters: {
+        rules: { values: ['pedir', 'reciente', 'rechazado'].map(salidaDelSwitch) },
+        options: {},
+      },
+      type: 'n8n-nodes-base.switch',
+      typeVersion: 3.2,
+      position: [720, 0],
+      name: '¿Qué dijo la reserva?',
+    },
+    respuestaAlWebhook('Responder que ya se pidió', [960, 200], '={{ { pedido: false, guardados: 0 } }}'),
+    respuestaAlWebhook('Responder que no puede', [960, 400], '={{ { pedido: false, guardados: 0 } }}', 401),
+    {
+      parameters: {
+        operation: 'executeQuery',
+        query:
+          'select id, tipo, ticker, moneda, codigo_cafci, clave, ultima_fecha::text as ultima_fecha, precio_cada from public.instrumentos_a_cotizar()',
+        options: {},
+      },
+      type: 'n8n-nodes-base.postgres',
+      typeVersion: 2.5,
+      position: [960, 0],
+      name: 'Pedir los instrumentos',
+      credentials: BASE,
+    },
+    { ...codigoDeMercado('Elegir los instrumentos', [1200, 0], ELEGIR_LOS_INSTRUMENTOS), alwaysOutputData: true },
+    si('¿Hay algo para pedir?', [1440, 0], 'hay-instrumentos', '={{ Boolean($json.id) }}'),
+    respuestaAlWebhook('Responder sin nada para pedir', [1680, 200], '={{ { pedido: true, guardados: 0 } }}'),
+    {
+      parameters: {
+        method: 'POST',
+        url: `${PPI}/Account/LoginApi`,
+        authentication: 'genericCredentialType',
+        genericAuthType: 'httpCustomAuth',
+        options: {},
+      },
+      type: 'n8n-nodes-base.httpRequest',
+      typeVersion: 4.2,
+      position: [1680, 0],
+      name: 'Entrar a PPI',
+      executeOnce: true,
+      credentials: PPI_CRED,
+    },
+    codigoDeMercado('Armar las consultas', [1920, 0], ARMAR_LAS_CONSULTAS),
+    pedidoAPpi('Buscar la especie', [2160, 0], '/MarketData/SearchInstrument', [
+      { name: 'ticker', value: '={{ $json.ticker }}' },
+      { name: 'type', value: '={{ $json.type }}' },
+    ]),
+    pedidoAPpi('Pedir el precio', [2400, 0], '/MarketData/Current', [
+      { name: 'ticker', value: "={{ $('Armar las consultas').item.json.ticker }}" },
+      { name: 'type', value: "={{ $('Armar las consultas').item.json.type }}" },
+      { name: 'settlement', value: "={{ $('Armar las consultas').item.json.settlement }}" },
+    ]),
+    codigoDeMercado('Armar los precios', [2640, 0], ARMAR_LOS_PRECIOS_DE_MERCADO),
+    {
+      parameters: {
+        operation: 'executeQuery',
+        query: 'select guardados, salteados from public.guardar_precios($1::jsonb)',
+        options: { queryReplacement: '={{ [JSON.stringify($json.precios)] }}' },
+      },
+      type: 'n8n-nodes-base.postgres',
+      typeVersion: 2.5,
+      position: [2880, 0],
+      name: 'Guardar los precios',
+      credentials: BASE,
+    },
+    respuestaAlWebhook('Responder con lo guardado', [3120, 0], '={{ { pedido: true, guardados: $json.guardados } }}'),
+    si('¿Hay algo que avisar?', [3360, 0], 'hay-mail', "={{ $('Armar los precios').first().json.mail !== null }}"),
+    reservarElAviso('Reservar el aviso del día', [3600, 0]),
+    si('¿Es el primer aviso del día?', [3840, 0], 'primer-aviso', '={{ $json.primero === true }}'),
+    nodoDeCorreo('Mandar el aviso', [4080, 0], "$('Armar los precios').first().json.mail"),
+    {
+      parameters: {},
+      type: 'n8n-nodes-base.errorTrigger',
+      typeVersion: 1,
+      position: [0, 640],
+      name: 'Si el pedido falla',
+    },
+    reservarElAviso('Reservar el aviso de la falla', [240, 640]),
+    si('¿Es el primer aviso de falla del día?', [480, 640], 'primer-aviso-de-falla', '={{ $json.primero === true }}'),
+    codigoDeMercado('Armar el mail de falla', [720, 640], ARMAR_EL_MAIL_DE_FALLA_DE_MERCADO),
+    nodoDeCorreo('Mandar el aviso de falla', [960, 640], '$json'),
+  ]
+
+  const connections = {
+    [WEBHOOK]: unir('Reservar el pedido'),
+    'Reservar el pedido': unir('Decidir con la reserva'),
+    'Decidir con la reserva': unir('¿Qué dijo la reserva?'),
+    '¿Qué dijo la reserva?': unirSalidas(['Pedir los instrumentos'], ['Responder que ya se pidió'], ['Responder que no puede']),
+    'Pedir los instrumentos': unir('Elegir los instrumentos'),
+    'Elegir los instrumentos': unir('¿Hay algo para pedir?'),
+    '¿Hay algo para pedir?': unirSalidas(['Entrar a PPI'], ['Responder sin nada para pedir']),
+    'Entrar a PPI': unir('Armar las consultas'),
+    'Armar las consultas': unir('Buscar la especie'),
+    'Buscar la especie': unir('Pedir el precio'),
+    'Pedir el precio': unir('Armar los precios'),
+    'Armar los precios': unir('Guardar los precios'),
+    'Guardar los precios': unir('Responder con lo guardado'),
+    'Responder con lo guardado': unir('¿Hay algo que avisar?'),
+    '¿Hay algo que avisar?': unir('Reservar el aviso del día'),
+    'Reservar el aviso del día': unir('¿Es el primer aviso del día?'),
+    '¿Es el primer aviso del día?': unir('Mandar el aviso'),
+    'Si el pedido falla': unir('Reservar el aviso de la falla'),
+    'Reservar el aviso de la falla': unir('¿Es el primer aviso de falla del día?'),
+    '¿Es el primer aviso de falla del día?': unir('Armar el mail de falla'),
+    'Armar el mail de falla': unir('Mandar el aviso de falla'),
+  }
+
+  return {
+    name: 'Precios de mercado al abrir la app',
+    nodes,
+    connections,
+    active: false,
+    settings: { executionOrder: 'v1', timezone: ZONA },
+  }
+}
+
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   writeFileSync(ARCHIVO_DEL_FLUJO, `${JSON.stringify(armarFlujo(), null, 2)}\n`)
   console.log(`Escribí ${ARCHIVO_DEL_FLUJO}`)
+  writeFileSync(ARCHIVO_DEL_FLUJO_DE_MERCADO, `${JSON.stringify(armarFlujoDeMercado(), null, 2)}\n`)
+  console.log(`Escribí ${ARCHIVO_DEL_FLUJO_DE_MERCADO}`)
 }

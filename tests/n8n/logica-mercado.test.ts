@@ -12,7 +12,9 @@ import {
   consultaDePpi,
   fechaDelPrecio,
   instrumentosDeMercado,
+  leerReserva,
   monedaDePpi,
+  respuestaDePpi,
 } from '../../n8n/logica-mercado.js'
 
 type Instrumento = {
@@ -221,5 +223,39 @@ describe('armarMailDeFallaDeMercado (C156)', () => {
     expect(mail.texto).toContain('se cortó en el paso "Entrar a PPI"')
     expect(mail.texto).toContain('Motivo: Unauthorized')
     expect(mail.texto).toContain('La app sigue mostrando los últimos precios con su fecha')
+  })
+})
+
+describe('leerReserva (C149, C158)', () => {
+  it('pide solo si la base dijo true', () => {
+    expect(leerReserva({ statusCode: 200, body: true })).toBe('pedir')
+    expect(leerReserva({ statusCode: 200, body: false })).toBe('reciente')
+  })
+
+  it('cualquier otra cosa es rechazo: sin sesión, alguien de afuera o una respuesta rara', () => {
+    expect(leerReserva({ statusCode: 401, body: { message: 'JWT expired' } })).toBe('rechazado')
+    expect(leerReserva({ statusCode: 403, body: { code: '42501' } })).toBe('rechazado')
+    expect(leerReserva({ statusCode: 200, body: 'true' })).toBe('rechazado')
+    expect(leerReserva({ statusCode: 200, body: null })).toBe('rechazado')
+    expect(leerReserva(null)).toBe('rechazado')
+  })
+})
+
+describe('respuestaDePpi', () => {
+  it('toma el cuerpo de lo que salió bien y deja null lo que falló', () => {
+    const busqueda = { statusCode: 200, body: especie('GGAL', 'ACCIONES', 'Pesos') }
+    const fallida = { statusCode: 500, body: { message: 'error' } }
+    expect(respuestaDePpi('a', busqueda, fallida)).toEqual({ instrumento_id: 'a', busqueda: busqueda.body, actual: null })
+    expect(respuestaDePpi('a', null, undefined)).toEqual({ instrumento_id: 'a', busqueda: null, actual: null })
+  })
+
+  it('un instrumento cuyo pedido falló queda con su problema y no frena a los demás', () => {
+    const respuestas = [
+      respuestaDePpi('a', { statusCode: 200, body: especie('GGAL', 'ACCIONES', 'Pesos') }, { statusCode: 500, body: {} }),
+      respuestaDePpi('c', { statusCode: 200, body: especie('AAPLD', 'CEDEARS', 'Dolares') }, { statusCode: 200, body: actual(12) }),
+    ]
+    const { precios, problemas } = armarPreciosDeMercado([accion, cedear], respuestas, HOY)
+    expect(precios.map((p) => p.clave)).toEqual(['AAPLD'])
+    expect(problemas).toEqual([{ instrumento: 'GGAL', motivo: 'PPI no devolvió un precio para GGAL' }])
   })
 })

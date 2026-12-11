@@ -172,3 +172,26 @@ export function armarMailDeFallaDeMercado(nodo, mensaje) {
     ].join('\n'),
   }
 }
+
+/**
+ * Qué hacer con lo que contestó la base al reservar el pedido (C149, C158):
+ * `pedir` si dio true, `reciente` si dio false (alguien pidió hace menos de 20
+ * minutos) y `rechazado` ante cualquier otra cosa: sin sesión, quien no es del
+ * grupo o una respuesta que no se entiende. Ante la duda, no se pide.
+ */
+export function leerReserva(respuesta) {
+  if (respuesta?.statusCode !== 200) return 'rechazado'
+  if (respuesta.body === true) return 'pedir'
+  if (respuesta.body === false) return 'reciente'
+  return 'rechazado'
+}
+
+/**
+ * Junta lo que contestó PPI por un instrumento. Cada pedido llega con su código
+ * de estado: lo que no es 200 cuenta como sin respuesta, y el instrumento queda
+ * con su problema en vez de frenar a los demás.
+ */
+export function respuestaDePpi(instrumentoId, busqueda, actual) {
+  const cuerpo = (r) => (r?.statusCode === 200 ? r.body : null)
+  return { instrumento_id: instrumentoId, busqueda: cuerpo(busqueda), actual: cuerpo(actual) }
+}
