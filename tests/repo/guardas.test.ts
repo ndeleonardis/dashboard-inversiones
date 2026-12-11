@@ -118,3 +118,27 @@ describe('nada de PPI en la app', () => {
     expect(conPpi).toEqual([])
   })
 })
+
+// T8 (precio de USA y cripto). Las claves de Alpaca viven solo en la credencial
+// de n8n: la app no las conoce ni habla con Alpaca (C170, regla 7). La guía
+// explica la credencial sin poner ningún valor.
+describe('nada de Alpaca en la app', () => {
+  const archivosDe = (carpeta: string): string[] =>
+    readdirSync(carpeta, { withFileTypes: true }).flatMap((e) =>
+      e.isDirectory() ? archivosDe(join(carpeta, e.name)) : [join(carpeta, e.name)],
+    )
+
+  it('ni src/ ni .env.example nombran a Alpaca ni sus claves', () => {
+    const ALPACA = /alpaca\.markets|APCA-API|ALPACA_/i
+    const conAlpaca = [...archivosDe('src'), '.env.example'].filter((archivo) => ALPACA.test(readFileSync(archivo, 'utf8')))
+    expect(conAlpaca).toEqual([])
+  })
+
+  it('la guía explica la credencial de Alpaca, con la cuenta de práctica, sin claves reales', () => {
+    const guia = readFileSync('docs/levantar-una-copia.md', 'utf8')
+    expect(guia).toContain('Alpaca claves de API')
+    expect(guia).toContain('APCA-API-KEY-ID')
+    expect(guia).toMatch(/cuenta de práctica/i)
+    expect(guia).not.toMatch(/"APCA-API-(KEY-ID|SECRET-KEY)":\s*"(?!TU-)/)
+  })
+})

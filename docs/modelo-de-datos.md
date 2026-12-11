@@ -21,6 +21,9 @@ erDiagram
   TIPO_OPERACION ||--o{ OPERACION : clasifica
   INSTRUMENTO ||--o{ OPERACION : "se opera en"
   TIPO_INSTRUMENTO ||--o{ INSTRUMENTO : tipifica
+  TIPO_INSTRUMENTO ||--o{ TIPO_MERCADO : "admite"
+  MERCADO ||--o{ TIPO_MERCADO : "admite"
+  TIPO_MERCADO ||--o{ INSTRUMENTO : "cotiza en"
   INSTRUMENTO ||--o| INSTRUMENTO_FCI : detalle
   INSTRUMENTO ||--o| INSTRUMENTO_ON : detalle
   INSTRUMENTO ||--o| INSTRUMENTO_CEDEAR : detalle
@@ -47,7 +50,9 @@ erDiagram
 | `tipo_cuenta` | Catálogo de tipos de cuenta | nombre (banco, comitente nacional, comitente del exterior, billetera) |
 | `cuenta` | Cuenta bancaria o comitente de una persona | persona, tipo de cuenta, entidad (Santander, IOL, Schwab), nombre |
 | `tipo_instrumento` | Catálogo de instrumentos | código, nombre (Acción, CEDEAR, ON, ETF, FCI, Cripto) y cada cuánto cotiza |
-| `instrumento` | La especie exacta que se opera | tipo, ticker con sufijo (AAPL, AAPLD, AAPLC), nombre, moneda, vencimiento (solo la ON) |
+| `mercado` | Catálogo de mercados | código, nombre (Argentina, USA, Cripto) y si va solo en dólares |
+| `tipo_mercado` | Qué mercados admite cada tipo de instrumento | tipo, mercado y cuál es el por defecto. La acción y el ETF admiten Argentina y USA; CEDEAR, ON y FCI, Argentina; la cripto, Cripto |
+| `instrumento` | La especie exacta que se opera | tipo, ticker con sufijo (AAPL, AAPLD, AAPLC), nombre, moneda, mercado (de ahí sale a qué fuente se le pide el precio), vencimiento (solo la ON) |
 | `instrumento_fci` | Detalle de un FCI | código CAFCI, la clave para pedir el precio a la FastAPI |
 | `instrumento_on` | Detalle de una ON | emisor, valor nominal residual |
 | `instrumento_cedear` | Detalle de un CEDEAR | ratio, subyacente |
@@ -64,6 +69,7 @@ erDiagram
 
 - `pedido_de_precios` es una tabla de una sola fila: cuándo fue el último pedido (`pedido_en`) y qué día se mandó el último aviso de cada tipo (`avisado_el` y `falla_avisada_el`). Los miembros la leen y nadie la escribe directo.
 - `reservar_pedido_de_precios()` la llama el proceso con la sesión de quien abrió la app. Falla si no es del grupo, y devuelve `true` solo si el último pedido fue hace más de 20 minutos, anotando el nuevo en el mismo paso: dos aperturas a la vez dan un solo `true`.
+- Desde el cambio `docs/changes/2026-12-11-precio-de-acciones-y-etf-de-usa/`, el mismo pedido trae de Alpaca las acciones y los ETF de USA y la cripto. `instrumentos_a_cotizar()` devuelve el mercado de cada instrumento, y con él el proceso decide la fuente: Argentina a PPI, USA y Cripto a Alpaca.
 - `reservar_aviso_del_dia()` y `reservar_aviso_de_falla_del_dia()` las usa solo `carga_precios`, y devuelven `true` una vez por día argentino: la primera para el mail de instrumentos sin precio (`avisado_el`) y la segunda para el de falla (`falla_avisada_el`). Cada aviso tiene su tope, así uno no tapa al otro.
 
 ### Evolución de un FCI
@@ -108,7 +114,9 @@ Las reglas del PRD no se confían a la interfaz. La base las impide.
 - **Una ON no existe sin vencimiento.** Al vencer deja de cotizar, y sin la fecha su último precio quedaría congelado como si siguiera vigente.
 - **Un gasto sin persona es comunitario.** Es el valor por defecto y no hace falta elegir nada al cargarlo.
 - **Sin precio no es cero.** Una posición sin precio tiene el valor vacío, y un total con alguna sin precio cuenta cuántas faltan y no tiene rendimiento.
-- **Un precio deja de valer si cambia la clave con que se pidió.** Al cambiar el código CAFCI, el ticker o la moneda de un instrumento, sus precios se borran, y el proceso externo trae los nuevos.
+- **Un precio deja de valer si cambia la clave con que se pidió.** Al cambiar el código CAFCI, el ticker, la moneda o el mercado de un instrumento, sus precios se borran, y el proceso externo trae los nuevos.
+- **Cada instrumento tiene un mercado que su tipo admite.** Una clave foránea doble (tipo y mercado) a `tipo_mercado` lo impone: no hay un CEDEAR en USA ni una cripto en Argentina. Sin mercado, toma el por defecto de su tipo.
+- **Lo de USA y la cripto va en dólares.** Un control de `instrumento` rechaza el mercado USA o Cripto en pesos, porque sus fuentes cotizan en dólares y la app nunca convierte.
 
 ## Trampas de dominio
 

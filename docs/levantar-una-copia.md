@@ -285,6 +285,54 @@ Las claves de PPI nunca llegan a la app.
 
 **Para apagarlo,** desactivá el flujo. La app sigue mostrando el último precio con su fecha, y a los 7 días lo marca como desactualizado. Una copia que no trae precios de mercado no necesita nada de esto: sus acciones, CEDEARs y ONs dicen "Sin precio".
 
+## 15. Traer el precio de las acciones y los ETF de USA, y de la cripto
+
+El mismo pedido del paso 14 le pide además a Alpaca el precio de las acciones y los ETF que cotizan en USA, y el de la cripto. Usa el mismo tope de 20 minutos y los mismos mails. Es el mismo flujo (`n8n/precios-mercado.json`): si ya hiciste el paso 14, alcanza con sumar la credencial y reimportarlo.
+
+Qué precio trae:
+- **Acciones y ETF de USA:** el de todo el mercado, con 15 minutos de demora. Fuera de horario, el cierre de la última rueda, con la fecha de ese día en USA.
+- **Cripto:** el último precio contra el dólar (`BTC` se pide como BTC/USD), con la fecha del día argentino en que se operó.
+
+Todo va en dólares: una acción o un ETF de USA y una cripto se cargan siempre en dólares, y la app no deja elegir pesos. Si PPI o Alpaca fallan, la otra fuente guarda igual.
+
+**Antes de empezar.**
+- Tiene que estar el paso 14.
+- **Se usa una cuenta de práctica de Alpaca (paper trading), sin plata real.** Se abre con un mail desde cualquier país. Con sus claves solo se puede operar con plata de mentira, así que si se filtran no hay nada en juego. LemonHouse solo pide precios (un test lo controla sobre el flujo).
+- **Alpaca no permite redistribuir sus datos.** La app los muestra solo a los miembros del grupo, con login, y cada copia usa sus propias claves. Nunca los publiques.
+
+1. **Abrir la cuenta de práctica en Alpaca.**
+   - Registrate en alpaca.markets con un mail. No hace falta abrir una cuenta real.
+   - En el panel, elegí la cuenta de práctica ("Paper"), y en "API Keys" generá las claves. Te muestra la clave (Key) y el secreto (Secret); el secreto se ve una sola vez.
+   - Copialas directo a la credencial del paso siguiente: nunca en un archivo, en el repo ni en un chat.
+2. **Crear la credencial `Alpaca claves de API` en n8n**, de tipo Custom Auth, con los dos encabezados que pide Alpaca:
+   ```json
+   {
+     "headers": {
+       "APCA-API-KEY-ID": "TU-CLAVE",
+       "APCA-API-SECRET-KEY": "TU-SECRETO"
+     }
+   }
+   ```
+3. **Reimportar el flujo**, igual que en el paso 14 (punto 4 y punto 5):
+   - Despublicá la versión anterior antes de publicar la nueva: usan la misma dirección de webhook.
+   - En cada nodo con advertencia, elegí la credencial. Los dos nodos "Pedir a Alpaca" llevan `Alpaca claves de API`.
+   - Mové apenas un nodo y guardá, porque elegir una credencial no cuenta como cambio.
+   - En Settings, poné de nuevo la zona horaria y "Save successful production executions": **Do not save**. Una vez publicado, elegí este mismo flujo como "Error workflow".
+   - Cuando la nueva ande, archivá la vieja.
+4. **Corregir el mercado de lo que ya está cargado.** Las acciones ya cargadas quedaron en el mercado Argentina. Si alguna es de USA (por ejemplo, la tenés en un broker del exterior), entrá a Instrumentos, abrila y cambiá "Mercado" a USA. Sus precios viejos se borran y el próximo pedido trae el de Alpaca. Los ETF ya cargados en dólares quedaron en USA.
+5. **Probarlo.** Abrí la app y mirá Inversiones: las acciones y los ETF de USA y la cripto tienen que mostrar un valor con su fecha.
+
+**Qué mail puede llegar, además de los del paso 14.** Como mucho uno de cada tipo por día.
+
+| Asunto | Qué pasó | Qué hacer |
+|---|---|---|
+| `LemonHouse: N instrumentos sin precio` | Lo mismo que en el paso 14, con motivos de Alpaca | "Alpaca no encontró el ticker": revisá el ticker, o si la acción es en realidad argentina, cambiale el mercado. "Alpaca no tiene el par XYZ/USD": esa cripto no está en Alpaca, o el ticker lleva el par (poné `BTC`, no `BTC/USD`) |
+| `LemonHouse: una fuente de precios no respondió` | PPI o Alpaca no respondieron, o rechazaron las claves. El mail dice cuál. La otra guardó igual | La app sigue con los últimos precios y vuelve a intentar a los 20 minutos. Si dice "código 401" o "403", revisá las claves de esa fuente |
+
+**Si sospechás que se filtraron las claves de Alpaca,** en el panel de Alpaca, "API Keys", regeneralas y cargá las nuevas en la credencial.
+
+**Una copia sin cuenta en Alpaca** no necesita nada de esto mientras no cargue acciones o ETF de USA ni cripto: el flujo no llama a Alpaca si no hay nada para pedirle. Si los carga sin la credencial, quedan en "Sin precio" y llega el mail de falla.
+
 ## Prender Pesaje (opcional)
 
 Pesaje es un registro semanal del peso de personas y mascotas. No tiene que ver con las finanzas: es un módulo aparte que viene apagado, y una copia que no lo prende no lo ve. Sus tablas existen igual en la base, vacías.

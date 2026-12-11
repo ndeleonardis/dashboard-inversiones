@@ -53,11 +53,10 @@ Los precios actuales llegan en la v2, con una sola fuente por tipo de instrument
 | Tipo de instrumento | Fuente |
 |---|---|
 | Acciones argentinas, CEDEARs y ONs | API de PPI (Portfolio Personal Inversiones), con las claves de una cuenta de PPI de alguien del grupo. Se piden al abrir la app, como mucho cada 20 minutos |
-| Acciones y ETFs que cotizan en EE.UU. | Alpaca, plan gratis |
-| Cripto | CoinGecko, plan Demo |
+| Acciones y ETFs que cotizan en USA, y cripto | Alpaca, plan gratis, con las claves de una cuenta de práctica (sin plata real). Las acciones y los ETF con el precio de todo el mercado y 15 minutos de demora; la cripto, el último precio contra el dólar. Se piden en el mismo pedido que PPI, al abrir la app |
 | FCI y dólar | FastAPI de datos-financieros-ar, solo en la copia de Sergio y Noelia |
 
-Cada copia usa sus propias keys. Los términos de PPI permiten el uso propio y prohíben retransmitir los precios, así que solo los ven los miembros de cada copia. Open BYMA Data se descartó el 2026-12-11 porque solo responde a pedidos que se hacen pasar por un navegador. Los ETFs comprados como CEDEAR van a tomar el precio de PPI cuando se sumen los ETF, en otro cambio. En una copia sin la FastAPI los FCI quedan sin precio, porque la CAFCI no permite redistribuir sus datos sin consentimiento.
+Cada instrumento dice en qué mercado cotiza (Argentina, USA o Cripto), y de ahí sale su fuente. Cada copia usa sus propias keys. Los términos de PPI permiten el uso propio y prohíben retransmitir los precios, y Alpaca tampoco permite redistribuir sus datos, así que solo los ven los miembros de cada copia. La cripto se carga siempre en dólares, porque Alpaca la cotiza contra el dólar; CoinGecko, la fuente prevista antes, se descartó el 2026-12-11 para no sumar otra cuenta y otras claves. Open BYMA Data se descartó el 2026-12-11 porque solo responde a pedidos que se hacen pasar por un navegador. Los ETF que se compran en Argentina se cargan como CEDEAR y toman el precio de PPI. En una copia sin la FastAPI los FCI quedan sin precio, porque la CAFCI no permite redistribuir sus datos sin consentimiento.
 
 ## 6. Señales de éxito
 
