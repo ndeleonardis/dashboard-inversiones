@@ -17,11 +17,21 @@ import { formatearCantidad, formatearFecha } from '../../dominio/formato.ts'
 import { NOMBRE_DE_MONEDA } from '../../dominio/moneda.ts'
 import { compararTextos, porNombre } from '../../dominio/nombres.ts'
 import { RUTAS, rutaDeInstrumento } from '../../rutas.ts'
-import { CamposDelActivo, datosDeActivo, validarActivo, type ValoresDeActivo } from './campos.tsx'
+import {
+  CamposDelActivo,
+  datosDeActivo,
+  inicioDelMercado,
+  mercadosDelTipo,
+  validarActivo,
+  type ValoresDeActivo,
+} from './campos.tsx'
 
 const volverALaLista = { a: RUTAS.instrumentos, texto: 'Instrumentos' }
 
 const DETALLES = { fci: 'instrumento_fci', cedear: 'instrumento_cedear', on: 'instrumento_on' } as const
+const MERCADOS = { mercados: 'mercado', tiposDeMercado: 'tipo_mercado' } as const
+
+type Mercados = { mercados: Fila<'mercado'>[]; tiposDeMercado: Fila<'tipo_mercado'>[] }
 
 type Detalles = {
   fci: Fila<'instrumento_fci'>[]
@@ -63,8 +73,8 @@ function datosPropios(instrumento: Fila<'instrumento'>, { fci, cedear, on }: Det
   return null
 }
 
-function CamposDeInstrumento({ tipos }: { tipos: Fila<'tipo_instrumento'>[] }) {
-  const { valores } = useFormulario()
+function CamposDeInstrumento({ tipos, mercados, tiposDeMercado }: { tipos: Fila<'tipo_instrumento'>[] } & Mercados) {
+  const { valores, cambiar } = useFormulario()
   return (
     <>
       <Campo
@@ -72,20 +82,27 @@ function CamposDeInstrumento({ tipos }: { tipos: Fila<'tipo_instrumento'>[] }) {
         etiqueta="Tipo"
         opciones={porNombre(tipos).map((tipo) => ({ valor: tipo.codigo, texto: tipo.nombre }))}
         sinElegir="Elegí el tipo"
+        // Con otro tipo, el mercado pasa al de ese tipo, y la moneda a dólares si va solo en dólares.
+        alCambiar={(tipo) => {
+          const inicio = inicioDelMercado(mercadosDelTipo(tipo, mercados, tiposDeMercado))
+          cambiar('mercado', inicio.mercado)
+          if (inicio.moneda) cambiar('moneda', inicio.moneda)
+        }}
       />
-      <CamposDelActivo tipo={valores.tipo} />
+      {/* El mercado se corrige aunque tenga operaciones, y sus precios se borran (C164). */}
+      <CamposDelActivo tipo={valores.tipo} mercados={mercadosDelTipo(valores.tipo, mercados, tiposDeMercado)} />
     </>
   )
 }
 
 export function ListaDeInstrumentos() {
-  const cargado = useListas({ instrumentos: 'instrumento', tipos: 'tipo_instrumento', ...DETALLES })
+  const cargado = useListas({ instrumentos: 'instrumento', tipos: 'tipo_instrumento', ...DETALLES, ...MERCADOS })
 
   return (
     <>
       <Encabezado titulo="Instrumentos" />
       <Carga cargado={cargado}>
-        {({ instrumentos, tipos, ...detalles }) => {
+        {({ instrumentos, tipos, mercados, ...detalles }) => {
           if (instrumentos.length === 0) {
             return (
               <p className="vacio">
@@ -95,6 +112,8 @@ export function ListaDeInstrumentos() {
             )
           }
           const tipo = (instrumento: Fila<'instrumento'>) => tipos.find((t) => t.codigo === instrumento.tipo)?.nombre ?? ''
+          // Dónde cotiza, de ahí sale su precio (C166).
+          const mercado = (instrumento: Fila<'instrumento'>) => mercados.find((m) => m.codigo === instrumento.mercado)?.nombre
           return (
             <ul className="grilla">
               {[...instrumentos]
@@ -106,7 +125,7 @@ export function ListaDeInstrumentos() {
                       <Link to={rutaDeInstrumento(instrumento.id)} className="tarjeta tarjeta-enlace">
                         <span className="tarjeta-titulo">{instrumento.ticker}</span>
                         <span>{instrumento.nombre}</span>
-                        <span className="tarjeta-detalle">{`${tipo(instrumento)} · ${NOMBRE_DE_MONEDA[instrumento.moneda]}`}</span>
+                        <span className="tarjeta-detalle">{[tipo(instrumento), mercado(instrumento), NOMBRE_DE_MONEDA[instrumento.moneda]].filter(Boolean).join(' · ')}</span>
                         {instrumento.vencimiento && (
                           <span className="tarjeta-detalle">{`Vence el ${formatearFecha(instrumento.vencimiento)}`}</span>
                         )}
@@ -130,6 +149,7 @@ export function EditarInstrumento() {
     tipos: 'tipo_instrumento',
     personas: 'persona',
     ...DETALLES,
+    ...MERCADOS,
   })
   const { guardarInstrumento, borrar } = useCambios()
   const navegar = useNavigate()
@@ -138,7 +158,7 @@ export function EditarInstrumento() {
     <>
       <Encabezado titulo="Editar instrumento" volver={volverALaLista} />
       <Carga cargado={cargado}>
-        {({ instrumentos, tipos, personas, fci, cedear, on }) => {
+        {({ instrumentos, tipos, personas, fci, cedear, on, mercados, tiposDeMercado }) => {
           const instrumento = instrumentos.find((i) => i.id === id)
           if (!instrumento) {
             return (
@@ -176,7 +196,7 @@ export function EditarInstrumento() {
                 }}
                 alGuardar={() => navegar(RUTAS.instrumentos)}
               >
-                <CamposDeInstrumento tipos={tipos} />
+                <CamposDeInstrumento tipos={tipos} mercados={mercados} tiposDeMercado={tiposDeMercado} />
               </Formulario>
               <Autoria fila={instrumento} personas={personas} />
               <Borrar

@@ -1,6 +1,13 @@
 import { screen, within } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
-import { abrirApp, cargarEjemplo, irALaTabla, TIPOS_DE_INSTRUMENTO } from '../../../tests/interfaz/abrir-app.tsx'
+import {
+  abrirApp,
+  cargarEjemplo,
+  irALaTabla,
+  MERCADOS,
+  TIPOS_DE_INSTRUMENTO,
+  TIPOS_DE_MERCADO,
+} from '../../../tests/interfaz/abrir-app.tsx'
 import { crearRepositorioFalso } from '../../../tests/interfaz/repositorio-falso.ts'
 
 async function conEjemplo() {
@@ -257,5 +264,60 @@ describe('datos propios de cada instrumento (C10)', () => {
 
     expect(await screen.findByRole('link', { name: /FCIX/ })).toHaveTextContent('ETF · Pesos')
     expect(await repositorio.listar('instrumento_fci')).toEqual([])
+  })
+})
+
+describe('el mercado en Instrumentos (cambio precio de USA y cripto)', () => {
+  async function conMercados() {
+    const repositorio = crearRepositorioFalso({ tipo_instrumento: TIPOS_DE_INSTRUMENTO, mercado: MERCADOS, tipo_mercado: TIPOS_DE_MERCADO })
+    const { cuenta } = await cargarEjemplo(repositorio)
+    const crm = await repositorio.crear('instrumento', { tipo: 'ACCION', ticker: 'CRM', nombre: 'Ejemplo', moneda: 'USD' })
+    const cedear = await repositorio.crear('instrumento', { tipo: 'CEDEAR', ticker: 'AAPL', nombre: 'Apple', moneda: 'ARS' })
+    await repositorio.crear('operacion', {
+      cuenta_id: cuenta.id,
+      instrumento_id: crm.id,
+      tipo: 'COMPRA',
+      fecha: '2026-11-01',
+      cantidad: '2',
+      precio_unitario: '250',
+      moneda: 'USD',
+    })
+    return { repositorio, crm, cedear }
+  }
+
+  it('la lista muestra el mercado de cada instrumento (C166)', async () => {
+    const { repositorio } = await conMercados()
+    await repositorio.crear('instrumento', { tipo: 'ETF', ticker: 'SPY', nombre: 'Ejemplo', moneda: 'USD' })
+    abrirApp('/instrumentos', repositorio)
+    expect(within(await screen.findByRole('link', { name: /^CRM/ })).getByText('Acción · Argentina · Dólares')).toBeInTheDocument()
+    expect(within(screen.getByRole('link', { name: /^SPY/ })).getByText('ETF · USA · Dólares')).toBeInTheDocument()
+    expect(within(screen.getByRole('link', { name: /^AAPL/ })).getByText('CEDEAR · Argentina · Pesos')).toBeInTheDocument()
+  })
+
+  it('una acción con operaciones se pasa de Argentina a USA, con la moneda fija en dólares (C164)', async () => {
+    const { repositorio, crm } = await conMercados()
+    const { usuario } = abrirApp(`/instrumentos/${crm.id}`, repositorio)
+    const mercado = (await screen.findByLabelText('Mercado')) as HTMLSelectElement
+    expect(mercado.value).toBe('ARG')
+    await usuario.selectOptions(mercado, 'USA')
+    expect(screen.getByLabelText('Moneda')).toBeDisabled()
+    await usuario.click(screen.getByRole('button', { name: 'Guardar' }))
+    await screen.findByRole('link', { name: /^CRM/ })
+    expect(await repositorio.obtener('instrumento', crm.id)).toMatchObject({ mercado: 'USA', moneda: 'USD' })
+  })
+
+  it('un CEDEAR no muestra Mercado al editar (C162)', async () => {
+    const { repositorio, cedear } = await conMercados()
+    abrirApp(`/instrumentos/${cedear.id}`, repositorio)
+    await screen.findByLabelText('Ticker')
+    expect(screen.queryByLabelText('Mercado')).not.toBeInTheDocument()
+  })
+
+  it('si se le cambia el tipo, el mercado pasa al del tipo nuevo', async () => {
+    const { repositorio, cedear } = await conMercados()
+    const { usuario } = abrirApp(`/instrumentos/${cedear.id}`, repositorio)
+    await usuario.selectOptions(await screen.findByLabelText('Tipo'), 'ETF')
+    expect((screen.getByLabelText('Mercado') as HTMLSelectElement).value).toBe('USA')
+    expect(screen.getByLabelText('Moneda')).toHaveValue('USD')
   })
 })
