@@ -337,6 +337,25 @@ function precioDeAlpaca(instrumento, precio, hoy) {
   }
 }
 
+/** Lo que se pide en un pedido: lo argentino a PPI, y lo de USA y la cripto a Alpaca. */
+export function instrumentosAPedir(instrumentos) {
+  const fuentes = [instrumentosDeMercado, instrumentosDeUsa, instrumentosCripto].map((elegir) => new Set(elegir(instrumentos)))
+  return instrumentos.filter((i) => fuentes.some((fuente) => fuente.has(i)))
+}
+
+/**
+ * Lo que el flujo le pide a Alpaca, en un pedido para USA y otro para la
+ * cripto. Un texto vacío es que no hay nada que pedir. `hayArgentina` dice si
+ * hay algo para PPI.
+ */
+export function pedidoAAlpaca(instrumentos) {
+  return {
+    simbolos: simbolosDeUsa(instrumentosDeUsa(instrumentos)),
+    pares: paresDeCripto(instrumentosCripto(instrumentos)),
+    hayArgentina: instrumentosDeMercado(instrumentos).length > 0,
+  }
+}
+
 /** Junta precios y problemas con la misma forma que armarPreciosDeMercado. */
 function armarDeAlpaca(instrumentos, buscar, sinRespuesta, hoy) {
   const precios = []

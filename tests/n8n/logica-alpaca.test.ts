@@ -12,8 +12,10 @@ import {
   fallaDeFuente,
   instrumentosCripto,
   instrumentosDeMercado,
+  instrumentosAPedir,
   instrumentosDeUsa,
   paresDeCripto,
+  pedidoAAlpaca,
   precioDeCripto,
   precioDeUsa,
   simbolosDeUsa,
@@ -69,6 +71,18 @@ describe('qué se le pide a cada fuente (C148 modificado)', () => {
   it('la cripto va sola, como par contra el dólar (C172)', () => {
     expect(instrumentosCripto([ggal, crm, btc, eth])).toEqual([btc, eth])
     expect(paresDeCripto([btc, eth])).toBe('BTC/USD,ETH/USD')
+  })
+})
+
+describe('lo que arma el flujo antes de pedir', () => {
+  it('se pide lo de las tres fuentes, y nada de lo que no tiene fuente', () => {
+    const fci = { ...instrumento('f', 'FCI', 'FONDO', 'ARS', 'ARG'), codigo_cafci: '1', clave: '1' }
+    expect(instrumentosAPedir([ggal, crm, fci, etfAr, btc])).toEqual([ggal, crm, btc])
+  })
+
+  it('el pedido a Alpaca dice qué símbolos y pares pedir, y si hay algo para PPI', () => {
+    expect(pedidoAAlpaca([ggal, crm, spy, btc])).toEqual({ simbolos: 'CRM,SPY', pares: 'BTC/USD', hayArgentina: true })
+    expect(pedidoAAlpaca([btc])).toEqual({ simbolos: '', pares: 'BTC/USD', hayArgentina: false })
   })
 })
 

@@ -3,6 +3,8 @@
 // Estos tests cuidan que el JSON versionado sea el que arma el script, que nada
 // llegue a PPI sin pasar por la reserva de la base, que a PPI solo se le pidan
 // precios, que avise como mucho una vez por día y que no lleve secretos.
+// Desde el cambio del 2026-12-11 también le pide a Alpaca las acciones y los
+// ETF de USA y la cripto, y cada fuente sigue aunque otra falle.
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { buscarEmailsReales, buscarSecretos } from '../../scripts/guardas.ts'
@@ -53,6 +55,9 @@ function alcanzables(desde: string, evitando: string | null = null): Set<string>
 
 const PPI = 'portfoliopersonal.com'
 const esDePpi = (n: Nodo) => String(n.parameters.url ?? '').includes(PPI)
+const ALPACA = 'alpaca.markets'
+const esDeAlpaca = (n: Nodo) => String(n.parameters.url ?? '').includes(ALPACA)
+const conError = (nombre: string) => (nodo(nombre) as Nodo & { onError?: string }).onError
 
 describe('el JSON versionado', () => {
   it('es exactamente el que arma el script', () => {
@@ -88,17 +93,33 @@ describe('C148. corre cuando alguien abre la app', () => {
     expect(String(nodo('Guardar los precios').parameters.query)).toContain('public.guardar_precios(')
   })
 
-  it('el recorrido va de la lista a PPI y de ahí a armar los precios', () => {
+  it('el recorrido va de la lista a Alpaca, de ahí a PPI y de ahí a armar los precios', () => {
     expect(salidas('¿Qué dijo la reserva?')[0]).toEqual(['Pedir los instrumentos'])
     expect(siguientes('Pedir los instrumentos')).toEqual(['Elegir los instrumentos'])
+    expect(nodo('Elegir los instrumentos').parameters.jsCode).toContain('instrumentosAPedir(')
     expect(siguientes('Elegir los instrumentos')).toEqual(['¿Hay algo para pedir?'])
-    expect(salidas('¿Hay algo para pedir?')).toEqual([['Entrar a PPI'], ['Responder sin nada para pedir']])
-    expect(siguientes('Entrar a PPI')).toEqual(['Armar las consultas'])
+    expect(salidas('¿Hay algo para pedir?')).toEqual([['Armar el pedido a Alpaca'], ['Responder sin nada para pedir']])
+    expect(nodo('Armar el pedido a Alpaca').parameters.jsCode).toContain('pedidoAAlpaca(')
+    expect(siguientes('Armar el pedido a Alpaca')).toEqual(['¿Hay algo de USA?'])
+    expect(salidas('¿Hay algo de USA?')).toEqual([['Pedir a Alpaca'], ['¿Hay cripto?']])
+    expect(siguientes('Pedir a Alpaca')).toEqual(['¿Hay cripto?'])
+    expect(salidas('¿Hay cripto?')).toEqual([['Pedir la cripto a Alpaca'], ['¿Hay algo de Argentina?']])
+    expect(siguientes('Pedir la cripto a Alpaca')).toEqual(['¿Hay algo de Argentina?'])
+    expect(salidas('¿Hay algo de Argentina?')).toEqual([['Entrar a PPI'], ['Armar los precios']])
+    expect(siguientes('Entrar a PPI')).toEqual(['¿Entró a PPI?'])
+    expect(salidas('¿Entró a PPI?')).toEqual([['Armar las consultas'], ['Armar los precios']])
     expect(siguientes('Armar las consultas')).toEqual(['Buscar la especie'])
     expect(siguientes('Buscar la especie')).toEqual(['Pedir el precio'])
     expect(siguientes('Pedir el precio')).toEqual(['Armar los precios'])
     expect(siguientes('Armar los precios')).toEqual(['Guardar los precios'])
-    expect(nodo('Armar los precios').parameters.jsCode).toContain('armarPreciosDeMercado(')
+    expect(nodo('Armar los precios').parameters.jsCode).toContain('armarPrecios({')
+  })
+
+  it('armar los precios mira qué fuentes corrieron: una que se salteó no cuenta como falla', () => {
+    const codigo = String(nodo('Armar los precios').parameters.jsCode)
+    for (const nombre of ['Pedir a Alpaca', 'Pedir la cripto a Alpaca', 'Entrar a PPI', 'Pedir el precio']) {
+      expect(codigo, nombre).toContain(`$('${nombre}').isExecuted`)
+    }
   })
 })
 
@@ -183,7 +204,7 @@ describe('C157. las claves de PPI quedan en n8n', () => {
 
 describe('C156. un aviso por día como mucho', () => {
   it('el mail de problemas pasa por la reserva del aviso del día', () => {
-    expect(siguientes('Responder con lo guardado')).toEqual(['¿Hay algo que avisar?'])
+    expect(siguientes('Responder con lo guardado')).toEqual(['¿Hay algo que avisar?', '¿Alguna fuente falló?'])
     expect(salidas('¿Hay algo que avisar?')[0]).toEqual(['Reservar el aviso del día'])
     expect(String(nodo('Reservar el aviso del día').parameters.query)).toContain('public.reservar_aviso_del_dia()')
     expect(salidas('¿Es el primer aviso del día?')[0]).toEqual(['Mandar el aviso'])
@@ -204,5 +225,62 @@ describe('C156. un aviso por día como mucho', () => {
       expect(nodo(nombre).type).toBe('n8n-nodes-base.emailSend')
       expect(String(nodo(nombre).parameters.toEmail), nombre).toContain('$env.MAIL_AVISOS')
     }
+  })
+})
+
+describe('C155 y C156 modificados. una fuente que falla no frena a las otras', () => {
+  it('los pedidos a Alpaca y el ingreso a PPI siguen de largo si dan error, y devuelven el código', () => {
+    for (const nombre of ['Pedir a Alpaca', 'Pedir la cripto a Alpaca', 'Entrar a PPI']) {
+      expect(conError(nombre), nombre).toBe('continueRegularOutput')
+      expect(JSON.stringify(nodo(nombre).parameters.options), nombre).toContain('"neverError":true')
+    }
+  })
+
+  it('PPI sigue con el token del ingreso, que ahora viene en el cuerpo de la respuesta', () => {
+    for (const nombre of ['Buscar la especie', 'Pedir el precio']) {
+      expect(JSON.stringify(nodo(nombre).parameters), nombre).toContain("$('Entrar a PPI').first().json.body.accessToken")
+    }
+  })
+
+  it('una fuente que no respondió manda el mail de falla, con su propio tope del día', () => {
+    expect(salidas('¿Alguna fuente falló?')[0]).toEqual(['Reservar el aviso de falla de las fuentes'])
+    expect(String(nodo('Reservar el aviso de falla de las fuentes').parameters.query)).toContain(
+      'public.reservar_aviso_de_falla_del_dia()',
+    )
+    expect(salidas('¿Es el primer aviso de falla de las fuentes?')[0]).toEqual(['Mandar el aviso de falla de las fuentes'])
+    expect(String(nodo('Mandar el aviso de falla de las fuentes').parameters.subject)).toContain('mailDeFalla')
+    expect(String(nodo('Mandar el aviso de falla de las fuentes').parameters.toEmail)).toContain('$env.MAIL_AVISOS')
+  })
+})
+
+describe('C167, C172 y C170. a Alpaca solo se le piden precios', () => {
+  it('las únicas direcciones de Alpaca son las de los snapshots de acciones y de cripto', () => {
+    const direcciones = textoVersionado.match(/https?:\/\/[^"\s]*alpaca\.markets[^"\s]*/g) ?? []
+    expect(direcciones.sort()).toEqual([
+      'https://data.alpaca.markets/v1beta3/crypto/us/snapshots',
+      'https://data.alpaca.markets/v2/stocks/snapshots',
+    ])
+    expect(textoVersionado).not.toMatch(/api\.alpaca\.markets|paper-api/)
+    expect(versionado.nodes.filter(esDeAlpaca).map((n) => n.name).sort()).toEqual(['Pedir a Alpaca', 'Pedir la cripto a Alpaca'])
+  })
+
+  it('las acciones van con todo el mercado y 15 minutos de demora, y todo por GET (C167)', () => {
+    expect(JSON.stringify(nodo('Pedir a Alpaca').parameters)).toContain('{"name":"feed","value":"delayed_sip"}')
+    for (const n of versionado.nodes.filter(esDeAlpaca)) expect(n.parameters.method ?? 'GET', n.name).toBe('GET')
+  })
+
+  it('nada llega a Alpaca sin la reserva', () => {
+    for (const n of versionado.nodes.filter(esDeAlpaca)) {
+      expect(alcanzables('Al abrir la app', 'Reservar el pedido').has(n.name)).toBe(false)
+      expect(alcanzables('Responder que ya se pidió').has(n.name)).toBe(false)
+      expect(alcanzables('Responder que no puede').has(n.name)).toBe(false)
+    }
+  })
+
+  it('usan la credencial "Alpaca claves de API" por nombre, y el JSON no lleva sus encabezados (C170, regla 7)', () => {
+    for (const n of versionado.nodes.filter(esDeAlpaca)) {
+      expect(n.credentials?.httpCustomAuth, n.name).toEqual({ id: null, name: 'Alpaca claves de API' })
+    }
+    expect(textoVersionado).not.toMatch(/APCA-API/i)
   })
 })

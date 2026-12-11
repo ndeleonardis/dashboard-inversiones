@@ -1,8 +1,9 @@
 // Arma los dos flujos de n8n que traen precios:
 // - n8n/precios-fci.json, el de las 23:30 que copia los valores de los FCI, con
 //   la lógica de n8n/logica.js;
-// - n8n/precios-mercado.json, el que trae de PPI el precio de las acciones, los
-//   CEDEARs y las ONs cuando alguien abre la app, con n8n/logica-mercado.js.
+// - n8n/precios-mercado.json, el que trae los precios de mercado cuando alguien
+//   abre la app, con n8n/logica-mercado.js: de PPI las acciones, los CEDEARs y
+//   las ONs argentinas, y de Alpaca las acciones y los ETF de USA y la cripto.
 // Los flujos son cascarones: pasan datos de un nodo a otro y las decisiones
 // están en la lógica, que acá se pega en cada nodo de código (n8n no puede
 // importar archivos). Se corre con `npm run flujo`, y un test comprueba que
@@ -211,11 +212,21 @@ export function armarFlujo() {
 }
 
 // ---------------------------------------------------------------------------
-// El flujo de los precios de mercado (acciones, CEDEARs y ONs), al abrir la app.
+// El flujo de los precios de mercado, al abrir la app: PPI para lo argentino y
+// Alpaca para USA y la cripto.
 
 /** La API de PPI. Las claves no van acá: son la credencial "PPI claves de API". */
 const PPI = 'https://clientapi.portfoliopersonal.com/api/1.0'
 const PPI_CRED = { httpCustomAuth: { id: null, name: 'PPI claves de API' } }
+/**
+ * La API de datos de Alpaca: solo los snapshots, que son de lectura. Las de
+ * operar (api y paper-api) no aparecen nunca (C170). Las claves son la
+ * credencial "Alpaca claves de API", de una cuenta de práctica.
+ */
+const ALPACA = 'https://data.alpaca.markets'
+const ALPACA_CRED = { httpCustomAuth: { id: null, name: 'Alpaca claves de API' } }
+/** Un nodo que, si da error, sigue con el error como dato: una fuente no frena a las otras (C155). */
+const SIGUE_SI_FALLA = 'continueRegularOutput'
 const WEBHOOK = 'Al abrir la app'
 const LOGICA_MERCADO = ARCHIVO_DE_LOGICA_DE_MERCADO
 
@@ -267,7 +278,7 @@ const pedidoAPpi = (name, posicion, ruta, consulta) => ({
     queryParameters: { parameters: consulta },
     sendHeaders: true,
     headerParameters: {
-      parameters: [{ name: 'Authorization', value: "=Bearer {{ $('Entrar a PPI').first().json.accessToken }}" }],
+      parameters: [{ name: 'Authorization', value: "=Bearer {{ $('Entrar a PPI').first().json.body.accessToken }}" }],
     },
     options: respuestaCompleta,
   },
@@ -280,19 +291,30 @@ const pedidoAPpi = (name, posicion, ruta, consulta) => ({
 
 const DECIDIR_CON_LA_RESERVA = `return [{ json: { estado: leerReserva($input.first().json) } }];`
 
-const ELEGIR_LOS_INSTRUMENTOS = `return instrumentosDeMercado($input.all().map((i) => i.json)).map((json) => ({ json }));`
+const ELEGIR_LOS_INSTRUMENTOS = `return instrumentosAPedir($input.all().map((i) => i.json)).map((json) => ({ json }));`
 
-const ARMAR_LAS_CONSULTAS = `const instrumentos = $('¿Hay algo para pedir?').all().map((i) => i.json);
+const ARMAR_EL_PEDIDO_A_ALPACA = `return [{ json: pedidoAAlpaca($input.all().map((i) => i.json)) }];`
+
+const ARMAR_LAS_CONSULTAS = `const instrumentos = instrumentosDeMercado($('¿Hay algo para pedir?').all().map((i) => i.json));
 return instrumentos.map((i) => ({ json: { instrumento_id: i.id, ...consultaDePpi(i) } }));`
 
+// Cada fuente cuenta solo si se le pidió: un nodo que se salteó no es una
+// falla. Si se entró a PPI pero no a pedir precios (el ingreso falló), las
+// respuestas quedan vacías y la falla la dice el ingreso.
 const ARMAR_LOS_PRECIOS_DE_MERCADO = `${HOY}
 const instrumentos = $('¿Hay algo para pedir?').all().map((i) => i.json);
-const consultas = $('Armar las consultas').all().map((i) => i.json);
-const busquedas = $('Buscar la especie').all().map((i) => i.json);
-const actuales = $input.all().map((i) => i.json);
-const respuestas = consultas.map((c, n) => respuestaDePpi(c.instrumento_id, busquedas[n], actuales[n]));
-const { precios, problemas } = armarPreciosDeMercado(instrumentos, respuestas, hoy);
-return [{ json: { precios, problemas, mail: armarMailDeMercado(problemas) } }];`
+const respuestasDePpi = () => {
+  if (!$('Pedir el precio').isExecuted) return [];
+  const consultas = $('Armar las consultas').all().map((i) => i.json);
+  const busquedas = $('Buscar la especie').all().map((i) => i.json);
+  const actuales = $('Pedir el precio').all().map((i) => i.json);
+  return consultas.map((c, n) => respuestaDePpi(c.instrumento_id, busquedas[n], actuales[n]));
+};
+const ppi = $('Entrar a PPI').isExecuted ? { login: $('Entrar a PPI').first().json, respuestas: respuestasDePpi() } : null;
+const usa = $('Pedir a Alpaca').isExecuted ? $('Pedir a Alpaca').first().json : null;
+const cripto = $('Pedir la cripto a Alpaca').isExecuted ? $('Pedir la cripto a Alpaca').first().json : null;
+const ahora = new Date().toISOString();
+return [{ json: armarPrecios({ instrumentos, ppi, usa, cripto, ahora, hoy }) }];`
 
 const ARMAR_EL_MAIL_DE_FALLA_DE_MERCADO = `const { execution } = $('Si el pedido falla').first().json;
 const nodo = execution.lastNodeExecuted ?? 'sin dato';
@@ -307,6 +329,26 @@ const salidaDelSwitch = (estado) => ({
   },
   renameOutput: true,
   outputKey: estado,
+})
+
+const PEDIDO_A_ALPACA = "$('Armar el pedido a Alpaca').first().json"
+
+const pedidoAAlpacaHttp = (name, posicion, ruta, simbolos, extra = []) => ({
+  parameters: {
+    url: `${ALPACA}${ruta}`,
+    authentication: 'genericCredentialType',
+    genericAuthType: 'httpCustomAuth',
+    sendQuery: true,
+    queryParameters: { parameters: [{ name: 'symbols', value: `={{ ${PEDIDO_A_ALPACA}.${simbolos} }}` }, ...extra] },
+    options: respuestaCompleta,
+  },
+  type: 'n8n-nodes-base.httpRequest',
+  typeVersion: 4.2,
+  position: posicion,
+  name,
+  executeOnce: true,
+  onError: SIGUE_SI_FALLA,
+  credentials: ALPACA_CRED,
 })
 
 const unirSalidas = (...salidas) => ({ main: salidas.map((nombres) => nombres.map((node) => ({ node, type: 'main', index: 0 }))) })
@@ -375,32 +417,40 @@ export function armarFlujoDeMercado() {
     { ...codigoDeMercado('Elegir los instrumentos', [1200, 0], ELEGIR_LOS_INSTRUMENTOS), alwaysOutputData: true },
     si('¿Hay algo para pedir?', [1440, 0], 'hay-instrumentos', '={{ Boolean($json.id) }}'),
     respuestaAlWebhook('Responder sin nada para pedir', [1680, 200], '={{ { pedido: true, guardados: 0 } }}'),
+    codigoDeMercado('Armar el pedido a Alpaca', [1680, 0], ARMAR_EL_PEDIDO_A_ALPACA),
+    si('¿Hay algo de USA?', [1920, 0], 'hay-usa', `={{ ${PEDIDO_A_ALPACA}.simbolos !== '' }}`),
+    pedidoAAlpacaHttp('Pedir a Alpaca', [2160, -200], '/v2/stocks/snapshots', 'simbolos', [{ name: 'feed', value: 'delayed_sip' }]),
+    si('¿Hay cripto?', [2400, 0], 'hay-cripto', `={{ ${PEDIDO_A_ALPACA}.pares !== '' }}`),
+    pedidoAAlpacaHttp('Pedir la cripto a Alpaca', [2640, -200], '/v1beta3/crypto/us/snapshots', 'pares'),
+    si('¿Hay algo de Argentina?', [2880, 0], 'hay-argentina', `={{ ${PEDIDO_A_ALPACA}.hayArgentina === true }}`),
     {
       parameters: {
         method: 'POST',
         url: `${PPI}/Account/LoginApi`,
         authentication: 'genericCredentialType',
         genericAuthType: 'httpCustomAuth',
-        options: {},
+        options: respuestaCompleta,
       },
       type: 'n8n-nodes-base.httpRequest',
       typeVersion: 4.2,
-      position: [1680, 0],
+      position: [3120, -200],
       name: 'Entrar a PPI',
       executeOnce: true,
+      onError: SIGUE_SI_FALLA,
       credentials: PPI_CRED,
     },
-    codigoDeMercado('Armar las consultas', [1920, 0], ARMAR_LAS_CONSULTAS),
-    pedidoAPpi('Buscar la especie', [2160, 0], '/MarketData/SearchInstrument', [
+    si('¿Entró a PPI?', [3360, -200], 'entro-a-ppi', '={{ $json.statusCode === 200 }}'),
+    codigoDeMercado('Armar las consultas', [3600, -200], ARMAR_LAS_CONSULTAS),
+    pedidoAPpi('Buscar la especie', [3840, -200], '/MarketData/SearchInstrument', [
       { name: 'ticker', value: '={{ $json.ticker }}' },
       { name: 'type', value: '={{ $json.type }}' },
     ]),
-    pedidoAPpi('Pedir el precio', [2400, 0], '/MarketData/Current', [
+    pedidoAPpi('Pedir el precio', [4080, -200], '/MarketData/Current', [
       { name: 'ticker', value: "={{ $('Armar las consultas').item.json.ticker }}" },
       { name: 'type', value: "={{ $('Armar las consultas').item.json.type }}" },
       { name: 'settlement', value: "={{ $('Armar las consultas').item.json.settlement }}" },
     ]),
-    codigoDeMercado('Armar los precios', [2640, 0], ARMAR_LOS_PRECIOS_DE_MERCADO),
+    codigoDeMercado('Armar los precios', [4320, 0], ARMAR_LOS_PRECIOS_DE_MERCADO),
     {
       parameters: {
         operation: 'executeQuery',
@@ -409,15 +459,20 @@ export function armarFlujoDeMercado() {
       },
       type: 'n8n-nodes-base.postgres',
       typeVersion: 2.5,
-      position: [2880, 0],
+      position: [4560, 0],
       name: 'Guardar los precios',
       credentials: BASE,
     },
-    respuestaAlWebhook('Responder con lo guardado', [3120, 0], '={{ { pedido: true, guardados: $json.guardados } }}'),
-    si('¿Hay algo que avisar?', [3360, 0], 'hay-mail', "={{ $('Armar los precios').first().json.mail !== null }}"),
-    reservarElAviso('Reservar el aviso del día', [3600, 0]),
-    si('¿Es el primer aviso del día?', [3840, 0], 'primer-aviso', '={{ $json.primero === true }}'),
-    nodoDeCorreo('Mandar el aviso', [4080, 0], "$('Armar los precios').first().json.mail"),
+    respuestaAlWebhook('Responder con lo guardado', [4800, 0], '={{ { pedido: true, guardados: $json.guardados } }}'),
+    si('¿Hay algo que avisar?', [5040, 0], 'hay-mail', "={{ $('Armar los precios').first().json.mail !== null }}"),
+    reservarElAviso('Reservar el aviso del día', [5280, 0]),
+    si('¿Es el primer aviso del día?', [5520, 0], 'primer-aviso', '={{ $json.primero === true }}'),
+    nodoDeCorreo('Mandar el aviso', [5760, 0], "$('Armar los precios').first().json.mail"),
+    // Una fuente que no respondió: el aviso de falla, con su propio tope por día.
+    si('¿Alguna fuente falló?', [5040, 240], 'fuente-fallo', "={{ $('Armar los precios').first().json.mailDeFalla !== null }}"),
+    reservarElAviso('Reservar el aviso de falla de las fuentes', [5280, 240], 'reservar_aviso_de_falla_del_dia'),
+    si('¿Es el primer aviso de falla de las fuentes?', [5520, 240], 'primer-aviso-de-falla-de-fuentes', '={{ $json.primero === true }}'),
+    nodoDeCorreo('Mandar el aviso de falla de las fuentes', [5760, 240], "$('Armar los precios').first().json.mailDeFalla"),
     {
       parameters: {},
       type: 'n8n-nodes-base.errorTrigger',
@@ -439,17 +494,27 @@ export function armarFlujoDeMercado() {
     '¿Qué dijo la reserva?': unirSalidas(['Pedir los instrumentos'], ['Responder que ya se pidió'], ['Responder que no puede']),
     'Pedir los instrumentos': unir('Elegir los instrumentos'),
     'Elegir los instrumentos': unir('¿Hay algo para pedir?'),
-    '¿Hay algo para pedir?': unirSalidas(['Entrar a PPI'], ['Responder sin nada para pedir']),
-    'Entrar a PPI': unir('Armar las consultas'),
+    '¿Hay algo para pedir?': unirSalidas(['Armar el pedido a Alpaca'], ['Responder sin nada para pedir']),
+    'Armar el pedido a Alpaca': unir('¿Hay algo de USA?'),
+    '¿Hay algo de USA?': unirSalidas(['Pedir a Alpaca'], ['¿Hay cripto?']),
+    'Pedir a Alpaca': unir('¿Hay cripto?'),
+    '¿Hay cripto?': unirSalidas(['Pedir la cripto a Alpaca'], ['¿Hay algo de Argentina?']),
+    'Pedir la cripto a Alpaca': unir('¿Hay algo de Argentina?'),
+    '¿Hay algo de Argentina?': unirSalidas(['Entrar a PPI'], ['Armar los precios']),
+    'Entrar a PPI': unir('¿Entró a PPI?'),
+    '¿Entró a PPI?': unirSalidas(['Armar las consultas'], ['Armar los precios']),
     'Armar las consultas': unir('Buscar la especie'),
     'Buscar la especie': unir('Pedir el precio'),
     'Pedir el precio': unir('Armar los precios'),
     'Armar los precios': unir('Guardar los precios'),
     'Guardar los precios': unir('Responder con lo guardado'),
-    'Responder con lo guardado': unir('¿Hay algo que avisar?'),
+    'Responder con lo guardado': unirSalidas(['¿Hay algo que avisar?', '¿Alguna fuente falló?']),
     '¿Hay algo que avisar?': unir('Reservar el aviso del día'),
     'Reservar el aviso del día': unir('¿Es el primer aviso del día?'),
     '¿Es el primer aviso del día?': unir('Mandar el aviso'),
+    '¿Alguna fuente falló?': unir('Reservar el aviso de falla de las fuentes'),
+    'Reservar el aviso de falla de las fuentes': unir('¿Es el primer aviso de falla de las fuentes?'),
+    '¿Es el primer aviso de falla de las fuentes?': unir('Mandar el aviso de falla de las fuentes'),
     'Si el pedido falla': unir('Reservar el aviso de la falla'),
     'Reservar el aviso de la falla': unir('¿Es el primer aviso de falla del día?'),
     '¿Es el primer aviso de falla del día?': unir('Armar el mail de falla'),
