@@ -2,7 +2,7 @@
 
 > Cambio sobre la v1. Fecha 2026-12-11. Implementa la spec `docs/changes/2026-12-10-precio-de-acciones-cedears-y-ons/spec.md`. La spec dice qué se construye. Este plan dice cómo, con qué herramientas y en qué orden.
 >
-> Aprobado el 2026-12-11.
+> Aprobado el 2026-12-11. Implementado (T1 a T10), probado contra PPI real y en el sitio publicado, y cerrado el mismo día con la fusión en la spec principal.
 
 ## 1. Objetivo
 

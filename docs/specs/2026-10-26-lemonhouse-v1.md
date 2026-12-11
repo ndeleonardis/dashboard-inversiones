@@ -22,9 +22,11 @@
 
 > Actualizada el 2026-12-10 al cerrar el cambio `docs/changes/2026-12-09-menu-e-inversiones/`: el menú agrupa las tablas en "Tablas Mant." (C123 a C126) y la posición sale de la cuenta a una pantalla propia, Inversiones, que junta lo de todas las cuentas por instrumento (C127 a C144). C135 modifica C12, C136 modifica C34, C37 y C39, y C137 modifica C114: se reescriben en su lugar con el cambio aplicado. Se suman las decisiones de la verificación (C130, C131, C144 y la tabla de errores).
 
+> Actualizada el 2026-12-11 al cerrar el cambio `docs/changes/2026-12-10-precio-de-acciones-cedears-y-ons/`: el precio de las acciones, los CEDEARs y las ONs llega de la API de PPI al abrir la app, como mucho una vez cada 20 minutos, con aviso por mail (C148 a C159). C160 va a "Futuro". La fuente era Open BYMA Data, que solo responde a pedidos que se hacen pasar por un navegador. Se suman las decisiones de la verificación y de la revisión de código, entre ellas C156 (un mail de cada tipo por día) y la tabla de errores.
+
 ## 1. Overview
 
-La v1 de LemonHouse permite entrar con usuario y registrar en un solo lugar las personas del grupo, sus cuentas, los instrumentos, las compras y ventas, los gastos y los ingresos, en pesos y en dólares. Una pantalla de resumen muestra cuánto quedó del mes para invertir y cuánto hay invertido a costo de compra, por persona y del grupo. Desde el 2026-11-03 muestra también cuánto vale hoy cada posición y lo invertido, con el último precio conocido y su fecha. Los precios los trae un proceso externo.
+La v1 de LemonHouse permite entrar con usuario y registrar en un solo lugar las personas del grupo, sus cuentas, los instrumentos, las compras y ventas, los gastos y los ingresos, en pesos y en dólares. Una pantalla de resumen muestra cuánto quedó del mes para invertir y cuánto hay invertido a costo de compra, por persona y del grupo. Desde el 2026-11-03 muestra también cuánto vale hoy cada posición y lo invertido, con el último precio conocido y su fecha. Los precios los trae un proceso externo: los FCI cada noche y, desde el 2026-12-11, las acciones, los CEDEARs y las ONs al abrir la app.
 
 ## 2. Usuarios objetivo
 
@@ -60,14 +62,24 @@ Hoy los gastos están en una planilla o en la cabeza, las inversiones repartidas
 - En Gastos, el reparto del mes por categoría: barras horizontales de mayor a menor, con monto y porcentaje, de a una moneda con un selector Pesos / Dólares. Tocar una barra filtra la grilla por esa categoría (cambio del 2026-11-24).
 - Valor actual de cada posición, en la moneda del instrumento y con la fecha del valor, con la conversión de los FCI (cada mil cuotapartes) y de las ON (cada 100 de valor nominal). "Sin precio" cuando no hay valor conocido. Valor actual de lo invertido, por persona y del grupo, y el rendimiento (cambio del 2026-11-03).
 - Cada noche, a las 23:30, el último valor de cada FCI con código CAFCI, y la primera vez todos los valores desde el 19/10/2026, sin cargar nada a mano. Un mail avisa si la corrida falla, si algún fondo no recibe valor o si la planilla del servicio de cuotapartes está vieja (cambio del 2026-12-03).
+- Al abrir la app, el último precio de cada acción, CEDEAR y ON cargados, traído de la API de PPI por la especie exacta, como mucho una vez cada 20 minutos y sin hacer esperar la pantalla. Un mail avisa, como mucho uno de cada tipo por día, si algún instrumento no recibe precio o si el pedido falla (cambio del 2026-12-11).
 - En cada cuenta que tiene un FCI, dentro de Inversiones, un gráfico día por día de la tenencia contra lo invertido, y el rinde del fondo en los últimos 30 días y desde que hay datos (cambio del 2026-12-03).
 
 ### Queda fuera
 
 | Qué | Motivo |
 |---|---|
-| Traer los valores automáticamente de acciones, CEDEAR, ON, ETF y cripto | Los de los FCI entraron el 2026-12-03. Los demás van en otros cambios, de a una fuente por vez. El valor actual funciona con valores de cualquier origen |
-| Valores de acciones, CEDEAR, ON, ETF y cripto desde sus fuentes | Va en otros cambios, de a una fuente por vez |
+| Traer los valores automáticamente de ETF y cripto | Los de los FCI entraron el 2026-12-03, y los de acciones, CEDEARs y ONs el 2026-12-11. Los demás van en otros cambios, de a una fuente por vez. El valor actual funciona con valores de cualquier origen |
+| Valores de ETF, acciones de EE.UU. y cripto desde sus fuentes | Va en otros cambios, de a una fuente por vez |
+| Traer precios cuando nadie abre la app (cada 20 minutos o al cierre) | Decidido el 2026-12-10: importa el precio al abrir. Los días sin abrir la app no queda precio guardado (cambio del 2026-12-11) |
+| Gráfico de evolución y rinde para acciones, CEDEARs y ONs | Con precios solo de los días en que se abre la app, el histórico tiene huecos y el gráfico se leería mal (cambio del 2026-12-11) |
+| La hora del precio | Se muestra la fecha, como en los FCI (C34). La hora no cambia ninguna decisión (cambio del 2026-12-11) |
+| Comprar, vender, transferir o mirar saldos desde la app | No es para eso. LemonHouse solo lee precios, y nunca opera (cambio del 2026-12-11) |
+| Mostrar los precios fuera del grupo | Los términos de PPI permiten el uso propio y prohíben retransmitir el dato a terceros. La app ya es solo para los miembros del grupo, con login (cambio del 2026-12-11) |
+| API de IOL | Elegida primero el 2026-12-10 y cambiada por PPI el 2026-12-11: pide el usuario y la contraseña de la cuenta, que sirven también para entrar a la web, y la cuenta tiene plata. PPI usa claves de API propias, en una cuenta que casi no se usa (cambio del 2026-12-11) |
+| Open BYMA Data | Solo responde a pedidos que se hacen pasar por un navegador. Probado el 2026-12-10 y el 2026-12-11, desde la notebook y desde la VM: con el identificador propio del pedido da 403 ("blocked by a Web Application Firewall"), y solo da 200 con un `User-Agent` de navegador. Disfrazar el pedido es esquivar un bloqueo puesto a propósito, y la app quedaría en "Sin precio" sin aviso si BYMA lo ajusta. No se vuelve a probar (cambio del 2026-12-11) |
+| API oficial de BYMA | Pide contrato y USD 60 por mes (cambio del 2026-12-11) |
+| data912 | Descartada por Noelia el 2026-12-10. Es un proyecto de hobby que avisa que puede apagarse (cambio del 2026-12-11) |
 | Cargar o corregir un valor a mano desde la app | Poco impacto y riesgoso. Un valor escrito a mano puede quedar viejo o inventado sin que se note. Los valores vienen solo de las fuentes |
 | Comprar un FCI por monto y que la app calcule las cuotapartes | Descartado el 2026-11-03. La compra se carga con los datos del comprobante del banco, que es el dato real |
 | Historia del valor y los demás gráficos | Va en otra versión (v3). Se adelantaron el reparto de los gastos del mes (cambio del 2026-11-24) y la evolución de cada FCI (cambio del 2026-12-03) |
@@ -214,6 +226,29 @@ Rinde del fondo:
 - **C118 (P1).** DADO un FCI con valores guardados, CUANDO se mira su gráfico, ENTONCES junto a él se ve el rinde del fondo en los últimos 30 días y desde que hay datos: cuánto cambió el valor de la cuotaparte, en porcentaje y con la fecha desde la que se mide ("+2,1% desde el 03/11"). No depende de las compras ni de las ventas. Lleva signo y color como C42, pero se llama "rinde del fondo" para no confundirlo con el rendimiento de la posición.
 - **C119 (P1).** DADO el rinde de 30 días, que se mide hacia atrás desde la fecha del último valor y no desde hoy (así no cambia si la planilla se atrasa), CUANDO no hay valor de exactamente 30 días atrás, ENTONCES se mide desde el último valor anterior a esa fecha. Si no hay ninguno anterior, no se muestra el de 30 días y queda solo el de desde que hay datos. _Aclarado el 2026-12-03, al verificar el cambio: manda el código._
 
+### Precio de acciones, CEDEARs y ONs (cambio del 2026-12-11)
+
+Traer el precio al abrir:
+
+- **C148 (P0).** DADO una acción, un CEDEAR o una ON cargados como instrumento, CUANDO alguien del grupo abre la app y el último pedido de precios fue hace más de 20 minutos, ENTONCES se le pide a PPI el último precio de cada uno, se guarda, y Inversiones y el Resumen muestran el valor actual (C34) y el rendimiento (C42) sin que nadie cargue nada.
+- **C149 (P0).** DADO que el último pedido de precios fue hace 20 minutos o menos, CUANDO alguien abre la app, ENTONCES no se le pide nada a PPI y se muestran los precios guardados con su fecha. Si dos personas abren la app a la vez, PPI recibe un solo pedido.
+- **C150 (P1).** DADO que se abre la app y hace falta pedir precios, CUANDO se muestra la pantalla, ENTONCES no espera a PPI: se ve enseguida con los precios guardados y se actualiza sola cuando llegan los nuevos.
+- **C151 (P0).** DADO un instrumento, CUANDO se pide su precio, ENTONCES se pide por su ticker exacto, y el precio se guarda solo si la especie que encontró PPI está en la moneda del instrumento. Si está en otra, si PPI no dice en qué moneda está, o si la especie no se encuentra, no se guarda nada y el instrumento sigue con su último precio o "Sin precio" (C37). Nunca se guarda un precio en una moneda que no es la del instrumento (regla 2).
+- **C152 (P0).** DADO una ON, CUANDO llega su precio, ENTONCES se guarda cada 100 de valor nominal, así su valor sale como dice C36.
+- **C153 (P0).** DADO un día sin operaciones (fin de semana, feriado, antes de que abra el mercado o una especie que no operó), CUANDO se pide el precio, ENTONCES se guarda con la fecha del último precio operado, no con la de hoy, así C38 lo marca como desactualizado cuando corresponde.
+- **C154 (P0).** DADO que se pide el precio varias veces en el mismo día, CUANDO se guarda, ENTONCES queda una sola fila por instrumento y fecha, con el último precio. Los demás días no se tocan.
+
+Cuando algo falla:
+
+- **C155 (P0).** DADO que PPI no responde, rechaza las claves o devuelve un error, CUANDO alguien abre la app, ENTONCES la app funciona igual y cada instrumento muestra su último precio con su fecha, o "Sin precio". Nunca muestra $ 0 ni un error que impida usarla.
+- **C156 (P1).** DADO un día en que PPI falló o algún instrumento no recibió precio (especie que no existe o moneda que no coincide), CUANDO pasa, ENTONCES llega un mail a la dueña del proceso que dice qué falló y nombra cada instrumento con su motivo en palabras ("PPI no encontró la especie YCA6O"). Llega como mucho un mail de instrumentos sin precio y uno de falla por día, aunque la app se abra muchas veces. _Modificado el 2026-12-11 en la revisión de código: eran un solo mail por día entre los dos, y un aviso de la mañana tapaba una falla de la tarde._
+
+Seguridad de la cuenta de PPI:
+
+- **C157 (P0).** DADO las claves de API de PPI, CUANDO la app pide precios, ENTONCES nunca llegan al navegador, a la app publicada ni al repo. Viven solo del lado del servidor, en la copia del grupo (regla 7). La contraseña de la cuenta de PPI no se usa ni se guarda en ningún lado.
+- **C158 (P0).** DADO alguien que no entró con un usuario del grupo, CUANDO intenta disparar un pedido de precios, ENTONCES se rechaza y no se le pide nada a PPI.
+- **C159 (P0).** DADO el pedido de precios, CUANDO habla con PPI, ENTONCES solo consulta precios y busca instrumentos. Nunca crea ni cancela órdenes, transfiere, toca cuentas bancarias ni consulta saldos.
+
 ### Menú (cambio del 2026-12-09)
 
 - **C123 (P0).** DADO el menú, CUANDO se lo abre, ENTONCES muestra en este orden: Resumen, Gastos, Ingresos, Operaciones, Inversiones, Tablas Mant., y después Pesaje (si la copia lo activó, C44) y Salir. Cuentas, Instrumentos, Categorías y Personas ya no están sueltas.
@@ -345,6 +380,7 @@ Pesaje no es parte del propósito financiero. Es un registro semanal del peso de
 - **C31 (P2).** El diseño permite pasar a cuentas compartidas como describe `docs/modelo-de-datos.md`.
 - **C102 (P2).** DADO lo invertido, CUANDO se mira su reparto, ENTONCES se ve cuánto hay por tipo de instrumento, por moneda. Se define en otro cambio; este no debe impedirlo.
 - **C103 (P2).** DADO el gráfico de Gastos, CUANDO se elige una persona, ENTONCES muestra sus gastos propios y los comunitarios, con la misma cuenta que C25. Este cambio no debe impedirlo.
+- **C160 (P2).** DADO las acciones, los CEDEARs y las ONs, CUANDO se decida guardar su precio todos los días aunque nadie abra la app, ENTONCES se suma una corrida al cierre y con eso el gráfico y el rinde. Este cambio no debe impedirlo.
 - **C120 (P2).** DADO lo invertido por persona o del grupo, CUANDO estén los históricos de las demás fuentes, ENTONCES se ve su evolución en el Resumen. Este cambio no debe impedirlo.
 
 ## 7. Posibles errores y mitigaciones
@@ -418,12 +454,30 @@ Pesaje no es parte del propósito financiero. Es un registro semanal del peso de
 | Inversiones: dos compras el mismo día | Aparecen las dos, en el orden en que se cargaron |
 | Inversiones: una compra cuyo precio es más alto que el actual y otra más bajo | Cada una muestra su propio rendimiento, en rojo o en verde, aunque la fila sumada diga otra cosa |
 | Inversiones: alguien guardó la dirección de una cuenta para ver su posición | La cuenta se abre igual y el enlace "Ver sus inversiones" lleva a lo mismo |
+| Precio de acciones: PPI caído, claves vencidas o anuladas, o PPI corta el acceso a la API | Los términos le permiten cortarlo cuando quiera. La app sigue con los últimos precios (C155) y llega un mail ese día (C156) |
+| Precio de acciones: una ON que venció | PPI no la encuentra o devuelve un precio viejo. Queda con su último precio y su fecha, y C38 la marca desactualizada. El mail la nombra |
+| Precio de acciones: el ticker cargado no es la especie que se tiene (`AAPL` en vez de `AAPLD`) | La especie está en otra moneda y el precio no se guarda (C151). El mail lo nombra |
+| Precio de acciones: muchas aperturas seguidas | Un pedido cada 20 minutos como mucho (C149), así no se abusa de la API |
+| Precio de acciones: se cambia el ticker o la moneda de un instrumento mientras se piden precios | Rige lo que ya existe: los precios de la clave vieja se borran y el pedido con la clave vieja se saltea |
+| Precio de acciones: alguien consigue las claves de PPI | Con lo que documenta la API, podría operar y transferir, aunque la app nunca lo haga (C159). Se mitiga con las claves solo en el servidor (C157), con poca plata en la cuenta de PPI, y anulando las claves desde la cuenta si se sospecha una filtración |
+| Precio de acciones: los términos de PPI prohíben retransmitir el dato a terceros | Los precios se ven solo dentro del grupo, con login (C158), y nunca se publican. Cada copia usa las claves de PPI de su propio grupo |
+| Precio de acciones: precio de un día sin operaciones | Se guarda con la fecha del último precio operado (C153), nunca como si fuera de hoy |
+| Precio de acciones: una copia de otro grupo sin cuenta en PPI | Sus acciones, CEDEARs y ONs quedan en "Sin precio" (regla 5). Nada de PPI queda fijo en el código: las claves son de cada copia (regla 6) |
+| Precio de acciones: PPI devuelve un precio con fecha posterior a hoy | Se saltea solo ese instrumento y el mail lo nombra, porque la base rechazaría el pedido entero. Decidido el 2026-12-11, al verificar: manda el código |
+| Precio de acciones: PPI devuelve un precio con más de 8 decimales | Se redondea a 8, porque la base no guarda más. Decidido el 2026-12-11, al verificar: manda el código |
+| Precio de acciones: el mismo día hay instrumentos sin precio y además un pedido que falla | Cada aviso tiene su propio tope por día (C156), así que llegan los dos. Decidido el 2026-12-11 en la revisión de código, que cambió lo que se había anotado al verificar |
+| Precio de acciones: un pedido falla | Ya ocupó los 20 minutos (C149): el siguiente intento es la primera apertura después de esos 20 minutos, y el mail lo dice así. Decidido el 2026-12-11 en la revisión de código |
+| Precio de acciones: un precio positivo pero tan chico que redondeado a 8 decimales da cero | No se guarda y el instrumento queda con su problema, así no frena a los demás. Decidido el 2026-12-11 en la revisión de código |
+| Precio de acciones: quien abrió la app queda registrado en el proceso | Las ejecuciones que salen bien no se guardan, porque llevan el token de sesión de quien abrió la app. Las que fallan sí, para ver qué pasó, y el token vence en una hora. Decidido el 2026-12-11 en la revisión de código |
+| Precio de acciones: un grupo con muchos instrumentos (unos 40 o más) | Límite conocido: el pedido puede pasar los 60 segundos que espera la app, y la pantalla no se actualiza sola. Los precios se guardan igual y se ven al volver a entrar. Con 4 instrumentos tarda 2 segundos. Se revisa si un grupo llega a tantos. Anotado el 2026-12-11 en la revisión de código |
+| Precio de acciones: alguien golpea la ruta del pedido de precios desde afuera | Además del tope de 20 minutos de la base (C149), el servidor acepta como mucho 10 pedidos por minuto desde una misma dirección, y solo POST. Decidido el 2026-12-11, al verificar: manda el código |
+| Precio de acciones: al subir las migraciones al real, una dice que algo "already exists" | Pasó el 2026-12-11: dos migraciones del 2026-12-10 estaban aplicadas pero no anotadas en la lista de migraciones del proyecto. Se comprobó que existían sus funciones y su vista, y se anotaron como aplicadas sin volver a correrlas. La guía lo explica en "Para tener en cuenta" |
 
 ## 8. Preguntas abiertas
 
 La moneda de la operación quedó resuelta en el plan: se guarda en la operación y tiene que ser la del instrumento.
 
-- **No bloqueante.** ¿Las ON que ya amortizaron cotizan cada 100 de valor nominal original o del residual? Cambia la cuenta de C36 para esas ON. Se confirma con un dato real en el cambio de Open BYMA.
+- **No bloqueante.** ¿Las ON que ya amortizaron cotizan cada 100 de valor nominal original o del residual? Cambia la cuenta de C36 para esas ON. Se confirma con un precio real de PPI cuando el grupo cargue una ON (cambio del 2026-12-11).
 - **No bloqueante.** ¿Siete días es el umbral correcto para "desactualizado" (C38)? Se ajusta después de usarlo.
 - **No bloqueante.** ¿4 días es un buen umbral para avisar que la planilla de la CAFCI está vieja (C113)? Con un fin de semana largo puede avisar de más. Se ajusta después de usarlo. Los otros dos puntos abiertos del cambio del 2026-12-03 quedaron resueltos: el mail va a la dirección de la variable `MAIL_AVISOS` de n8n, y la Clase D de IOL Dólar Ahorro Plus viene en dólares (comprobado el 2026-12-03 contra el banco).
 - **No bloqueante.** En Pesaje, ¿300 kg es un buen tope (C51)? Se ajusta si molesta al usarlo.
