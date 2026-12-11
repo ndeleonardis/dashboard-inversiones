@@ -179,9 +179,9 @@ Los valores actuales los escribe un proceso externo (por ejemplo un flujo de n8n
    select count(*) from public.persona;
    ```
 
-El proceso usa solo dos funciones:
+El proceso usa estas funciones:
 
-- `instrumentos_a_cotizar()` devuelve el id, el tipo, el ticker, la moneda, el código CAFCI, la **clave** y la fecha del último valor guardado (`ultima_fecha`, vacía si no tiene ninguno) de cada instrumento. La clave es con lo que se pide el precio a la fuente: el código CAFCI de un FCI y el ticker del resto. Un FCI sin código CAFCI no tiene clave, y no se le puede pedir precio. No trae cantidades, cuentas ni personas.
+- `instrumentos_a_cotizar()` devuelve el id, el tipo, el ticker, la moneda, el código CAFCI, la **clave**, la fecha del último valor guardado (`ultima_fecha`, vacía si no tiene ninguno) y `precio_cada` (cada cuántas unidades cotiza el tipo: 100 para la ON y 1 para el resto) de cada instrumento. La clave es con lo que se pide el precio a la fuente: el código CAFCI de un FCI y el ticker del resto. Un FCI sin código CAFCI no tiene clave, y no se le puede pedir precio. No trae cantidades, cuentas ni personas.
 - `guardar_precios(precios)` recibe todos los precios de una corrida como una lista JSON. Cada precio lleva la clave tal como vino de `instrumentos_a_cotizar()`. `cada` dice cada cuántas unidades es el valor, tal como lo publica la fuente: 1000 para un FCI de la CAFCI, 100 para una ON y 1 para el resto.
   ```sql
   select * from public.guardar_precios('[
@@ -189,6 +189,8 @@ El proceso usa solo dos funciones:
   ]'::jsonb);
   ```
   Devuelve `guardados` (cuántos precios cambiaron) y `salteados`. Si ya hay un precio de ese instrumento en esa fecha, lo reemplaza, y si el mismo instrumento y fecha vienen dos veces, se queda con el último. Saltea, sin fallar, el precio de un instrumento que se borró o cuya clave o moneda cambió mientras corría el proceso: era de otro instrumento. En cambio, un valor inválido (cero, negativo o con más de 8 decimales) o una fecha posterior a hoy rechazan la corrida entera, así el error se nota.
+
+- `reservar_aviso_del_dia()` devuelve `true` la primera vez de cada día y `false` el resto. La usa el flujo del paso 14 para mandar como mucho un mail por día.
 
 Para sacarle el acceso al proceso: `alter role carga_precios nologin;`.
 
@@ -218,6 +220,65 @@ Cada noche, a las 23:30 (hora argentina), un flujo de n8n copia el último valor
 | `LemonHouse: falló la corrida de precios` | La corrida no terminó (el servicio no respondió, o la base rechazó los valores). El mail dice en qué paso | La app sigue mostrando los últimos valores con su fecha, y a la noche siguiente vuelve a intentar sola |
 
 Una corrida sin problemas no manda mail. Si un fondo se queda sin valor y el mail no sale, a los 7 días la app lo marca como desactualizado.
+
+## 14. Traer el precio de las acciones, los CEDEARs y las ONs
+
+Cuando alguien del grupo abre la app, un flujo de n8n trae de la API de PPI (Portfolio Personal Inversiones) el último precio de cada acción, CEDEAR y ON cargados, y lo guarda. Lo hace como mucho una vez cada 20 minutos, aunque la app se abra muchas veces. La app no espera: muestra los precios guardados y se actualiza sola cuando llegan los nuevos. El flujo está en `n8n/precios-mercado.json` y las decisiones (qué se guarda, qué se avisa) están en `n8n/logica-mercado.js`, con sus tests. Se arma con `npm run flujo`: no se edita a mano.
+
+Cómo sigue el pedido:
+1. La app le pega a `/api/precios` de su propio sitio, con la sesión de quien la abrió.
+2. Nginx se lo pasa a n8n.
+3. n8n le pregunta a la base, con esa sesión, si puede pedir: la base dice que no si quien abrió la app no es del grupo, o si alguien pidió hace menos de 20 minutos.
+4. Si puede, n8n entra a PPI con las claves de su credencial, pide cada precio y lo guarda con `carga_precios`.
+
+Las claves de PPI nunca llegan a la app.
+
+**Antes de empezar.**
+- Tienen que estar el paso 12 y las credenciales `LemonHouse carga_precios` y `Correo de avisos` del paso 13, con `MAIL_AVISOS` y `MAIL_DE`.
+- Hace falta una cuenta en PPI de alguien del grupo.
+- **Las claves de la API de PPI permiten operar y transferir, no solo leer precios.** LemonHouse solo busca instrumentos y pide precios (un test lo controla sobre el flujo). Aun así, conviene usar una cuenta de PPI con poca plata.
+- **Los términos de PPI permiten el uso propio y prohíben retransmitir los precios a terceros.** La app los muestra solo a los miembros del grupo, con login, y cada copia usa las claves de su propio grupo. Nunca los publiques.
+
+1. **Activar la API en PPI.**
+   - En tu cuenta de PPI, Gestiones, "Gestión de servicio API". Aceptá los términos y generá las claves (pública y privada).
+   - Copialas directo a la credencial del paso siguiente: nunca en un archivo, en el repo ni en un chat.
+2. **Crear la credencial `PPI claves de API` en n8n**, de tipo Custom Auth, con los encabezados que pide el login de la API REST de PPI. Los valores de `AuthorizedClient` y `ClientKey` son los que indica la documentación de PPI para la API REST.
+   ```json
+   {
+     "headers": {
+       "AuthorizedClient": "EL-DE-LA-DOCUMENTACION",
+       "ClientKey": "EL-DE-LA-DOCUMENTACION",
+       "ApiKey": "TU-CLAVE-PUBLICA",
+       "ApiSecret": "TU-CLAVE-PRIVADA"
+     }
+   }
+   ```
+3. **Cargar dos variables de entorno en n8n**, en el `.env` del stack, como en el paso 13:
+   - `SUPABASE_URL`: la misma dirección que `VITE_SUPABASE_URL` de `.env.production`.
+   - `SUPABASE_CLAVE_PUBLICABLE`: la misma key que `VITE_SUPABASE_PUBLISHABLE_KEY`.
+
+   No son secretos (la app publicada ya las tiene), pero son de tu copia y no van en el repo.
+4. **Importar el flujo.**
+   - En n8n, Workflows, Import from file, y elegí `n8n/precios-mercado.json`.
+   - Abrí cada nodo marcado con una advertencia y elegí su credencial.
+   - En Settings, "Error workflow", elegí este mismo flujo.
+5. **Activarlo** con el interruptor "Active". El webhook solo responde con el flujo activo.
+6. **Sumar `/api/precios` en Nginx.**
+   - Copiá de `docs/nginx-ejemplo.conf` la línea `limit_req_zone` y la `location = /api/precios` al sitio de tu copia.
+   - En `DIRECCION-INTERNA-DEL-WEBHOOK` va la "Production URL" del nodo "Al abrir la app", con el dominio cambiado por la dirección y el puerto con que el servidor llega a n8n (por ejemplo `http://127.0.0.1:5678/webhook/lemonhouse-precios`).
+   - Después: `sudo nginx -t` y, si dice que está bien, `sudo systemctl reload nginx`.
+7. **Probarlo.** Abrí la app en horario de mercado y mirá Inversiones: las acciones, los CEDEARs y las ONs tienen que mostrar un valor con la fecha de hoy. En n8n, Executions, tiene que haber una ejecución que llegó a "Responder con lo guardado". Si abrís la app de nuevo antes de 20 minutos, la ejecución termina en "Responder que ya se pidió".
+
+**Qué mail puede llegar.** Como mucho uno por día.
+
+| Asunto | Qué pasó | Qué hacer |
+|---|---|---|
+| `LemonHouse: N instrumentos sin precio` | Algún instrumento no recibió precio, y el mail dice cuál y por qué. Los demás se guardaron | "No encontró la especie": revisá el ticker (la especie exacta, con su sufijo: `AAPLD` para dólares), o puede ser una ON vencida. "Está cargada en dólares" o "en pesos": el ticker es de la otra especie. "No dice en qué moneda": avisá, hay que revisar la lógica |
+| `LemonHouse: falló el pedido de precios de mercado` | El pedido no terminó (PPI rechazó las claves, no respondió, o la base rechazó los precios). El mail dice en qué paso | La app sigue con los últimos precios. Si fue el paso "Entrar a PPI", revisá que las claves sigan vigentes |
+
+**Si sospechás que se filtraron las claves de PPI,** anulalas en PPI (Gestiones, "Gestión de servicio API"), generá otras y cargalas en la credencial.
+
+**Para apagarlo,** desactivá el flujo. La app sigue mostrando el último precio con su fecha, y a los 7 días lo marca como desactualizado. Una copia que no trae precios de mercado no necesita nada de esto: sus acciones, CEDEARs y ONs dicen "Sin precio".
 
 ## Prender Pesaje (opcional)
 

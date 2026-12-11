@@ -58,6 +58,14 @@ erDiagram
 | `tipo_ingreso` e `ingreso` | Entradas de plata | persona, cuenta (opcional), tipo, fecha, monto, moneda, descripción |
 | `precio` (v2) | Valor de mercado de un instrumento en una fecha | instrumento, fecha, valor, cada cuántas unidades (`cada`), moneda (la del instrumento), fuente, hora de captura. Una fila por instrumento y fecha: si la fuente corrige el valor, se reemplaza. La escribe solo el proceso externo, con el rol `carga_precios` |
 
+### Pedido de precios de mercado
+
+> Cambio `docs/changes/2026-12-10-precio-de-acciones-cedears-y-ons/`. Los precios de las acciones, los CEDEARs y las ONs se piden al abrir la app, como mucho una vez cada 20 minutos.
+
+- `pedido_de_precios` es una tabla de una sola fila: cuándo fue el último pedido (`pedido_en`) y qué día se mandó el último aviso por mail (`avisado_el`). Los miembros la leen y nadie la escribe directo.
+- `reservar_pedido_de_precios()` la llama el proceso con la sesión de quien abrió la app. Falla si no es del grupo, y devuelve `true` solo si el último pedido fue hace más de 20 minutos, anotando el nuevo en el mismo paso: dos aperturas a la vez dan un solo `true`.
+- `reservar_aviso_del_dia()` la usa solo `carga_precios`, y devuelve `true` una vez por día argentino.
+
 ### Evolución de un FCI
 
 > Cambio `docs/changes/2026-12-03-precio-de-los-fci/`. Las dos funciones leen con los permisos de quien pregunta (`security invoker`), así que el RLS sigue valiendo.

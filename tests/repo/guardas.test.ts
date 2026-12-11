@@ -1,3 +1,5 @@
+import { readdirSync, readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import {
   buscarEmailsReales,
@@ -99,5 +101,20 @@ describe('repositorio', () => {
   it('ningún archivo versionado tiene secretos, emails reales ni datos reales', () => {
     const hallazgos = revisarRepo()
     expect(hallazgos.map((h) => `${h.archivo}:${h.linea} ${h.motivo}`)).toEqual([])
+  })
+})
+
+// T7 (precio de acciones, CEDEARs y ONs). Las claves de PPI viven solo en la
+// credencial de n8n: la app no las conoce ni habla con PPI (C157, regla 7).
+describe('nada de PPI en la app', () => {
+  const archivosDe = (carpeta: string): string[] =>
+    readdirSync(carpeta, { withFileTypes: true }).flatMap((e) =>
+      e.isDirectory() ? archivosDe(join(carpeta, e.name)) : [join(carpeta, e.name)],
+    )
+
+  it('ni src/ ni .env.example nombran a PPI ni sus claves', () => {
+    const PPI = /portfoliopersonal|ApiSecret|AuthorizedClient|ClientKey|PPI_/
+    const conPpi = [...archivosDe('src'), '.env.example'].filter((archivo) => PPI.test(readFileSync(archivo, 'utf8')))
+    expect(conPpi).toEqual([])
   })
 })

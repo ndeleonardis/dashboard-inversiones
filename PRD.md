@@ -52,12 +52,12 @@ Los precios actuales llegan en la v2, con una sola fuente por tipo de instrument
 
 | Tipo de instrumento | Fuente |
 |---|---|
-| Acciones argentinas, CEDEARs y ONs | Open BYMA Data |
+| Acciones argentinas, CEDEARs y ONs | API de PPI (Portfolio Personal Inversiones), con las claves de una cuenta de PPI de alguien del grupo. Se piden al abrir la app, como mucho cada 20 minutos |
 | Acciones y ETFs que cotizan en EE.UU. | Alpaca, plan gratis |
 | Cripto | CoinGecko, plan Demo |
 | FCI y dólar | FastAPI de datos-financieros-ar, solo en la copia de Sergio y Noelia |
 
-Cada copia usa sus propias keys. Los ETFs comprados como CEDEAR toman el precio de BYMA. En una copia sin la FastAPI los FCI quedan sin precio, porque la CAFCI no permite redistribuir sus datos sin consentimiento.
+Cada copia usa sus propias keys. Los términos de PPI permiten el uso propio y prohíben retransmitir los precios, así que solo los ven los miembros de cada copia. Open BYMA Data se descartó el 2026-12-11 porque solo responde a pedidos que se hacen pasar por un navegador. Los ETFs comprados como CEDEAR van a tomar el precio de PPI cuando se sumen los ETF, en otro cambio. En una copia sin la FastAPI los FCI quedan sin precio, porque la CAFCI no permite redistribuir sus datos sin consentimiento.
 
 ## 6. Señales de éxito
 
