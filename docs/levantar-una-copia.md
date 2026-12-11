@@ -260,9 +260,14 @@ Las claves de PPI nunca llegan a la app.
    No son secretos (la app publicada ya las tiene), pero son de tu copia y no van en el repo.
 4. **Importar el flujo.**
    - En n8n, Workflows, Import from file, y elegí `n8n/precios-mercado.json`.
-   - Abrí cada nodo marcado con una advertencia y elegí su credencial.
-   - En Settings, "Error workflow", elegí este mismo flujo.
-5. **Activarlo** con el interruptor "Active". El webhook solo responde con el flujo activo.
+   - Abrí cada nodo marcado con una advertencia y elegí su credencial. Los dos nodos de mail casi siempre la piden.
+   - **Elegir una credencial no cuenta como cambio**, así que n8n no la guarda. Después de elegirla, mové apenas cualquier nodo y guardá con Ctrl+S. Si al activar dice "Credential not configured", es esto.
+   - **n8n no toma la configuración que trae el archivo.** En Settings, poné a mano:
+     - "Timezone": America/Argentina/Buenos_Aires.
+     - "Save successful production executions": **Do not save**. Si queda en "Save", cada ejecución guarda el token de sesión de quien abrió la app.
+5. **Activarlo** con el interruptor "Active" (en las versiones nuevas de n8n, el botón "Publish"). El webhook solo responde con el flujo activo.
+   - Recién con el flujo activo se lo puede elegir como flujo de error. Volvé a Settings y en "Error workflow" elegí este mismo flujo. Si aparece dos veces, es la que no está en gris.
+   - **Si estás reemplazando una versión anterior del flujo**, desactivá primero la vieja, porque las dos usan la misma dirección de webhook y n8n no deja activar la nueva. Cuando la nueva ande, archivá la vieja.
 6. **Sumar `/api/precios` en Nginx.**
    - Copiá de `docs/nginx-ejemplo.conf` la línea `limit_req_zone` y la `location = /api/precios` al sitio de tu copia.
    - En `DIRECCION-INTERNA-DEL-WEBHOOK` va la "Production URL" del nodo "Al abrir la app", con el dominio cambiado por la dirección y el puerto con que el servidor llega a n8n (por ejemplo `http://127.0.0.1:5678/webhook/lemonhouse-precios`).
