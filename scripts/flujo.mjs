@@ -403,7 +403,7 @@ export function armarFlujoDeMercado() {
       parameters: {
         operation: 'executeQuery',
         query:
-          'select id, tipo, ticker, moneda, codigo_cafci, clave, ultima_fecha::text as ultima_fecha, precio_cada from public.instrumentos_a_cotizar()',
+          'select id, tipo, ticker, moneda, codigo_cafci, clave, ultima_fecha::text as ultima_fecha, precio_cada, mercado from public.instrumentos_a_cotizar()',
         options: {},
       },
       type: 'n8n-nodes-base.postgres',

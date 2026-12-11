@@ -176,6 +176,13 @@ describe('revisión de código', () => {
     expect(versionado.settings.saveDataErrorExecution).toBe('all')
   })
 
+  it('la lista de instrumentos trae todo lo que usa la lógica, el mercado incluido (T9)', () => {
+    const consulta = String(nodo('Pedir los instrumentos').parameters.query)
+    for (const columna of ['id', 'tipo', 'ticker', 'moneda', 'clave', 'precio_cada', 'mercado']) {
+      expect(consulta, columna).toMatch(new RegExp(`\\b${columna}\\b`))
+    }
+  })
+
   it('una copia sin instrumentos igual recibe respuesta: la consulta devuelve algo aunque no haya filas', () => {
     expect((nodo('Pedir los instrumentos') as Nodo & { alwaysOutputData?: boolean }).alwaysOutputData).toBe(true)
   })
