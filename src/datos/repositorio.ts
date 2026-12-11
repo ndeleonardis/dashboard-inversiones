@@ -98,6 +98,14 @@ export type DatosDeInstrumento = {
 /** Una operación sin su instrumento, que todavía no existe. La moneda es la del instrumento. */
 export type OperacionSinInstrumento = Omit<Alta<'operacion'>, 'instrumento_id' | 'moneda'>
 
+/** Lo que contestó el servidor al pedirle precios de mercado al abrir la app (C148). */
+export type PedidoDePrecios = { pedido: boolean; guardados: number }
+
+/** Dónde le pide la app al servidor que traiga precios de mercado. Es del mismo sitio: Nginx lo pasa al proceso. */
+export const RUTA_DE_PRECIOS = '/api/precios'
+/** Más que esto no se espera: el pedido corre por detrás y la app no lo necesita. */
+const ESPERA_DE_PRECIOS_MS = 60_000
+
 /** Un peso de la carga de un pesaje. El peso va como texto exacto, igual que los montos. */
 export type PesoParaGuardar = { pesaje_integrante_id: string; peso: string; observaciones: string | null }
 
@@ -150,9 +158,24 @@ export interface Repositorio {
   operacionesVigentes(instrumentoId: string): Promise<OperacionVigente[]>
   /** Si quien está conectado tiene su email cargado en una persona. */
   esMiembro(): Promise<boolean>
+  /**
+   * Le pide al servidor que traiga los precios de mercado (C148). Manda solo la
+   * sesión (C157). Nunca falla: ante cualquier problema devuelve null y la app
+   * sigue con los precios guardados (C155).
+   */
+  pedirPreciosDeMercado(): Promise<PedidoDePrecios | null>
 }
 
-export function crearRepositorioSupabase(cliente: Cliente): Repositorio {
+function esPedidoDePrecios(cuerpo: unknown): cuerpo is PedidoDePrecios {
+  if (typeof cuerpo !== 'object' || cuerpo === null) return false
+  const { pedido, guardados } = cuerpo as Record<string, unknown>
+  return typeof pedido === 'boolean' && typeof guardados === 'number' && Number.isInteger(guardados) && guardados >= 0
+}
+
+export function crearRepositorioSupabase(
+  cliente: Cliente,
+  { fetch: pedir = (entrada, opciones) => fetch(entrada, opciones) }: { fetch?: typeof fetch } = {},
+): Repositorio {
   // supabase-js no sigue los tipos cuando la tabla llega como parámetro, así
   // que las consultas genéricas van sin tipos y la interfaz pone los suyos.
   const sinTipos = cliente as unknown as SupabaseClient
@@ -277,6 +300,24 @@ export function crearRepositorioSupabase(cliente: Cliente): Repositorio {
       const { data, error } = await cliente.rpc('es_miembro')
       if (error) throw error
       return data
+    },
+
+    async pedirPreciosDeMercado() {
+      try {
+        const { data } = await cliente.auth.getSession()
+        const token = data.session?.access_token
+        if (!token) return null
+        const respuesta = await pedir(RUTA_DE_PRECIOS, {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${token}` },
+          signal: AbortSignal.timeout(ESPERA_DE_PRECIOS_MS),
+        })
+        if (!respuesta.ok) return null
+        const cuerpo: unknown = await respuesta.json()
+        return esPedidoDePrecios(cuerpo) ? { pedido: cuerpo.pedido, guardados: cuerpo.guardados } : null
+      } catch {
+        return null
+      }
     },
   }
 }

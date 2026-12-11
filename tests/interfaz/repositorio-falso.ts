@@ -13,6 +13,7 @@ import type {
   FilaResumenMes,
   FiltroDeInversiones,
   OperacionVigente,
+  PedidoDePrecios,
   Origen,
   PesoParaGuardar,
   PuntoDeEvolucion,
@@ -35,6 +36,8 @@ export type DatosFalsos = { [T in Origen]?: Fila<T>[] } & {
   /** Los totales para cada filtro, con la misma clave. */
   totales?: Record<string, TotalDeInversiones[]>
   esMiembro?: boolean
+  /** Lo que contesta el pedido de precios de mercado al abrir la app. Por defecto, null: como una copia sin el servicio. */
+  preciosDeMercado?: () => Promise<PedidoDePrecios | null>
   /** El email de quien está conectado. Queda en la autoría de lo que se carga. */
   email?: string
 }
@@ -92,6 +95,7 @@ export function crearRepositorioFalso(datos: DatosFalsos = {}): Repositorio {
     inversiones = {},
     totales = {},
     esMiembro = true,
+    preciosDeMercado = async () => null,
     email = 'ana@example.com',
     ...iniciales
   } = datos
@@ -254,6 +258,10 @@ export function crearRepositorioFalso(datos: DatosFalsos = {}): Repositorio {
 
     async esMiembro() {
       return esMiembro
+    },
+
+    async pedirPreciosDeMercado() {
+      return preciosDeMercado()
     },
   }
   return repositorio

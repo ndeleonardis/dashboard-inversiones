@@ -436,3 +436,76 @@ describe('tipos generados de la base', () => {
     expectTypeOf<Fila<'pesaje_con_variacion'>['peso']>().toEqualTypeOf<number>()
   })
 })
+
+// T5 (precio de acciones, CEDEARs y ONs). Al abrir la app se le pide al
+// servidor que traiga precios de mercado. La app solo manda su sesión: las
+// claves de PPI nunca pasan por el navegador (C157). Y si algo falla, la app
+// sigue como si nada (C155).
+describe('pedirPreciosDeMercado', () => {
+  type Llamada = { url: string; opciones: RequestInit | undefined }
+
+  function conServidor(responder: () => Promise<Response>, token: string | null = 'token-de-la-sesion') {
+    const llamadas: Llamada[] = []
+    const fetchDelServidor: typeof fetch = async (entrada, opciones) => {
+      llamadas.push({ url: String(entrada), opciones })
+      return responder()
+    }
+    const cliente = createClient<Database>('https://ejemplo.supabase.co', 'sb_publishable_prueba', {
+      auth: { persistSession: false, autoRefreshToken: false },
+    })
+    vi.spyOn(cliente.auth, 'getSession').mockResolvedValue({
+      data: { session: token === null ? null : ({ access_token: token } as never) },
+      error: null,
+    } as never)
+    const repositorio = crearRepositorioSupabase(cliente, { fetch: fetchDelServidor })
+    return { repositorio, llamadas }
+  }
+
+  const json = (cuerpo: unknown, estado = 200) =>
+    Promise.resolve(new Response(JSON.stringify(cuerpo), { status: estado, headers: { 'Content-Type': 'application/json' } }))
+
+  it('manda un POST a /api/precios con el token de la sesión, y nada más (C157)', async () => {
+    const { repositorio, llamadas } = conServidor(() => json({ pedido: true, guardados: 3 }))
+    expect(await repositorio.pedirPreciosDeMercado()).toEqual({ pedido: true, guardados: 3 })
+    expect(llamadas).toHaveLength(1)
+    expect(llamadas[0]!.url).toBe('/api/precios')
+    expect(llamadas[0]!.opciones?.method).toBe('POST')
+    expect(llamadas[0]!.opciones?.headers).toEqual({ Authorization: 'Bearer token-de-la-sesion' })
+    expect(llamadas[0]!.opciones?.body).toBeUndefined()
+    expect(llamadas[0]!.opciones?.signal).toBeInstanceOf(AbortSignal)
+  })
+
+  it('si alguien pidió hace poco, devuelve que no se pidió', async () => {
+    const { repositorio } = conServidor(() => json({ pedido: false, guardados: 0 }))
+    expect(await repositorio.pedirPreciosDeMercado()).toEqual({ pedido: false, guardados: 0 })
+  })
+
+  it('sin sesión no pide nada (C158)', async () => {
+    const { repositorio, llamadas } = conServidor(() => json({ pedido: true, guardados: 1 }), null)
+    expect(await repositorio.pedirPreciosDeMercado()).toBeNull()
+    expect(llamadas).toEqual([])
+  })
+
+  it('cualquier falla da null y nunca un error (C155)', async () => {
+    const fallas: [string, () => Promise<Response>][] = [
+      ['una copia sin el servicio (404)', () => json({ message: 'Not Found' }, 404)],
+      ['el servicio falló (500)', () => json({ message: 'error' }, 500)],
+      ['sin permiso (401)', () => json({ pedido: false, guardados: 0 }, 401)],
+      ['sin conexión', () => Promise.reject(new TypeError('Failed to fetch'))],
+      ['se cortó por tiempo', () => Promise.reject(new DOMException('The operation timed out.', 'TimeoutError'))],
+      ['el servidor de desarrollo devuelve la página', () => Promise.resolve(new Response('<!doctype html>', { status: 200 }))],
+      ['un JSON con otra forma', () => json({ ok: true })],
+      ['guardados que no es un número', () => json({ pedido: true, guardados: 'muchos' })],
+    ]
+    for (const [caso, responder] of fallas) {
+      const { repositorio } = conServidor(responder)
+      expect(await repositorio.pedirPreciosDeMercado(), caso).toBeNull()
+    }
+  })
+
+  it('el repositorio falso responde lo que se le configure, y por defecto null', async () => {
+    expect(await crearRepositorioFalso().pedirPreciosDeMercado()).toBeNull()
+    const falso = crearRepositorioFalso({ preciosDeMercado: async () => ({ pedido: true, guardados: 2 }) })
+    expect(await falso.pedirPreciosDeMercado()).toEqual({ pedido: true, guardados: 2 })
+  })
+})
