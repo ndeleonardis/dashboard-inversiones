@@ -1,0 +1,106 @@
+# Cambio: precio de las acciones, los CEDEARs y las ONs
+
+> Cambio sobre la spec `docs/specs/2026-10-26-lemonhouse-v1.md`. Fecha 2026-12-10, fuente cambiada a PPI el 2026-12-11. Solo dice qué cambia.
+>
+> Saca de lo que queda fuera "Traer los valores automáticamente", para las acciones, los CEDEARs y las ONs. Cambia la fuente que el PRD (sección 5) daba para esos tipos: Open BYMA Data pasa a la API de PPI (Portfolio Personal Inversiones), porque Open BYMA Data solo responde a pedidos que se hacen pasar por un navegador. El PRD se actualiza en este cambio.
+
+## 1. Overview
+
+Cuando alguien del grupo abre LemonHouse, la app trae de PPI el último precio de las acciones, los CEDEARs y las ONs del grupo, como mucho una vez cada 20 minutos, y lo guarda. Con eso esos instrumentos muestran su valor actual y su rendimiento sin carga a mano, igual que los FCI.
+
+## 2. Usuarios objetivo
+
+- **Quien mira sus inversiones (Noelia y Sergio).** Abre la app y quiere ver cuánto valen hoy sus acciones, CEDEARs y ONs, sin entrar al broker.
+- **La dueña del proceso de precios (Noelia).** Necesita enterarse si PPI deja de dar precios, sin revisar la app todos los días.
+
+## 3. Contexto del problema
+
+Desde el cambio del 2026-12-03 los FCI tienen valor solo. Las acciones, los CEDEARs y las ONs siguen en "Sin precio", así que el total del grupo se muestra parcial (C41, C132) y no se ve el rendimiento. La fuente elegida el 2026-10-25, Open BYMA Data, ahora bloquea los pedidos automáticos, y saltear ese bloqueo no corresponde.
+
+Las fuentes que quedan piden credenciales de una cuenta de broker con permiso para operar. Noelia tiene cuenta en PPI y casi no la usa: su API da precios en tiempo real, sin costo, con claves de API propias en vez de la contraseña de la cuenta, y si las claves se filtran hay poco en juego.
+
+Traer el precio cada 20 minutos aunque nadie mire no sirve de nada: lo que importa es el precio al momento de abrir la app.
+
+## 4. Señales de éxito
+
+- Al abrir la app en horario de mercado, las acciones, los CEDEARs y las ONs muestran un valor del día, y el total del grupo deja de decir "parcial" por ellas.
+- El valor de una tenencia coincide con el que muestra el broker para la misma especie, salvo los minutos entre una consulta y otra.
+
+## 5. Alcance
+
+### Entra
+
+- Traer al abrir la app el precio de cada acción, CEDEAR y ON que esté cargada como instrumento, desde PPI, por la especie exacta (el ticker define la moneda: `AAPL` en pesos y `AAPLD` en dólares).
+- No volver a pedir si el último pedido fue hace menos de 20 minutos.
+- Guardar el precio con la fecha del día al que corresponde, una fila por instrumento y fecha, que se pisa dentro del mismo día.
+- Mail a la dueña del proceso cuando PPI no responde o algún instrumento no recibe precio, como mucho uno por día.
+- Actualizar la sección 5 del PRD con PPI como fuente de las acciones argentinas, los CEDEARs y las ONs, y con que cada copia usa sus propias claves de PPI.
+
+### Queda fuera
+
+| Qué | Motivo |
+|---|---|
+| ETF, acciones de EE.UU. y cripto | Decisión de Noelia: solo mercado argentino en este cambio. Van en otros cambios, de a una fuente por vez |
+| Traer precios cuando nadie abre la app (cada 20 minutos o al cierre) | Decidido el 2026-12-10: importa el precio al abrir. Los días sin abrir la app no queda precio guardado |
+| Gráfico de evolución y rinde para acciones, CEDEARs y ONs | Con precios solo de los días en que se abre la app, el histórico tiene huecos y el gráfico se leería mal |
+| La hora del precio | Se muestra la fecha, como en los FCI (C34). La hora no cambia ninguna decisión |
+| Comprar, vender, transferir o mirar saldos desde la app | No es para eso. LemonHouse solo lee precios, y nunca opera |
+| Mostrar los precios fuera del grupo | Los términos de PPI permiten el uso propio y prohíben retransmitir el dato a terceros. La app ya es solo para los miembros del grupo, con login |
+| API de IOL | Elegida primero el 2026-12-10 y cambiada por PPI el 2026-12-11: pide el usuario y la contraseña de la cuenta, que sirven también para entrar a la web, y la cuenta tiene plata. PPI usa claves de API propias, en una cuenta que casi no se usa |
+| Open BYMA Data | Solo responde a pedidos que se hacen pasar por un navegador. Probado el 2026-12-10 y el 2026-12-11, desde la notebook y desde la VM: con el identificador propio del pedido da 403 ("blocked by a Web Application Firewall"), y solo da 200 con un `User-Agent` de navegador. Disfrazar el pedido es esquivar un bloqueo puesto a propósito, y la app quedaría en "Sin precio" sin aviso si BYMA lo ajusta. No se vuelve a probar |
+| API oficial de BYMA | Pide contrato y USD 60 por mes |
+| data912 | Descartada por Noelia el 2026-12-10. Es un proyecto de hobby que avisa que puede apagarse |
+
+## 6. Comportamiento esperado
+
+### Traer el precio al abrir (AGREGA)
+
+- **C148 (P0).** DADO una acción, un CEDEAR o una ON cargados como instrumento, CUANDO alguien del grupo abre la app y el último pedido de precios fue hace más de 20 minutos, ENTONCES se le pide a PPI el último precio de cada uno, se guarda, y Inversiones y el Resumen muestran el valor actual (C34) y el rendimiento (C42) sin que nadie cargue nada.
+- **C149 (P0).** DADO que el último pedido de precios fue hace 20 minutos o menos, CUANDO alguien abre la app, ENTONCES no se le pide nada a PPI y se muestran los precios guardados con su fecha. Si dos personas abren la app a la vez, PPI recibe un solo pedido.
+- **C150 (P1).** DADO que se abre la app y hace falta pedir precios, CUANDO se muestra la pantalla, ENTONCES no espera a PPI: se ve enseguida con los precios guardados y se actualiza sola cuando llegan los nuevos.
+- **C151 (P0).** DADO un instrumento, CUANDO se pide su precio, ENTONCES se pide por su ticker exacto, y el precio se guarda solo si la especie que encontró PPI está en la moneda del instrumento. Si está en otra, si PPI no dice en qué moneda está, o si la especie no se encuentra, no se guarda nada y el instrumento sigue con su último precio o "Sin precio" (C37). Nunca se guarda un precio en una moneda que no es la del instrumento (regla 2).
+- **C152 (P0).** DADO una ON, CUANDO llega su precio, ENTONCES se guarda cada 100 de valor nominal, así su valor sale como dice C36.
+- **C153 (P0).** DADO un día sin operaciones (fin de semana, feriado, antes de que abra el mercado o una especie que no operó), CUANDO se pide el precio, ENTONCES se guarda con la fecha del último precio operado, no con la de hoy, así C38 lo marca como desactualizado cuando corresponde.
+- **C154 (P0).** DADO que se pide el precio varias veces en el mismo día, CUANDO se guarda, ENTONCES queda una sola fila por instrumento y fecha, con el último precio. Los demás días no se tocan.
+
+### Cuando algo falla (AGREGA)
+
+- **C155 (P0).** DADO que PPI no responde, rechaza las claves o devuelve un error, CUANDO alguien abre la app, ENTONCES la app funciona igual y cada instrumento muestra su último precio con su fecha, o "Sin precio". Nunca muestra $ 0 ni un error que impida usarla.
+- **C156 (P1).** DADO un día en que PPI falló o algún instrumento no recibió precio (especie que no existe o moneda que no coincide), CUANDO pasa, ENTONCES llega un mail a la dueña del proceso que dice qué falló y nombra cada instrumento con su motivo en palabras ("PPI no encontró la especie YCA6O"). Llega como mucho un mail por día, aunque la app se abra muchas veces.
+
+### Seguridad de la cuenta de PPI (AGREGA)
+
+- **C157 (P0).** DADO las claves de API de PPI, CUANDO la app pide precios, ENTONCES nunca llegan al navegador, a la app publicada ni al repo. Viven solo del lado del servidor, en la copia del grupo (regla 7). La contraseña de la cuenta de PPI no se usa ni se guarda en ningún lado.
+- **C158 (P0).** DADO alguien que no entró con un usuario del grupo, CUANDO intenta disparar un pedido de precios, ENTONCES se rechaza y no se le pide nada a PPI.
+- **C159 (P0).** DADO el pedido de precios, CUANDO habla con PPI, ENTONCES solo consulta precios y busca instrumentos. Nunca crea ni cancela órdenes, transfiere, toca cuentas bancarias ni consulta saldos.
+
+### Futuro (P2, no se construye)
+
+- **C160 (P2).** DADO las acciones, los CEDEARs y las ONs, CUANDO se decida guardar su precio todos los días aunque nadie abra la app, ENTONCES se suma una corrida al cierre y con eso el gráfico y el rinde. Este cambio no debe impedirlo.
+
+### Lo que modifica en la spec principal
+
+- **MODIFICA la tabla "Queda fuera" (sección 5).** Las filas "Traer los valores automáticamente de acciones, CEDEAR, ON, ETF y cripto" y "Valores de acciones, CEDEAR, ON, ETF y cripto desde sus fuentes" pasan a nombrar solo ETF y cripto.
+- **MODIFICA la pregunta abierta sobre las ON que ya amortizaron.** Se confirmaba "en el cambio de Open BYMA". Pasa a confirmarse en este cambio, con un precio real de PPI.
+
+## 7. Posibles errores y mitigaciones
+
+| Caso | Qué pasa |
+|---|---|
+| PPI caído, claves vencidas o anuladas, o PPI corta el acceso a la API | Los términos le permiten cortarlo cuando quiera. La app sigue con los últimos precios (C155) y llega un mail ese día (C156) |
+| Una ON que venció | PPI no la encuentra o devuelve un precio viejo. Queda con su último precio y su fecha, y C38 la marca desactualizada. El mail la nombra |
+| El ticker cargado no es la especie que se tiene (`AAPL` en vez de `AAPLD`) | La especie está en otra moneda y el precio no se guarda (C151). El mail lo nombra |
+| Muchas aperturas seguidas | Un pedido cada 20 minutos como mucho (C149), así no se abusa de la API |
+| Se cambia el ticker o la moneda de un instrumento mientras se piden precios | Rige lo que ya existe: los precios de la clave vieja se borran y el pedido con la clave vieja se saltea |
+| Alguien consigue las claves de PPI | Con lo que documenta la API, podría operar y transferir, aunque la app nunca lo haga (C159). Se mitiga con las claves solo en el servidor (C157), con poca plata en la cuenta de PPI, y anulando las claves desde la cuenta si se sospecha una filtración |
+| Los términos de PPI prohíben retransmitir el dato a terceros | Los precios se ven solo dentro del grupo, con login (C158), y nunca se publican. Cada copia usa las claves de PPI de su propio grupo |
+| Precio de un día sin operaciones | Se guarda con la fecha del último precio operado (C153), nunca como si fuera de hoy |
+| Una copia de otro grupo sin cuenta en PPI | Sus acciones, CEDEARs y ONs quedan en "Sin precio" (regla 5). Nada de PPI queda fijo en el código: las claves son de cada copia (regla 6) |
+
+## 8. Preguntas abiertas
+
+- **No bloqueante.** ¿En qué moneda viene el precio? El precio actual de PPI no trae la moneda; la búsqueda de instrumentos sí. Se confirma con un precio real de una especie en pesos y otra en dólares antes de guardar nada (C151).
+- **No bloqueante.** ¿Cuánto duran el token y el token de renovación de PPI, y las claves de API se pueden anular sin cambiar la contraseña de la cuenta? La documentación no lo dice. Se ve al implementar.
+- **No bloqueante.** ¿El sandbox de PPI sirve para las pruebas? No dice si sus precios son reales. Si no sirve, las pruebas usan respuestas de ejemplo y la prueba contra PPI se hace con la cuenta real, solo leyendo precios (C159).
+- **No bloqueante.** ¿Qué liquidación se pide (inmediata o a 24 horas)? Cambia un poco el precio. Se elige al implementar, la misma para todos los instrumentos.
+- **No bloqueante.** ¿Las ON que ya amortizaron cotizan cada 100 de valor nominal original o del residual? Se confirma con un precio real de PPI.
