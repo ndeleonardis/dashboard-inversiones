@@ -176,13 +176,13 @@ describe('armarPreciosDeUsa (C167, C169)', () => {
     const enPesos = { ...crm, moneda: 'ARS' as const }
     const { precios, problemas } = armarPreciosDeUsa([enPesos], respuesta, '2026-12-11T18:00:00Z', HOY)
     expect(precios).toEqual([])
-    expect(problemas[0].motivo).toBe('CRM está cargada en pesos y Alpaca la cotiza en dólares')
+    expect(problemas[0]!.motivo).toBe('CRM está cargada en pesos y Alpaca la cotiza en dólares')
   })
 
   it('un precio con fecha posterior a hoy no se guarda', () => {
     const { precios, problemas } = armarPreciosDeUsa([crm], respuesta, '2026-12-11T18:00:00Z', '2026-12-10')
     expect(precios).toEqual([])
-    expect(problemas[0].motivo).toBe('Alpaca devolvió el precio de CRM con fecha 11/12/2026, posterior a hoy')
+    expect(problemas[0]!.motivo).toBe('Alpaca devolvió el precio de CRM con fecha 11/12/2026, posterior a hoy')
   })
 })
 
@@ -251,7 +251,7 @@ describe('armarPrecios: las fuentes son independientes (C155 y C156 modificados)
     expect(r.precios.map((p: { clave: string }) => p.clave)).toEqual(['GGAL', 'BTC'])
     expect(r.problemas).toEqual([])
     expect(r.fallas).toEqual(['Alpaca no respondió al pedido de las acciones y los ETF de USA (código 401)'])
-    expect(r.mailDeFalla.texto).toContain('Alpaca no respondió')
+    expect(r.mailDeFalla!.texto).toContain('Alpaca no respondió')
   })
 
   it('si PPI no deja entrar, Alpaca guarda igual', () => {
@@ -276,9 +276,9 @@ describe('armarPrecios: las fuentes son independientes (C155 y C156 modificados)
       usa: { statusCode: 200, body: {} },
       cripto: { statusCode: 200, body: { snapshots: {} } },
     })
-    expect(r.mail.texto).toContain('GGAL: PPI no devolvió un precio para GGAL')
-    expect(r.mail.texto).toContain('CRM: Alpaca no encontró el ticker CRM')
-    expect(r.mail.texto).toContain('BTC: Alpaca no tiene el par BTC/USD')
+    expect(r.mail!.texto).toContain('GGAL: PPI no devolvió un precio para GGAL')
+    expect(r.mail!.texto).toContain('CRM: Alpaca no encontró el ticker CRM')
+    expect(r.mail!.texto).toContain('BTC: Alpaca no tiene el par BTC/USD')
   })
 })
 
@@ -289,9 +289,9 @@ describe('armarMailDeFallaDeFuentes (C156 modificado)', () => {
 
   it('nombra cada falla y dice que lo demás se guardó', () => {
     const mail = armarMailDeFallaDeFuentes(['Alpaca no respondió al pedido de la cripto (código 500)'])
-    expect(mail.asunto).toBe('LemonHouse: una fuente de precios no respondió')
-    expect(mail.texto).toContain('- Alpaca no respondió al pedido de la cripto (código 500)')
-    expect(mail.texto).toContain('Los precios de las demás fuentes se guardaron igual.')
-    expect(mail.texto).toContain('Este aviso llega una vez por día como mucho.')
+    expect(mail!.asunto).toBe('LemonHouse: una fuente de precios no respondió')
+    expect(mail!.texto).toContain('- Alpaca no respondió al pedido de la cripto (código 500)')
+    expect(mail!.texto).toContain('Los precios de las demás fuentes se guardaron igual.')
+    expect(mail!.texto).toContain('Este aviso llega una vez por día como mucho.')
   })
 })
