@@ -198,3 +198,48 @@ describe('la migración sobre lo ya cargado (C165)', () => {
     }
   })
 })
+
+describe('guardar con el mercado (C161, C162, C164)', () => {
+  async function comprar(tipo: string, ticker: string, moneda: string, mercado: string | null) {
+    const ana = base.conSesion(ANA)
+    const [cuenta] = await base.admin.consultar<{ id: string }>(`select id from cuenta limit 1`)
+    await ana.consultar(
+      `select public.guardar_operacion_con_instrumento(
+         p_cuenta_id => $1, p_tipo_operacion => 'COMPRA', p_fecha => '2026-12-01', p_cantidad => 1,
+         p_precio_unitario => 10, p_tipo => $2, p_ticker => $3, p_nombre => 'Ejemplo', p_moneda => $4::moneda,
+         p_mercado => $5)`,
+      [cuenta!.id, tipo, ticker, moneda, mercado],
+    )
+    const [fila] = await base.admin.consultar<{ mercado: string }>('select mercado from instrumento where ticker = $1', [ticker])
+    return fila?.mercado
+  }
+
+  it('una compra nueva sin mercado toma el de su tipo (C161, C162)', async () => {
+    expect(await comprar('ACCION', 'GDACC', 'ARS', null)).toBe('ARG')
+    expect(await comprar('ETF', 'GDETF', 'USD', null)).toBe('USA')
+    expect(await comprar('CRIPTO', 'GDBTC', 'USD', null)).toBe('CRIPTO')
+  })
+
+  it('una compra nueva con USA crea la acción en USA (C161)', async () => {
+    expect(await comprar('ACCION', 'GDUSA', 'USD', 'USA')).toBe('USA')
+  })
+
+  it('una compra nueva con un mercado que no va con el tipo no guarda nada (C163)', async () => {
+    const error = await errorDe(comprar('CEDEAR', 'GDCED', 'USD', 'USA'))
+    expect(error.message).toContain('instrumento_tipo_mercado_fk')
+    expect(await base.admin.consultar(`select 1 from instrumento where ticker = 'GDCED'`)).toEqual([])
+  })
+
+  it('guardar_instrumento cambia el mercado al editar, y sin mercado lo deja como estaba (C164)', async () => {
+    const ana = base.conSesion(ANA)
+    const [{ id } = { id: '' }] = await ana.consultar<{ id: string }>(
+      `select public.guardar_instrumento('ACCION', 'GDEDIT', 'Ejemplo', 'USD') as id`,
+    )
+    await ana.consultar(`select public.guardar_instrumento('ACCION', 'GDEDIT', 'Ejemplo', 'USD', p_id => $1, p_mercado => 'USA')`, [id])
+    const mercado = async () =>
+      (await base.admin.consultar<{ mercado: string }>('select mercado from instrumento where id = $1', [id]))[0]?.mercado
+    expect(await mercado()).toBe('USA')
+    await ana.consultar(`select public.guardar_instrumento('ACCION', 'GDEDIT', 'Otro nombre', 'USD', p_id => $1)`, [id])
+    expect(await mercado()).toBe('USA')
+  })
+})

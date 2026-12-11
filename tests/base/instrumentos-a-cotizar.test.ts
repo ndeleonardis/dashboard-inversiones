@@ -30,12 +30,13 @@ afterAll(async () => {
 })
 
 describe('instrumentos_a_cotizar()', () => {
-  it('devuelve cada instrumento con su clave, y nada más', async () => {
+  it('devuelve cada instrumento con su clave y su mercado, y nada más', async () => {
     const filas = await base.cargaPrecios.consultar('select * from public.instrumentos_a_cotizar()')
     // La clave es con lo que se pide el precio: el código CAFCI de un FCI y el ticker del resto.
+    // El mercado dice a qué fuente se le pide (cambio del 2026-12-11).
     expect(filas).toEqual([
-      { id: cedear, tipo: 'CEDEAR', ticker: 'EJEMD', moneda: 'USD', codigo_cafci: null, clave: 'EJEMD', ultima_fecha: null, precio_cada: 1 },
-      { id: fondo, tipo: 'FCI', ticker: 'FONDOA', moneda: 'ARS', codigo_cafci: '1234', clave: '1234', ultima_fecha: null, precio_cada: 1 },
+      { id: cedear, tipo: 'CEDEAR', ticker: 'EJEMD', moneda: 'USD', codigo_cafci: null, clave: 'EJEMD', ultima_fecha: null, precio_cada: 1, mercado: 'ARG' },
+      { id: fondo, tipo: 'FCI', ticker: 'FONDOA', moneda: 'ARS', codigo_cafci: '1234', clave: '1234', ultima_fecha: null, precio_cada: 1, mercado: 'ARG' },
     ])
   })
 
