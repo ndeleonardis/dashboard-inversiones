@@ -66,7 +66,7 @@ Traer el precio cada 20 minutos aunque nadie mire no sirve de nada: lo que impor
 ### Cuando algo falla (AGREGA)
 
 - **C155 (P0).** DADO que PPI no responde, rechaza las claves o devuelve un error, CUANDO alguien abre la app, ENTONCES la app funciona igual y cada instrumento muestra su último precio con su fecha, o "Sin precio". Nunca muestra $ 0 ni un error que impida usarla.
-- **C156 (P1).** DADO un día en que PPI falló o algún instrumento no recibió precio (especie que no existe o moneda que no coincide), CUANDO pasa, ENTONCES llega un mail a la dueña del proceso que dice qué falló y nombra cada instrumento con su motivo en palabras ("PPI no encontró la especie YCA6O"). Llega como mucho un mail por día, aunque la app se abra muchas veces.
+- **C156 (P1).** DADO un día en que PPI falló o algún instrumento no recibió precio (especie que no existe o moneda que no coincide), CUANDO pasa, ENTONCES llega un mail a la dueña del proceso que dice qué falló y nombra cada instrumento con su motivo en palabras ("PPI no encontró la especie YCA6O"). Llega como mucho un mail de instrumentos sin precio y uno de falla por día, aunque la app se abra muchas veces. _Modificado el 2026-12-11 en la revisión de código: eran un solo mail por día entre los dos, y un aviso de la mañana tapaba una falla de la tarde._
 
 ### Seguridad de la cuenta de PPI (AGREGA)
 
@@ -98,7 +98,11 @@ Traer el precio cada 20 minutos aunque nadie mire no sirve de nada: lo que impor
 | Una copia de otro grupo sin cuenta en PPI | Sus acciones, CEDEARs y ONs quedan en "Sin precio" (regla 5). Nada de PPI queda fijo en el código: las claves son de cada copia (regla 6) |
 | PPI devuelve un precio con fecha posterior a hoy | Se saltea solo ese instrumento y el mail lo nombra, porque la base rechazaría el pedido entero. Decidido el 2026-12-11, al verificar: manda el código |
 | PPI devuelve un precio con más de 8 decimales | Se redondea a 8, porque la base no guarda más. Decidido el 2026-12-11, al verificar: manda el código |
-| El mismo día hay instrumentos sin precio y además un pedido que falla | Los dos avisos comparten el tope de un mail por día (C156): sale el primero y el otro no. Decidido el 2026-12-11, al verificar: manda el código |
+| El mismo día hay instrumentos sin precio y además un pedido que falla | Cada aviso tiene su propio tope por día (C156), así que llegan los dos. Decidido el 2026-12-11 en la revisión de código, que cambió lo que se había anotado al verificar |
+| Un pedido falla | Ya ocupó los 20 minutos (C149): el siguiente intento es la primera apertura después de esos 20 minutos, y el mail lo dice así. Decidido el 2026-12-11 en la revisión de código |
+| Un precio positivo pero tan chico que redondeado a 8 decimales da cero | No se guarda y el instrumento queda con su problema, así no frena a los demás. Decidido el 2026-12-11 en la revisión de código |
+| Quien abrió la app queda registrado en el proceso | Las ejecuciones que salen bien no se guardan, porque llevan el token de sesión de quien abrió la app. Las que fallan sí, para ver qué pasó, y el token vence en una hora. Decidido el 2026-12-11 en la revisión de código |
+| Un grupo con muchos instrumentos (unos 40 o más) | Límite conocido: el pedido puede pasar los 60 segundos que espera la app, y la pantalla no se actualiza sola. Los precios se guardan igual y se ven al volver a entrar. Con 4 instrumentos tarda 2 segundos. Se revisa si un grupo llega a tantos. Anotado el 2026-12-11 en la revisión de código |
 | Alguien golpea la ruta del pedido de precios desde afuera | Además del tope de 20 minutos de la base (C149), el servidor acepta como mucho 10 pedidos por minuto desde una misma dirección, y solo POST. Decidido el 2026-12-11, al verificar: manda el código |
 | Al subir las migraciones al real, una dice que algo "already exists" | Pasó el 2026-12-11: dos migraciones del 2026-12-10 estaban aplicadas pero no anotadas en la lista de migraciones del proyecto. Se comprobó que existían sus funciones y su vista, y se anotaron como aplicadas sin volver a correrlas. La guía lo explica en "Para tener en cuenta" |
 

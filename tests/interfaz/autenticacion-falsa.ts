@@ -8,6 +8,8 @@ export type AutenticacionFalsa = Autenticacion & {
   readonly intentos: number
   /** Desde ahora, ir a Google falla con este error. */
   fallarAlEntrar(error: unknown): void
+  /** Vuelve de Google con una sesión de este email, como después de entrar. */
+  volverConSesion(email: string): void
 }
 
 export function crearAutenticacionFalsa(emailInicial: string | null = null): AutenticacionFalsa {
@@ -25,6 +27,10 @@ export function crearAutenticacionFalsa(emailInicial: string | null = null): Aut
     },
     fallarAlEntrar(error) {
       falla = error
+    },
+    volverConSesion(nuevo) {
+      email = nuevo
+      for (const oyente of oyentes) oyente(nuevo)
     },
 
     alCambiar(oyente) {

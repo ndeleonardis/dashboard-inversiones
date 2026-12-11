@@ -42,6 +42,8 @@ export function ProveedorDeSesion({ autenticacion, avisoInicial = null, children
   // El email que la base confirmó como miembro.
   const [miembro, setMiembro] = useState<string | null>(null)
   const [aviso, setAviso] = useState(avisoInicial)
+  // Para quién ya se pidieron precios de mercado en esta apertura (C149).
+  const preciosPedidosPara = useRef<string | null>(null)
 
   useEffect(() => autenticacion.alCambiar(setEmail), [autenticacion])
 
@@ -49,6 +51,8 @@ export function ProveedorDeSesion({ autenticacion, avisoInicial = null, children
     // Primero se deja de mostrar todo, después se cierra la sesión y se borra.
     setEmail(null)
     setMiembro(null)
+    // Si vuelve a entrar en la misma pestaña, es otra apertura: se piden precios de nuevo.
+    preciosPedidosPara.current = null
     try {
       await autenticacion.salir()
     } catch {
@@ -87,7 +91,6 @@ export function ProveedorDeSesion({ autenticacion, avisoInicial = null, children
   // esperarlo (C148, C150). Si guardó alguno, se vuelven a leer los datos y la
   // pantalla se actualiza sola. Si falla, no se nota: siguen los precios
   // guardados (C155).
-  const preciosPedidosPara = useRef<string | null>(null)
   useEffect(() => {
     if (!miembro || preciosPedidosPara.current === miembro) return
     preciosPedidosPara.current = miembro

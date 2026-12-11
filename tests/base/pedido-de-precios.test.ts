@@ -15,13 +15,16 @@ const reservar = async (email = ANA) =>
 const avisar = async () =>
   (await base.cargaPrecios.consultar<{ r: boolean }>('select public.reservar_aviso_del_dia() as r'))[0]!.r
 
+const avisarFalla = async () =>
+  (await base.cargaPrecios.consultar<{ r: boolean }>('select public.reservar_aviso_de_falla_del_dia() as r'))[0]!.r
+
 beforeAll(async () => {
   base = await crearBase()
   await base.admin.consultar(`insert into persona (nombre, email) values ('Ana', $1)`, [ANA])
 })
 
 beforeEach(async () => {
-  await base.admin.consultar('update public.pedido_de_precios set pedido_en = null, avisado_el = null')
+  await base.admin.consultar('update public.pedido_de_precios set pedido_en = null, avisado_el = null, falla_avisada_el = null')
 })
 
 afterAll(async () => {
@@ -78,6 +81,22 @@ describe('reservar_aviso_del_dia()', () => {
     const deAna = await errorDe(base.conSesion(ANA).consultar('select public.reservar_aviso_del_dia()'))
     expect(deAna.code).toBe('42501')
     const delAnonimo = await errorDe(base.anonimo.consultar('select public.reservar_aviso_del_dia()'))
+    expect(delAnonimo.code).toBe('42501')
+  })
+})
+
+describe('reservar_aviso_de_falla_del_dia() (revisión de código)', () => {
+  it('el aviso de falla tiene su propio tope: un mail de problemas no lo tapa (C156)', async () => {
+    expect(await avisar()).toBe(true)
+    expect(await avisarFalla()).toBe(true)
+    expect(await avisarFalla()).toBe(false)
+    expect(await avisar()).toBe(false)
+  })
+
+  it('solo la ejecuta carga_precios', async () => {
+    const deAna = await errorDe(base.conSesion(ANA).consultar('select public.reservar_aviso_de_falla_del_dia()'))
+    expect(deAna.code).toBe('42501')
+    const delAnonimo = await errorDe(base.anonimo.consultar('select public.reservar_aviso_de_falla_del_dia()'))
     expect(delAnonimo.code).toBe('42501')
   })
 })

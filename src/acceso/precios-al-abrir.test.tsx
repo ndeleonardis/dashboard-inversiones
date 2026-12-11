@@ -3,6 +3,7 @@
 // precios de mercado, sin esperarlo (C150). Si trae precios nuevos, la
 // pantalla se actualiza sola (C148). Si falla, no se nota (C155).
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 import { abrirApp, cargarEjemplo, TIPOS_DE_INSTRUMENTO } from '../../tests/interfaz/abrir-app.tsx'
 import { crearAutenticacionFalsa } from '../../tests/interfaz/autenticacion-falsa.ts'
@@ -126,6 +127,24 @@ describe('el pedido de precios al abrir la app', () => {
     await usuario.click(menu.getByRole('link', { name: 'Inversiones' }))
     await screen.findByText('CRM', { selector: '.inversion-ticker' })
     expect(pedido.llamadas).toBe(1)
+  })
+
+  it('si sale y vuelve a entrar en la misma pestaña, pide de nuevo (revisión de código)', async () => {
+    let llamadas = 0
+    const { repositorio } = await escenario(async () => {
+      llamadas += 1
+      return null
+    })
+    const autenticacion = crearAutenticacionFalsa('ana@example.com')
+    window.history.replaceState(null, '', '/inversiones')
+    const usuario = userEvent.setup()
+    render(<App autenticacion={autenticacion} repositorio={repositorio} />)
+    await screen.findByText('CRM', { selector: '.inversion-ticker' })
+    expect(llamadas).toBe(1)
+    await usuario.click(screen.getByRole('button', { name: 'Salir' }))
+    await screen.findByRole('button', { name: /google/i })
+    autenticacion.volverConSesion('ana@example.com')
+    await waitFor(() => expect(llamadas).toBe(2))
   })
 
   it('C158. quien no es del grupo no dispara el pedido', async () => {

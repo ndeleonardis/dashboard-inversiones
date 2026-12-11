@@ -999,6 +999,7 @@ export type Database = {
           rinde_total: number | null
         }[]
       }
+      reservar_aviso_de_falla_del_dia: { Args: never; Returns: boolean }
       reservar_aviso_del_dia: { Args: never; Returns: boolean }
       reservar_pedido_de_precios: { Args: never; Returns: boolean }
       resumen_mes: {

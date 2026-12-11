@@ -149,6 +149,17 @@ describe('C159. a PPI solo se le piden precios', () => {
   })
 })
 
+describe('revisión de código', () => {
+  it('no guarda las ejecuciones que salen bien: llevan el token de sesión de quien abrió la app', () => {
+    expect(versionado.settings.saveDataSuccessExecution).toBe('none')
+    expect(versionado.settings.saveDataErrorExecution).toBe('all')
+  })
+
+  it('una copia sin instrumentos igual recibe respuesta: la consulta devuelve algo aunque no haya filas', () => {
+    expect((nodo('Pedir los instrumentos') as Nodo & { alwaysOutputData?: boolean }).alwaysOutputData).toBe(true)
+  })
+})
+
 describe('C157. las claves de PPI quedan en n8n', () => {
   it('los tres pedidos a PPI usan la credencial por nombre, sin id', () => {
     for (const n of versionado.nodes.filter(esDePpi)) {
@@ -182,7 +193,7 @@ describe('C156. un aviso por día como mucho', () => {
     const disparador = versionado.nodes.find((n) => n.type === 'n8n-nodes-base.errorTrigger')
     expect(disparador).toBeDefined()
     expect(siguientes(disparador!.name)).toEqual(['Reservar el aviso de la falla'])
-    expect(String(nodo('Reservar el aviso de la falla').parameters.query)).toContain('public.reservar_aviso_del_dia()')
+    expect(String(nodo('Reservar el aviso de la falla').parameters.query)).toContain('public.reservar_aviso_de_falla_del_dia()')
     expect(salidas('¿Es el primer aviso de falla del día?')[0]).toEqual(['Armar el mail de falla'])
     expect(siguientes('Armar el mail de falla')).toEqual(['Mandar el aviso de falla'])
     expect(nodo('Armar el mail de falla').parameters.jsCode).toContain('armarMailDeFallaDeMercado(')

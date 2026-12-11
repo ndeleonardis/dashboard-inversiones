@@ -190,7 +190,7 @@ El proceso usa estas funciones:
   ```
   Devuelve `guardados` (cuántos precios cambiaron) y `salteados`. Si ya hay un precio de ese instrumento en esa fecha, lo reemplaza, y si el mismo instrumento y fecha vienen dos veces, se queda con el último. Saltea, sin fallar, el precio de un instrumento que se borró o cuya clave o moneda cambió mientras corría el proceso: era de otro instrumento. En cambio, un valor inválido (cero, negativo o con más de 8 decimales) o una fecha posterior a hoy rechazan la corrida entera, así el error se nota.
 
-- `reservar_aviso_del_dia()` devuelve `true` la primera vez de cada día y `false` el resto. La usa el flujo del paso 14 para mandar como mucho un mail por día.
+- `reservar_aviso_del_dia()` y `reservar_aviso_de_falla_del_dia()` devuelven `true` la primera vez de cada día y `false` el resto. Las usa el flujo del paso 14 para mandar como mucho un mail de cada tipo por día.
 
 Para sacarle el acceso al proceso: `alter role carga_precios nologin;`.
 
@@ -267,14 +267,14 @@ Las claves de PPI nunca llegan a la app.
    - Copiá de `docs/nginx-ejemplo.conf` la línea `limit_req_zone` y la `location = /api/precios` al sitio de tu copia.
    - En `DIRECCION-INTERNA-DEL-WEBHOOK` va la "Production URL" del nodo "Al abrir la app", con el dominio cambiado por la dirección y el puerto con que el servidor llega a n8n (por ejemplo `http://127.0.0.1:5678/webhook/lemonhouse-precios`).
    - Después: `sudo nginx -t` y, si dice que está bien, `sudo systemctl reload nginx`.
-7. **Probarlo.** Abrí la app en horario de mercado y mirá Inversiones: las acciones, los CEDEARs y las ONs tienen que mostrar un valor con la fecha de hoy. En n8n, Executions, tiene que haber una ejecución que llegó a "Responder con lo guardado". Si abrís la app de nuevo antes de 20 minutos, la ejecución termina en "Responder que ya se pidió".
+7. **Probarlo.** Abrí la app en horario de mercado y mirá Inversiones: las acciones, los CEDEARs y las ONs tienen que mostrar un valor con la fecha de hoy. El flujo **no guarda las ejecuciones que salen bien**, porque llevan el token de sesión de quien abrió la app: en n8n, Executions, solo vas a ver las que fallaron. Para ver el recorrido completo, probalo con "Execute workflow" fijando (pin) la salida de "Al abrir la app" y de "Reservar el pedido", y sacá el pin antes de activarlo.
 
-**Qué mail puede llegar.** Como mucho uno por día.
+**Qué mail puede llegar.** Como mucho uno de cada tipo por día.
 
 | Asunto | Qué pasó | Qué hacer |
 |---|---|---|
 | `LemonHouse: N instrumentos sin precio` | Algún instrumento no recibió precio, y el mail dice cuál y por qué. Los demás se guardaron | "No encontró la especie": revisá el ticker (la especie exacta, con su sufijo: `AAPLD` para dólares), o puede ser una ON vencida. "Está cargada en dólares" o "en pesos": el ticker es de la otra especie. "No dice en qué moneda": avisá, hay que revisar la lógica |
-| `LemonHouse: falló el pedido de precios de mercado` | El pedido no terminó (PPI rechazó las claves, no respondió, o la base rechazó los precios). El mail dice en qué paso | La app sigue con los últimos precios. Si fue el paso "Entrar a PPI", revisá que las claves sigan vigentes |
+| `LemonHouse: falló el pedido de precios de mercado` | El pedido no terminó (PPI rechazó las claves, no respondió, o la base rechazó los precios). El mail dice en qué paso | La app sigue con los últimos precios, y vuelve a intentar a los 20 minutos. Si fue el paso "Entrar a PPI", revisá que las claves sigan vigentes |
 
 **Si sospechás que se filtraron las claves de PPI,** anulalas en PPI (Gestiones, "Gestión de servicio API"), generá otras y cargalas en la credencial.
 

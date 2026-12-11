@@ -62,9 +62,9 @@ erDiagram
 
 > Cambio `docs/changes/2026-12-10-precio-de-acciones-cedears-y-ons/`. Los precios de las acciones, los CEDEARs y las ONs se piden al abrir la app, como mucho una vez cada 20 minutos.
 
-- `pedido_de_precios` es una tabla de una sola fila: cuándo fue el último pedido (`pedido_en`) y qué día se mandó el último aviso por mail (`avisado_el`). Los miembros la leen y nadie la escribe directo.
+- `pedido_de_precios` es una tabla de una sola fila: cuándo fue el último pedido (`pedido_en`) y qué día se mandó el último aviso de cada tipo (`avisado_el` y `falla_avisada_el`). Los miembros la leen y nadie la escribe directo.
 - `reservar_pedido_de_precios()` la llama el proceso con la sesión de quien abrió la app. Falla si no es del grupo, y devuelve `true` solo si el último pedido fue hace más de 20 minutos, anotando el nuevo en el mismo paso: dos aperturas a la vez dan un solo `true`.
-- `reservar_aviso_del_dia()` la usa solo `carga_precios`, y devuelve `true` una vez por día argentino.
+- `reservar_aviso_del_dia()` y `reservar_aviso_de_falla_del_dia()` las usa solo `carga_precios`, y devuelven `true` una vez por día argentino: la primera para el mail de instrumentos sin precio (`avisado_el`) y la segunda para el de falla (`falla_avisada_el`). Cada aviso tiene su tope, así uno no tapa al otro.
 
 ### Evolución de un FCI
 

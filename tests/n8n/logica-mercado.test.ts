@@ -189,6 +189,16 @@ describe('armarPreciosDeMercado', () => {
     expect(problemas).toEqual([{ instrumento: 'GGAL', motivo: 'PPI no devolvió un precio para GGAL' }])
   })
 
+  it('un precio que al redondear a 8 decimales da cero no se guarda, así no frena a los demás (revisión de código)', () => {
+    const { precios, problemas } = armarPreciosDeMercado(
+      [cedear, accion],
+      [respuesta(cedear, especie('AAPLD', 'CEDEARS', 'USD'), actual(4e-9)), respuesta(accion, especie('GGAL', 'ACCIONES', 'Pesos'), actual(6250))],
+      HOY,
+    )
+    expect(precios.map((p) => p.clave)).toEqual(['GGAL'])
+    expect(problemas).toEqual([{ instrumento: 'AAPLD', motivo: 'PPI no devolvió un precio para AAPLD' }])
+  })
+
   it('más de 8 decimales se redondean, porque la base los rechaza', () => {
     const { precios } = armarPreciosDeMercado([cedear], [respuesta(cedear, especie('AAPLD', 'CEDEARS', 'USD'), actual(0.123456789))], HOY)
     expect(precios[0]!.valor).toBe('0.12345679')
@@ -228,6 +238,9 @@ describe('armarMailDeFallaDeMercado (C156)', () => {
     expect(mail.texto).toContain('se cortó en el paso "Entrar a PPI"')
     expect(mail.texto).toContain('Motivo: Unauthorized')
     expect(mail.texto).toContain('La app sigue mostrando los últimos precios con su fecha')
+    // El pedido que falló ya ocupó los 20 minutos: no se reintenta en la próxima apertura (revisión de código).
+    expect(mail.texto).toContain('vuelve a intentar a los 20 minutos')
+    expect(mail.texto).not.toContain('la próxima vez que alguien la abra')
   })
 })
 

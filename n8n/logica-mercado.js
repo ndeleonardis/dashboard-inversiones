@@ -68,6 +68,9 @@ function comoTexto(numero) {
   return numero.toFixed(DECIMALES).replace(/\.?0+$/, '')
 }
 
+/** Un precio que sigue siendo mayor que cero después de redondearlo para la base. */
+const positivoAlGuardar = (numero) => Number(comoTexto(numero)) > 0
+
 const mayusculas = (texto) => (typeof texto === 'string' ? texto.trim().toUpperCase() : null)
 
 /**
@@ -105,7 +108,8 @@ export function armarPreciosDeMercado(instrumentos, respuestas, hoy) {
 
     const actual = respuesta?.actual ?? null
     const valor = actual?.price
-    if (typeof valor !== 'number' || !Number.isFinite(valor) || valor <= 0) {
+    // Un precio que al redondear da cero haría que la base rechace el pedido entero.
+    if (typeof valor !== 'number' || !Number.isFinite(valor) || valor <= 0 || !positivoAlGuardar(valor)) {
       problema(`PPI no devolvió un precio para ${ticker}`)
       continue
     }
@@ -173,7 +177,7 @@ export function armarMailDeFallaDeMercado(nodo, mensaje) {
     texto: [
       `El pedido de precios de las acciones, los CEDEARs y las ONs se cortó en el paso "${nodo}".`,
       `Motivo: ${mensaje}`,
-      'La app sigue mostrando los últimos precios con su fecha, y la próxima vez que alguien la abra vuelve a intentar.',
+      'La app sigue mostrando los últimos precios con su fecha. El pedido que falló ocupa los 20 minutos, así que vuelve a intentar a los 20 minutos, la primera vez que alguien abra la app después.',
       'Este aviso llega una vez por día como mucho.',
     ].join('\n'),
   }

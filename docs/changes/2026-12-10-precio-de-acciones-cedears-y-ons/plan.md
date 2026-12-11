@@ -236,6 +236,20 @@ Los pasos que tocan la cuenta de PPI, n8n o el servidor los corre Noelia, con la
 - Abrir la app en horario de mercado y comparar un valor con el que muestra PPI (las dos señales de éxito).
 - **Depende de** T1 a T8.
 
+### Fase 6. Revisión de código (2026-12-11)
+
+Salieron del `/code-review` y se resolvieron con Noelia.
+
+**T10. Arreglos de la revisión.**
+- Migración `20261211110000_aviso_de_falla`: columna `falla_avisada_el` y `reservar_aviso_de_falla_del_dia()`, así el aviso de falla tiene su propio tope (C156 modificado).
+- El flujo no guarda las ejecuciones que salen bien (`saveDataSuccessExecution: 'none'`), porque llevan el token de sesión en los encabezados del webhook; las fallidas sí.
+- "Pedir los instrumentos" lleva `alwaysOutputData`, así una copia sin instrumentos igual recibe respuesta.
+- El mail de falla dice que se reintenta a los 20 minutos, no en la próxima apertura.
+- Un precio que redondeado a 8 decimales da cero pasa a problemas.
+- Al salir se reinicia la marca de "ya se pidió", así volver a entrar en la misma pestaña pide de nuevo.
+- Queda anotado como límite conocido: con unos 40 instrumentos el pedido puede pasar los 60 segundos.
+- **Test.** `pedido-de-precios.test.ts` (topes separados), `logica-mercado.test.ts` (texto del mail y precio que da cero), `flujo-mercado.test.ts` (ajustes, aviso de falla y `alwaysOutputData`) y `precios-al-abrir.test.tsx` (salir y volver a entrar).
+
 ## 8. Cobertura
 
 | Criterio | Tarea | Test |

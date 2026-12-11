@@ -249,8 +249,8 @@ const si = (name, posicion, id, expresion) => ({
   name,
 })
 
-const reservarElAviso = (name, posicion) => ({
-  parameters: { operation: 'executeQuery', query: 'select public.reservar_aviso_del_dia() as primero', options: {} },
+const reservarElAviso = (name, posicion, funcion = 'reservar_aviso_del_dia') => ({
+  parameters: { operation: 'executeQuery', query: `select public.${funcion}() as primero`, options: {} },
   type: 'n8n-nodes-base.postgres',
   typeVersion: 2.5,
   position: posicion,
@@ -369,6 +369,8 @@ export function armarFlujoDeMercado() {
       position: [960, 0],
       name: 'Pedir los instrumentos',
       credentials: BASE,
+      // Sin filas, n8n no pasaría ningún dato y el webhook se quedaría sin respuesta.
+      alwaysOutputData: true,
     },
     { ...codigoDeMercado('Elegir los instrumentos', [1200, 0], ELEGIR_LOS_INSTRUMENTOS), alwaysOutputData: true },
     si('¿Hay algo para pedir?', [1440, 0], 'hay-instrumentos', '={{ Boolean($json.id) }}'),
@@ -423,7 +425,8 @@ export function armarFlujoDeMercado() {
       position: [0, 640],
       name: 'Si el pedido falla',
     },
-    reservarElAviso('Reservar el aviso de la falla', [240, 640]),
+    // La falla tiene su propio tope por día: un aviso de problemas no la tapa.
+    reservarElAviso('Reservar el aviso de la falla', [240, 640], 'reservar_aviso_de_falla_del_dia'),
     si('¿Es el primer aviso de falla del día?', [480, 640], 'primer-aviso-de-falla', '={{ $json.primero === true }}'),
     codigoDeMercado('Armar el mail de falla', [720, 640], ARMAR_EL_MAIL_DE_FALLA_DE_MERCADO),
     nodoDeCorreo('Mandar el aviso de falla', [960, 640], '$json'),
@@ -458,7 +461,10 @@ export function armarFlujoDeMercado() {
     nodes,
     connections,
     active: false,
-    settings: { executionOrder: 'v1', timezone: ZONA },
+    // Las ejecuciones que salen bien no se guardan: llevan el token de sesión de
+    // quien abrió la app en los encabezados del webhook. Las que fallan sí, para
+    // ver qué pasó; el token vence en una hora.
+    settings: { executionOrder: 'v1', timezone: ZONA, saveDataSuccessExecution: 'none', saveDataErrorExecution: 'all' },
   }
 }
 
