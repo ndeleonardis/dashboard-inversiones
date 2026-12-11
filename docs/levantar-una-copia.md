@@ -242,12 +242,12 @@ Las claves de PPI nunca llegan a la app.
 1. **Activar la API en PPI.**
    - En tu cuenta de PPI, Gestiones, "Gestión de servicio API". Aceptá los términos y generá las claves (pública y privada).
    - Copialas directo a la credencial del paso siguiente: nunca en un archivo, en el repo ni en un chat.
-2. **Crear la credencial `PPI claves de API` en n8n**, de tipo Custom Auth, con los encabezados que pide el login de la API REST de PPI. Los valores de `AuthorizedClient` y `ClientKey` son los que indica la documentación de PPI para la API REST.
+2. **Crear la credencial `PPI claves de API` en n8n**, de tipo Custom Auth, con los cuatro encabezados que pide la API REST de PPI. Los cuatro valores están en tu cuenta de PPI, en Gestiones, "Gestión de servicio API": `AuthorizedClient` y `ClientKey` identifican tu acceso, y `ApiKey` y `ApiSecret` son las claves pública y privada.
    ```json
    {
      "headers": {
-       "AuthorizedClient": "EL-DE-LA-DOCUMENTACION",
-       "ClientKey": "EL-DE-LA-DOCUMENTACION",
+       "AuthorizedClient": "EL-DE-TU-CUENTA",
+       "ClientKey": "EL-DE-TU-CUENTA",
        "ApiKey": "TU-CLAVE-PUBLICA",
        "ApiSecret": "TU-CLAVE-PRIVADA"
      }

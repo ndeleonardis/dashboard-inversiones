@@ -68,11 +68,17 @@ function comoTexto(numero) {
   return numero.toFixed(DECIMALES).replace(/\.?0+$/, '')
 }
 
-/** La especie exacta que pidió el instrumento, entre lo que devolvió la búsqueda. */
+const mayusculas = (texto) => (typeof texto === 'string' ? texto.trim().toUpperCase() : null)
+
+/**
+ * La especie exacta que pidió el instrumento, entre lo que devolvió la
+ * búsqueda. PPI escribe el tipo a veces en mayúsculas ("ACCIONES") y a veces no
+ * ("Acciones"), así que se compara sin distinguirlas.
+ */
 function especieDe(instrumento, busqueda) {
   const tipo = TIPOS_PPI[instrumento.tipo]
   const lista = Array.isArray(busqueda) ? busqueda : []
-  return lista.find((e) => typeof e?.ticker === 'string' && e.ticker.toUpperCase() === instrumento.ticker && e.type === tipo) ?? null
+  return lista.find((e) => mayusculas(e?.ticker) === instrumento.ticker && mayusculas(e?.type) === tipo) ?? null
 }
 
 /**

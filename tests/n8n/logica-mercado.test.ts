@@ -118,6 +118,11 @@ describe('armarPreciosDeMercado', () => {
     expect(FUENTE).toBe('PPI')
   })
 
+  it('el tipo y el ticker de la búsqueda se comparan sin distinguir mayúsculas, porque PPI los escribe de las dos formas', () => {
+    const { precios } = armarPreciosDeMercado([accion], [respuesta(accion, especie('ggal', 'Acciones', 'Pesos'), actual(6250))], HOY)
+    expect(precios.map((p) => p.clave)).toEqual(['GGAL'])
+  })
+
   it('una ON va cada 100 de valor nominal (C152)', () => {
     const { precios } = armarPreciosDeMercado([on], [respuesta(on, especie('YCA6O', 'ON', 'Pesos'), actual(150000))], HOY)
     expect(precios[0]).toMatchObject({ cada: 100, valor: '150000' })
