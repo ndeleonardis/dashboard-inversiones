@@ -286,6 +286,8 @@ const pedidoAPpi = (name, posicion, ruta, consulta) => ({
   typeVersion: 4.2,
   position: posicion,
   name,
+  // Un error de red no frena a Alpaca: el instrumento queda sin respuesta y la lógica lo avisa (C155).
+  onError: SIGUE_SI_FALLA,
   credentials: PPI_CRED,
 })
 
@@ -468,9 +470,9 @@ export function armarFlujoDeMercado() {
     reservarElAviso('Reservar el aviso del día', [5280, 0]),
     si('¿Es el primer aviso del día?', [5520, 0], 'primer-aviso', '={{ $json.primero === true }}'),
     nodoDeCorreo('Mandar el aviso', [5760, 0], "$('Armar los precios').first().json.mail"),
-    // Una fuente que no respondió: el aviso de falla, con su propio tope por día.
+    // Una fuente que no respondió: su aviso, con su propio tope por día, aparte del de falla del flujo.
     si('¿Alguna fuente falló?', [5040, 240], 'fuente-fallo', "={{ $('Armar los precios').first().json.mailDeFalla !== null }}"),
-    reservarElAviso('Reservar el aviso de falla de las fuentes', [5280, 240], 'reservar_aviso_de_falla_del_dia'),
+    reservarElAviso('Reservar el aviso de falla de las fuentes', [5280, 240], 'reservar_aviso_de_fuente_del_dia'),
     si('¿Es el primer aviso de falla de las fuentes?', [5520, 240], 'primer-aviso-de-falla-de-fuentes', '={{ $json.primero === true }}'),
     nodoDeCorreo('Mandar el aviso de falla de las fuentes', [5760, 240], "$('Armar los precios').first().json.mailDeFalla"),
     {

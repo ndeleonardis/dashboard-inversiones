@@ -63,6 +63,8 @@ Alpaca da gratis el precio de todo el mercado de USA con 15 minutos de demora, y
 - **C163 (P0).** DADO un instrumento, CUANDO se intenta guardar con un mercado que no corresponde a su tipo (un CEDEAR en USA, una cripto en Argentina), o con mercado USA o Cripto en pesos, ENTONCES no se guarda nada y se marca el campo. Ninguna acción ni ETF de USA ni ninguna cripto puede tener precio en pesos (regla 2).
 - **C164 (P0).** DADO una acción o un ETF en Instrumentos, CUANDO se edita, ENTONCES se puede corregir su mercado entre Argentina y USA, aunque tenga operaciones. Al cambiarlo se borran sus precios, como pasa hoy al cambiar el ticker o la moneda, y el próximo pedido trae el de la fuente nueva.
 - **C165 (P0).** DADO los instrumentos que ya existen, CUANDO se suma el mercado, ENTONCES cada uno queda con el que le corresponde por su tipo: Argentina para acción, CEDEAR, ON y FCI, Cripto para cripto, y USA para ETF. Un ETF cargado en pesos queda en Argentina, porque USA en pesos no se permite (C163). _Ajustado al planear: la primera versión mandaba todos los ETF a USA._ Ninguno queda sin mercado. Una acción de USA que hoy está cargada (como `CRM`) queda en Argentina y se corrige a mano con C164. Si hay una cripto cargada en pesos, el cambio no se sube y dice cuál es, para corregirla antes.
+- **C164 (aclaración).** DADO un instrumento al que se le cambia el tipo, CUANDO su mercado no corresponde al tipo nuevo, ENTONCES pasa al mercado por defecto del tipo nuevo, y sus precios se borran. _Agregado el 2026-12-11 al verificar: manda el código._
+- **C161 (aclaración).** DADO una acción o un ETF nuevos o en edición, CUANDO se intenta guardar sin mercado elegido, ENTONCES no se guarda y se pide "Elegí el mercado" en su campo. _Agregado el 2026-12-11 en la revisión de código._
 - **C166 (P1).** DADO la lista de Instrumentos, CUANDO se mira, ENTONCES cada instrumento muestra su mercado.
 
 ### Traer el precio de USA al abrir (AGREGA)
@@ -85,7 +87,7 @@ Alpaca da gratis el precio de todo el mercado de USA con 15 minutos de demora, y
 ### Cuando algo falla (MODIFICA)
 
 - **MODIFICA C155.** Vale igual para Alpaca. Además, cada fuente es independiente: si PPI falla, los precios de Alpaca se guardan igual, y al revés.
-- **MODIFICA C156.** Los mismos dos mails, con el mismo tope de uno de cada tipo por día, suman a Alpaca. Cada problema dice de qué fuente es ("Alpaca no encontró el ticker CRMX", "Alpaca no respondió").
+- **MODIFICA C156.** El mail de instrumentos sin precio y el de falla suman a Alpaca, y cada problema dice de qué fuente es ("Alpaca no encontró el ticker CRMX"). Una fuente que no respondió (PPI o Alpaca) manda su propio mail, "una fuente de precios no respondió", que nombra la fuente. Cada uno de los tres tiene su propio tope de uno por día, así ninguno tapa a otro. _Modificado el 2026-12-11 en la revisión de código: el de fuente compartía el tope con el de falla._
 
 ### Seguridad de la cuenta de Alpaca (AGREGA)
 
@@ -110,6 +112,7 @@ Alpaca da gratis el precio de todo el mercado de USA con 15 minutos de demora, y
 | Una cripto cargada con el par en el ticker (`BTC/USD` o `BTCUSD`) | Alpaca no encuentra el par y el mail la nombra. Se corrige el ticker a `BTC` |
 | Una stablecoin (`USDT`, `USDC`) | Se pide igual que cualquier cripto. Su precio ronda US$ 1 y se muestra como tal, nunca como $ 0 |
 | Una cripto en pesos ya cargada en el real | El cambio no se sube hasta corregirla (C165), así ninguna queda en pesos sin que se note |
+| La migración rellena el mercado de lo ya cargado | El trigger de autoría marcó cada instrumento como "Modificado el 11/12/2026" sin autor. Decidido por Noelia el 2026-12-11: se deja así. Quién lo cargó no se perdió. La próxima migración que rellene una columna tiene que apagar el trigger `<tabla>_autoria` alrededor del update |
 | Se cambia el mercado mientras se piden precios | Rige lo que ya existe para el ticker y la moneda: el pedido con el mercado viejo se saltea y los precios viejos se borran |
 
 ## 8. Preguntas abiertas

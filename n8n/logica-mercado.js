@@ -97,6 +97,7 @@ function especieDe(instrumento, busqueda) {
  *   se saltea, porque la base rechazaría la corrida entera.
  * - Un precio ausente, cero o negativo nunca entra (regla 5).
  * - `cada` es el del tipo: 100 para la ON (C152).
+ * - `mercado` es con el que se pidió: si cambió mientras tanto, la base lo saltea.
  * - Un instrumento con problema no frena a los demás.
  */
 export function armarPreciosDeMercado(instrumentos, respuestas, hoy) {
@@ -150,6 +151,8 @@ export function armarPreciosDeMercado(instrumentos, respuestas, hoy) {
       moneda,
       fuente: FUENTE,
       clave: instrumento.clave,
+      // Con qué mercado se pidió: si cambió mientras tanto, la base lo saltea.
+      mercado: instrumento.mercado,
     })
   }
 
@@ -333,6 +336,7 @@ function precioDeAlpaca(instrumento, precio, hoy) {
       moneda: 'USD',
       fuente: FUENTE_ALPACA,
       clave: instrumento.clave,
+      mercado: instrumento.mercado,
     },
   }
 }

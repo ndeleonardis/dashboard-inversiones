@@ -281,3 +281,21 @@ Los pasos que tocan la cuenta de Alpaca, n8n o el servidor los corre Noelia, con
 | C171 (P2) | — | No se construye. No queda impedido: `precio` guarda una fila por día con su fuente, y los históricos de Alpaca entrarían por el mismo `guardar_precios` |
 
 Lo que no se puede probar sin Alpaca real queda en T9 y en `verify-after-changes`: que `delayed_sip` funcione en el plan gratis, la forma del snapshot, el cierre oficial y que llegue el mail.
+
+### Fase 6. Revisión de código (2026-12-11)
+
+Salieron del `/code-review` y se resolvieron con Noelia.
+
+**T11. Arreglos de la revisión.** Migración `20261211130000_revision_mercado`:
+- `fuente_avisada_el` y `reservar_aviso_de_fuente_del_dia()`: el aviso de una fuente que no respondió tiene su propio tope (C156 modificado).
+- `guardar_precios` saltea un precio pedido con otro mercado que el actual. La lógica manda `mercado` en cada precio.
+- El trigger del mercado por defecto pasa a llamarse `instrumento_a_mercado_por_defecto`, así corre antes del que borra precios (C164).
+
+Fuera de la base:
+- **Flujo:** los pedidos por instrumento a PPI siguen de largo si dan error de red, así no frenan a Alpaca (C155).
+- **Pantalla:** pide el mercado si el tipo admite más de uno, y vuelve a fijar el único mercado y los dólares si algo los soltó.
+- **Errores:** `instrumento_solo_dolares` se muestra sin campo.
+
+Queda anotado que la migración del mercado pisó la autoría de los instrumentos en el real. Noelia decidió dejarlo así.
+
+- **Test.** `pedido-de-precios.test.ts` (tope propio), `mercado.test.ts` (mercado viejo salteado, orden de los triggers), `logica-mercado.test.ts` y `logica-alpaca.test.ts` (mercado en cada precio), `flujo-mercado.test.ts` (onError en PPI, reserva nueva) y `operaciones.test.tsx` (mercado vacío, cripto en dólares).

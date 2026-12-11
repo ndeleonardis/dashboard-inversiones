@@ -115,8 +115,8 @@ describe('armarPreciosDeMercado', () => {
     )
     expect(problemas).toEqual([])
     expect(precios).toEqual([
-      { instrumento_id: 'a', fecha: '2026-12-10', valor: '6250.5', cada: 1, moneda: 'ARS', fuente: FUENTE, clave: 'GGAL' },
-      { instrumento_id: 'c', fecha: '2026-12-10', valor: '12.34', cada: 1, moneda: 'USD', fuente: FUENTE, clave: 'AAPLD' },
+      { instrumento_id: 'a', fecha: '2026-12-10', valor: '6250.5', cada: 1, moneda: 'ARS', fuente: FUENTE, clave: 'GGAL', mercado: 'ARG' },
+      { instrumento_id: 'c', fecha: '2026-12-10', valor: '12.34', cada: 1, moneda: 'USD', fuente: FUENTE, clave: 'AAPLD', mercado: 'ARG' },
     ])
     expect(FUENTE).toBe('PPI')
   })

@@ -152,7 +152,7 @@ describe('armarPreciosDeUsa (C167, C169)', () => {
     const { precios, problemas } = armarPreciosDeUsa([crm], respuesta, '2026-12-11T18:00:00Z', HOY)
     expect(FUENTE_ALPACA).toBe('Alpaca')
     expect(precios).toEqual([
-      { instrumento_id: 'u', fecha: '2026-12-11', valor: '250.25', cada: 1, moneda: 'USD', fuente: 'Alpaca', clave: 'CRM' },
+      { instrumento_id: 'u', fecha: '2026-12-11', valor: '250.25', cada: 1, moneda: 'USD', fuente: 'Alpaca', clave: 'CRM', mercado: 'USA' },
     ])
     expect(problemas).toEqual([])
   })
@@ -192,7 +192,7 @@ describe('armarPreciosDeCripto (C172, C174)', () => {
   it('guarda el par en dólares, con el ticker como clave (C172)', () => {
     const { precios, problemas } = armarPreciosDeCripto([btc], respuesta, HOY)
     expect(precios).toEqual([
-      { instrumento_id: 'b', fecha: '2026-12-11', valor: '97000.5', cada: 1, moneda: 'USD', fuente: 'Alpaca', clave: 'BTC' },
+      { instrumento_id: 'b', fecha: '2026-12-11', valor: '97000.5', cada: 1, moneda: 'USD', fuente: 'Alpaca', clave: 'BTC', mercado: 'CRIPTO' },
     ])
     expect(problemas).toEqual([])
   })

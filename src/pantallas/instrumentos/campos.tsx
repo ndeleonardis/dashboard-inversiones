@@ -2,7 +2,7 @@
 // vencimiento de la ON (C9) y los datos propios de cada tipo (C10). Los usan
 // la edición del instrumento y la compra de uno nuevo, así las reglas están en
 // un solo lugar.
-import type { ReactNode } from 'react'
+import { useEffect, type ReactNode } from 'react'
 import { Campo } from '../../componentes/Campo.tsx'
 import { useFormulario, type Errores, type Valores } from '../../componentes/Formulario.tsx'
 import { ErrorDeLaApp, MENSAJES_DE_COLUMNA, MENSAJES_DE_RESTRICCION } from '../../datos/errores.ts'
@@ -66,8 +66,8 @@ export function inicioDelMercado(mercados: MercadoDelTipo[]): { mercado: string;
 const REGLAS_DE_DETALLE = { decimales: 8 }
 const RESIDUAL_FUERA_DE_RANGO = MENSAJES_DE_RESTRICCION.instrumento_on_valor_residual_valido?.mensaje
 
-/** Los errores de los datos del instrumento, según su tipo. */
-export function validarActivo(tipo: string | undefined, valores: Valores): Errores {
+/** Los errores de los datos del instrumento, según su tipo. Con más de un mercado posible, hay que elegir uno. */
+export function validarActivo(tipo: string | undefined, valores: Valores, mercados: MercadoDelTipo[] = []): Errores {
   const falta = (campo: string) => (valores[campo]?.trim() ? undefined : MENSAJES_DE_COLUMNA[campo])
   const numero = (campo: string) => {
     const texto = valores[campo]?.trim()
@@ -78,6 +78,7 @@ export function validarActivo(tipo: string | undefined, valores: Valores): Error
   }
   const sinVencimiento = tipo === ON && !valores.vencimiento
   return {
+    mercado: mercados.length > 1 ? falta('mercado') : undefined,
     ticker: falta('ticker'),
     nombre: falta('nombre'),
     moneda: falta('moneda'),
@@ -125,9 +126,17 @@ type PropsCamposDelActivo = {
 /** Los campos del instrumento, sin el del tipo. Los propios aparecen según el tipo. */
 export function CamposDelActivo({ tipo, aviso, mercados = [] }: PropsCamposDelActivo) {
   const { valores, cambiar } = useFormulario()
-  const elegido = mercados.find((m) => m.codigo === valores.mercado)
+  // Con un solo mercado posible, es ese aunque el formulario lo haya soltado.
+  const unico = mercados.length === 1 ? mercados[0] : undefined
+  const elegido = mercados.find((m) => m.codigo === valores.mercado) ?? unico
   // USA y Cripto van solo en dólares (C161, C162, regla 2): la moneda queda fija.
   const soloDolares = Boolean(elegido?.solo_dolares)
+  // Lo que se ve tiene que ser lo que se guarda: si algo soltó el mercado o la
+  // moneda (cambiar de activo, "Elegir el que ya está"), se vuelven a poner.
+  useEffect(() => {
+    if (unico && valores.mercado !== unico.codigo) cambiar('mercado', unico.codigo)
+    if (soloDolares && valores.moneda !== 'USD') cambiar('moneda', 'USD')
+  }, [unico, soloDolares, valores.mercado, valores.moneda, cambiar])
   return (
     <>
       {mercados.length > 1 && (
@@ -137,9 +146,6 @@ export function CamposDelActivo({ tipo, aviso, mercados = [] }: PropsCamposDelAc
           opciones={mercados.map((m) => ({ valor: m.codigo, texto: m.nombre }))}
           sinElegir="Elegí el mercado"
           ayuda="Dónde cotiza: de ahí sale su precio"
-          alCambiar={(codigo) => {
-            if (mercados.find((m) => m.codigo === codigo)?.solo_dolares) cambiar('moneda', 'USD')
-          }}
         />
       )}
       <Campo

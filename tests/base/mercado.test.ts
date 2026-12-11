@@ -243,3 +243,33 @@ describe('guardar con el mercado (C161, C162, C164)', () => {
     expect(await mercado()).toBe('USA')
   })
 })
+
+describe('revisión de código (cambio de USA y cripto)', () => {
+  it('un precio pedido con el mercado viejo se saltea, aunque el ticker y la moneda sigan iguales', async () => {
+    const [accion] = await crear('ACCION', 'RVCRM', 'USD')
+    const precio = { instrumento_id: accion!.id, fecha: '2026-12-01', valor: 260, cada: 1, moneda: 'USD', clave: 'RVCRM' }
+    // El pedido leyó el instrumento en Argentina; mientras tanto pasó a USA.
+    await base.admin.consultar(`update instrumento set mercado = 'USA' where id = $1`, [accion!.id])
+    const [viejo] = await base.cargaPrecios.consultar<{ guardados: number; salteados: number }>(
+      'select * from public.guardar_precios($1::jsonb)',
+      [JSON.stringify([{ ...precio, fuente: 'PPI', mercado: 'ARG' }])],
+    )
+    expect(viejo).toEqual({ guardados: 0, salteados: 1 })
+    const [nuevo] = await base.cargaPrecios.consultar<{ guardados: number; salteados: number }>(
+      'select * from public.guardar_precios($1::jsonb)',
+      [JSON.stringify([{ ...precio, fuente: 'Alpaca', mercado: 'USA' }])],
+    )
+    expect(nuevo).toEqual({ guardados: 1, salteados: 0 })
+  })
+
+  it('si al cambiarle el tipo el mercado pasa solo al del tipo nuevo, sus precios se borran (C164)', async () => {
+    const [etf] = await crear('ETF', 'RVETF', 'USD')
+    await guardarPrecios(base.cargaPrecios, [
+      { instrumento_id: etf!.id, fecha: '2026-12-01', valor: 500, cada: 1, moneda: 'USD', fuente: 'Alpaca' },
+    ])
+    await base.conSesion(ANA).consultar(`select public.guardar_instrumento('CEDEAR', 'RVETF', 'Ejemplo', 'USD', p_id => $1)`, [etf!.id])
+    const [cambiado] = await base.admin.consultar<{ mercado: string }>('select mercado from instrumento where id = $1', [etf!.id])
+    expect(cambiado?.mercado).toBe('ARG')
+    expect(await base.admin.consultar('select * from precio where instrumento_id = $1', [etf!.id])).toEqual([])
+  })
+})

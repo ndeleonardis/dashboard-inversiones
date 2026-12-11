@@ -45,7 +45,8 @@ export const MENSAJES_DE_RESTRICCION: Record<string, ErrorParaMostrar> = {
   instrumento_id_moneda_unico: sinCampo(MENSAJE_GENERICO),
   instrumento_id_tipo_unico: sinCampo(MENSAJE_GENERICO),
   // USA y Cripto van solo en dólares (C163, regla 2).
-  instrumento_solo_dolares: enCampo('En ese mercado se carga en dólares', 'moneda'),
+  // Sin campo: en esos mercados la moneda está fija y no se puede tocar.
+  instrumento_solo_dolares: sinCampo('En ese mercado se carga en dólares'),
   mercado_codigo_valido: sinCampo('El código del mercado no es válido'),
   mercado_nombre_no_vacio: enCampo('Poné un nombre', 'nombre'),
   tipo_mercado_un_por_defecto: sinCampo('Cada tipo de instrumento tiene un solo mercado por defecto'),

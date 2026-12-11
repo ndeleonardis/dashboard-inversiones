@@ -36,6 +36,7 @@ import {
   inicioDelMercado,
   mercadosDelTipo,
   validarActivo,
+  type MercadoDelTipo,
 } from '../instrumentos/campos.tsx'
 import { confirmarFecha } from '../movimientos.tsx'
 
@@ -131,7 +132,7 @@ function leer(valores: Valores, campo: CampoNumerico): NumeroLeido {
 
 /** Con un activo nuevo se validan también sus datos. Al editar no hay activo nuevo. */
 const validarCon =
-  (instrumentos: Fila<'instrumento'>[], admiteNuevo: boolean) =>
+  (instrumentos: Fila<'instrumento'>[], admiteNuevo: boolean, mercadosDe: (tipo: string | undefined) => MercadoDelTipo[] = () => []) =>
   (valores: Valores): Errores => {
     if (!admiteNuevo || !esActivoNuevo(valores, instrumentos)) {
       const base = validar(valores)
@@ -146,7 +147,7 @@ const validarCon =
       }
       return base
     }
-    const delActivo = validarActivo(valores.tipo_activo, valores)
+    const delActivo = validarActivo(valores.tipo_activo, valores, mercadosDe(valores.tipo_activo))
     // La base también lo rechaza. Acá se avisa antes y con el activo a mano para elegirlo.
     const repetido = activoRepetido(valores, instrumentos) && MENSAJES_DE_RESTRICCION.instrumento_ticker_moneda_unico?.mensaje
     return { ...validar(valores), instrumento_id: undefined, ...delActivo, ticker: delActivo.ticker ?? repetido }
@@ -512,7 +513,9 @@ export function NuevaOperacion() {
                 comision: '',
                 ...ACTIVO_VACIO,
               }}
-              validar={validarCon(instrumentos, true)}
+              validar={validarCon(instrumentos, true, (tipo) =>
+                mercadosDelTipo(tipo, catalogos.mercados, catalogos.tiposDeMercado),
+              )}
               confirmar={confirmarFecha()}
               guardar={async (valores) => {
                 const nuevo = esActivoNuevo(valores, instrumentos)

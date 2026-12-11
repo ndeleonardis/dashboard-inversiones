@@ -243,6 +243,12 @@ describe('C155 y C156 modificados. una fuente que falla no frena a las otras', (
     }
   })
 
+  it('los pedidos por instrumento a PPI también siguen de largo si dan error de red: no frenan a Alpaca', () => {
+    for (const nombre of ['Buscar la especie', 'Pedir el precio']) {
+      expect(conError(nombre), nombre).toBe('continueRegularOutput')
+    }
+  })
+
   it('PPI sigue con el token del ingreso, que ahora viene en el cuerpo de la respuesta', () => {
     for (const nombre of ['Buscar la especie', 'Pedir el precio']) {
       expect(JSON.stringify(nodo(nombre).parameters), nombre).toContain("$('Entrar a PPI').first().json.body.accessToken")
@@ -251,8 +257,9 @@ describe('C155 y C156 modificados. una fuente que falla no frena a las otras', (
 
   it('una fuente que no respondió manda el mail de falla, con su propio tope del día', () => {
     expect(salidas('¿Alguna fuente falló?')[0]).toEqual(['Reservar el aviso de falla de las fuentes'])
+    // Su propio tope: no tapa la falla del flujo ni la tapa (revisión del cambio de USA y cripto).
     expect(String(nodo('Reservar el aviso de falla de las fuentes').parameters.query)).toContain(
-      'public.reservar_aviso_de_falla_del_dia()',
+      'public.reservar_aviso_de_fuente_del_dia()',
     )
     expect(salidas('¿Es el primer aviso de falla de las fuentes?')[0]).toEqual(['Mandar el aviso de falla de las fuentes'])
     expect(String(nodo('Mandar el aviso de falla de las fuentes').parameters.subject)).toContain('mailDeFalla')

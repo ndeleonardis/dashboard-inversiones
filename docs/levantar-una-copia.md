@@ -327,7 +327,7 @@ Todo va en dólares: una acción o un ETF de USA y una cripto se cargan siempre 
 | Asunto | Qué pasó | Qué hacer |
 |---|---|---|
 | `LemonHouse: N instrumentos sin precio` | Lo mismo que en el paso 14, con motivos de Alpaca | "Alpaca no encontró el ticker": revisá el ticker, o si la acción es en realidad argentina, cambiale el mercado. "Alpaca no tiene el par XYZ/USD": esa cripto no está en Alpaca, o el ticker lleva el par (poné `BTC`, no `BTC/USD`) |
-| `LemonHouse: una fuente de precios no respondió` | PPI o Alpaca no respondieron, o rechazaron las claves. El mail dice cuál. La otra guardó igual | La app sigue con los últimos precios y vuelve a intentar a los 20 minutos. Si dice "código 401" o "403", revisá las claves de esa fuente |
+| `LemonHouse: una fuente de precios no respondió` | PPI o Alpaca no respondieron, o rechazaron las claves. El mail dice cuál. La otra guardó igual. Tiene su propio tope por día, aparte del de falla del pedido | La app sigue con los últimos precios y vuelve a intentar a los 20 minutos. Si dice "código 401" o "403", revisá las claves de esa fuente |
 
 **Si sospechás que se filtraron las claves de Alpaca,** en el panel de Alpaca, "API Keys", regeneralas y cargá las nuevas en la credencial.
 

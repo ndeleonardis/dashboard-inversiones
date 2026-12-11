@@ -997,6 +997,47 @@ describe('el mercado de un activo nuevo (cambio precio de USA y cripto)', () => 
   })
 })
 
+describe('el mercado de un activo nuevo, revisión de código (cambio precio de USA y cripto)', () => {
+  async function abrirNueva() {
+    const repositorio = crearRepositorioFalso({
+      tipo_instrumento: TIPOS_DE_INSTRUMENTO,
+      tipo_operacion: TIPOS_DE_OPERACION,
+      mercado: MERCADOS,
+      tipo_mercado: TIPOS_DE_MERCADO,
+    })
+    await cargarEjemplo(repositorio)
+    await repositorio.crear('instrumento', { tipo: 'CRIPTO', ticker: 'BTC', nombre: 'Bitcoin', moneda: 'USD' })
+    const conjunto = vi.spyOn(repositorio, 'guardarOperacionConInstrumento')
+    const { usuario } = abrirApp('/operaciones/nueva', repositorio)
+    return { repositorio, usuario, conjunto }
+  }
+
+  it('sin mercado elegido no se guarda y lo pide en su campo', async () => {
+    const { usuario, conjunto } = await abrirNueva()
+    await usuario.selectOptions(await screen.findByLabelText('Tipo de activo'), 'ETF')
+    await usuario.selectOptions(screen.getByLabelText('Mercado'), '')
+    await usuario.selectOptions(screen.getByLabelText('Moneda'), 'ARS')
+    await usuario.type(screen.getByLabelText('Ticker'), 'EJM')
+    await usuario.type(screen.getByLabelText('Nombre'), 'Ejemplo')
+    await completar(usuario, { cantidad: '1', precio: '10' })
+    await usuario.click(guardar())
+    expect(screen.getByLabelText('Mercado')).toHaveAttribute('aria-invalid', 'true')
+    expect(screen.getByLabelText('Mercado')).toHaveAccessibleDescription(/Elegí el mercado/)
+    expect(conjunto).not.toHaveBeenCalled()
+  })
+
+  it('una cripto sigue en dólares después de "Elegir el que ya está" y volver a "Nuevo"', async () => {
+    const { usuario } = await abrirNueva()
+    await usuario.selectOptions(await screen.findByLabelText('Tipo de activo'), 'CRIPTO')
+    await usuario.selectOptions(screen.getByLabelText('Activo'), 'nuevo')
+    await usuario.type(screen.getByLabelText('Ticker'), 'BTC')
+    await usuario.click(await screen.findByRole('button', { name: 'Elegir el que ya está' }))
+    await usuario.selectOptions(screen.getByLabelText('Activo'), 'nuevo')
+    expect(screen.getByLabelText('Moneda')).toHaveValue('USD')
+    expect(screen.getByLabelText('Moneda')).toBeDisabled()
+  })
+})
+
 describe('filtros de operaciones (C15)', () => {
   /** Ana compró AAPL y AAPLD en su cuenta. Beto compró AAPL y la ON en la suya. */
   async function conVariasOperaciones() {

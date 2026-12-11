@@ -41,12 +41,12 @@ type Detalles = {
 
 type ValoresDeInstrumento = ValoresDeActivo & { tipo: string }
 
-function validar(valores: Valores): Errores {
-  return {
+const validarCon =
+  ({ mercados, tiposDeMercado }: Mercados) =>
+  (valores: Valores): Errores => ({
     tipo: valores.tipo?.trim() ? undefined : MENSAJES_DE_COLUMNA.tipo,
-    ...validarActivo(valores.tipo, valores),
-  }
-}
+    ...validarActivo(valores.tipo, valores, mercadosDelTipo(valores.tipo, mercados, tiposDeMercado)),
+  })
 
 const datosDe = (valores: ValoresDeInstrumento) => datosDeActivo(valores.tipo, valores)
 
@@ -190,7 +190,7 @@ export function EditarInstrumento() {
                   emisor: deLaOn?.emisor ?? '',
                   valor_nominal_residual: comoTexto(deLaOn?.valor_nominal_residual),
                 }}
-                validar={validar}
+                validar={validarCon({ mercados, tiposDeMercado })}
                 guardar={async (valores) => {
                   await guardarInstrumento(datosDe(valores), instrumento.id)
                 }}

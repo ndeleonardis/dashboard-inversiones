@@ -120,6 +120,8 @@ Las reglas del PRD no se confían a la interfaz. La base las impide.
 
 ## Trampas de dominio
 
+- **Una migración que rellena una columna con `update` pisa la autoría.** El trigger `<tabla>_autoria` marca cada fila como modificada en ese momento y sin autor. Pasó el 2026-12-11 con el mercado de los instrumentos. Hay que apagarlo alrededor del relleno: `alter table … disable trigger <tabla>_autoria` y después `enable`.
+
 - **El ticker define la moneda.** AAPL cotiza en pesos, AAPLD en dólar MEP y AAPLC en dólar cable. Las ONs siguen el mismo patrón (O en pesos, D en MEP, C en cable).
 - **Las ONs cotizan cada 100 de valor nominal.** El valor de una posición sería cantidad × precio / 100. Es la convención que se ve en los datos y la que adopta la v1. Si hiciera falta corregirla, es un dato de `tipo_instrumento`, no código.
 - **El valor de un FCI que da la CAFCI es por mil cuotapartes.** El valor de una posición es cantidad × valor / 1000. Las operaciones se cargan por cuotaparte, así que `tipo_instrumento.precio_cada` del FCI vale 1. Por eso el "cada mil" de la CAFCI va en cada precio (`precio.cada`), tal como lo publica la fuente, y no en el tipo de instrumento.
