@@ -24,6 +24,8 @@
 
 > Actualizada el 2026-12-11 al cerrar el cambio `docs/changes/2026-12-10-precio-de-acciones-cedears-y-ons/`: el precio de las acciones, los CEDEARs y las ONs llega de la API de PPI al abrir la app, como mucho una vez cada 20 minutos, con aviso por mail (C148 a C159). C160 va a "Futuro". La fuente era Open BYMA Data, que solo responde a pedidos que se hacen pasar por un navegador. Se suman las decisiones de la verificación y de la revisión de código, entre ellas C156 (un mail de cada tipo por día) y la tabla de errores.
 
+> Actualizada el 2026-12-11 al cerrar el cambio `docs/changes/2026-12-11-precio-de-acciones-y-etf-de-usa/`: cada instrumento tiene mercado (Argentina, USA o Cripto, C161 a C166), y al abrir la app el mismo pedido trae de Alpaca el precio de las acciones y los ETF de USA, con 15 minutos de demora, y el de la cripto contra el dólar (C167 a C170, C172 a C174). Alpaca reemplaza a CoinGecko para la cripto, que se carga siempre en dólares. C148, C149, C155 y C156 se reescriben en su lugar. C171 va a "Futuro". Se suman las decisiones de la verificación y de la revisión de código (C161, C164, C156 y la tabla de errores).
+
 ## 1. Overview
 
 La v1 de LemonHouse permite entrar con usuario y registrar en un solo lugar las personas del grupo, sus cuentas, los instrumentos, las compras y ventas, los gastos y los ingresos, en pesos y en dólares. Una pantalla de resumen muestra cuánto quedó del mes para invertir y cuánto hay invertido a costo de compra, por persona y del grupo. Desde el 2026-11-03 muestra también cuánto vale hoy cada posición y lo invertido, con el último precio conocido y su fecha. Los precios los trae un proceso externo: los FCI cada noche y, desde el 2026-12-11, las acciones, los CEDEARs y las ONs al abrir la app.
@@ -63,16 +65,20 @@ Hoy los gastos están en una planilla o en la cabeza, las inversiones repartidas
 - Valor actual de cada posición, en la moneda del instrumento y con la fecha del valor, con la conversión de los FCI (cada mil cuotapartes) y de las ON (cada 100 de valor nominal). "Sin precio" cuando no hay valor conocido. Valor actual de lo invertido, por persona y del grupo, y el rendimiento (cambio del 2026-11-03).
 - Cada noche, a las 23:30, el último valor de cada FCI con código CAFCI, y la primera vez todos los valores desde el 19/10/2026, sin cargar nada a mano. Un mail avisa si la corrida falla, si algún fondo no recibe valor o si la planilla del servicio de cuotapartes está vieja (cambio del 2026-12-03).
 - Al abrir la app, el último precio de cada acción, CEDEAR y ON cargados, traído de la API de PPI por la especie exacta, como mucho una vez cada 20 minutos y sin hacer esperar la pantalla. Un mail avisa, como mucho uno de cada tipo por día, si algún instrumento no recibe precio o si el pedido falla (cambio del 2026-12-11).
+- El mercado de cada instrumento (Argentina, USA o Cripto), y al abrir la app, en el mismo pedido que PPI, el precio de las acciones y los ETF de USA (todo el mercado, con 15 minutos de demora) y el de la cripto contra el dólar, traídos de Alpaca con una cuenta de práctica. Lo de USA y la cripto va siempre en dólares (cambio del 2026-12-11).
 - En cada cuenta que tiene un FCI, dentro de Inversiones, un gráfico día por día de la tenencia contra lo invertido, y el rinde del fondo en los últimos 30 días y desde que hay datos (cambio del 2026-12-03).
 
 ### Queda fuera
 
 | Qué | Motivo |
 |---|---|
-| Traer los valores automáticamente de ETF y cripto | Los de los FCI entraron el 2026-12-03, y los de acciones, CEDEARs y ONs el 2026-12-11. Los demás van en otros cambios, de a una fuente por vez. El valor actual funciona con valores de cualquier origen |
-| Valores de ETF, acciones de EE.UU. y cripto desde sus fuentes | Va en otros cambios, de a una fuente por vez |
+| Traer el valor de un ETF que cotiza en Argentina | Los ETF que se compran en Argentina se cargan como CEDEAR y tienen precio de PPI. Un ETF con mercado Argentina queda en "Sin precio" hasta que haga falta (cambio del 2026-12-11) |
+| Cripto en pesos | Alpaca cotiza la cripto solo contra el dólar y la app nunca convierte. Decidido por Noelia el 2026-12-11: toda cripto se carga en dólares |
+| Cripto que Alpaca no lista, y CoinGecko | Alpaca tiene unas 20 monedas: una que no tiene queda en "Sin precio" y el mail la nombra. CoinGecko sumaba otra cuenta y otras claves (cambio del 2026-12-11) |
+| Precio de USA en tiempo real (IEX) | Gratis da los precios de una sola bolsa, que en papeles con poco volumen pueden no coincidir con el broker. Se prefiere todo el mercado con 15 minutos de demora (cambio del 2026-12-11) |
 | Traer precios cuando nadie abre la app (cada 20 minutos o al cierre) | Decidido el 2026-12-10: importa el precio al abrir. Los días sin abrir la app no queda precio guardado (cambio del 2026-12-11) |
 | Gráfico de evolución y rinde para acciones, CEDEARs y ONs | Con precios solo de los días en que se abre la app, el histórico tiene huecos y el gráfico se leería mal (cambio del 2026-12-11) |
+| Gráfico de evolución y rinde para lo de USA y la cripto | Decisión de Noelia el 2026-12-11. Alpaca da cierres históricos y lo haría posible (C171) |
 | La hora del precio | Se muestra la fecha, como en los FCI (C34). La hora no cambia ninguna decisión (cambio del 2026-12-11) |
 | Comprar, vender, transferir o mirar saldos desde la app | No es para eso. LemonHouse solo lee precios, y nunca opera (cambio del 2026-12-11) |
 | Mostrar los precios fuera del grupo | Los términos de PPI permiten el uso propio y prohíben retransmitir el dato a terceros. La app ya es solo para los miembros del grupo, con login (cambio del 2026-12-11) |
@@ -159,6 +165,12 @@ Desde el 2026-11-13 un instrumento nace en la compra de uno nuevo (C80). En Inst
 - **C83 (P0).** DADO una compra con un activo nuevo, CUANDO se guarda, ENTONCES quedan el activo y la operación. Si alguno de los dos no se puede guardar, no queda ninguno: nunca un activo sin su operación ni una operación sin activo. Lo escrito no se pierde y el error marca el campo que falló.
 - **C84 (P0).** DADO un activo nuevo con un ticker y una moneda que ya existen, CUANDO se intenta guardar, ENTONCES no se guarda nada, se avisa que ese activo ya está cargado y se lo ofrece para elegirlo.
 - **C85 (P0).** DADO un activo creado desde una operación, CUANDO se lo mira en Instrumentos, ENTONCES está igual que si se hubiera cargado ahí, con quién lo cargó y cuándo (C27).
+- **C161 (P0).** DADO una compra de una acción o un ETF con "Nuevo" elegido, CUANDO se mira el formulario, ENTONCES además de lo que pide C80 se pide el mercado, Argentina o USA, que arranca en Argentina para la acción y en USA para el ETF. Con USA, la moneda queda en dólares y no se puede cambiar. Sin mercado elegido no se guarda y se pide "Elegí el mercado" en su campo. _Aclarado el 2026-12-11 en la revisión de código._
+- **C162 (P0).** DADO un instrumento de otro tipo, CUANDO se crea, ENTONCES su mercado se pone solo y no se pregunta: Argentina para CEDEAR, ON y FCI, y Cripto para cripto. Con cripto, la moneda queda en dólares y no se puede cambiar.
+- **C163 (P0).** DADO un instrumento, CUANDO se intenta guardar con un mercado que no corresponde a su tipo (un CEDEAR en USA, una cripto en Argentina), o con mercado USA o Cripto en pesos, ENTONCES no se guarda nada y se marca el campo. Ninguna acción ni ETF de USA ni ninguna cripto puede tener precio en pesos (regla 2).
+- **C164 (P0).** DADO una acción o un ETF en Instrumentos, CUANDO se edita, ENTONCES se puede corregir su mercado entre Argentina y USA, aunque tenga operaciones. Al cambiarlo se borran sus precios, como pasa hoy al cambiar el ticker o la moneda, y el próximo pedido trae el de la fuente nueva. Si se le cambia el tipo y su mercado no corresponde al tipo nuevo, pasa al mercado por defecto del tipo nuevo, y sus precios también se borran. _Aclarado el 2026-12-11 al verificar y en la revisión de código: manda el código._
+- **C165 (P0).** DADO los instrumentos que ya existen, CUANDO se suma el mercado, ENTONCES cada uno queda con el que le corresponde por su tipo: Argentina para acción, CEDEAR, ON y FCI, Cripto para cripto, y USA para ETF. Un ETF cargado en pesos queda en Argentina, porque USA en pesos no se permite (C163). _Ajustado al planear: la primera versión mandaba todos los ETF a USA._ Ninguno queda sin mercado. Una acción de USA que hoy está cargada (como `CRM`) queda en Argentina y se corrige a mano con C164. Si hay una cripto cargada en pesos, el cambio no se sube y dice cuál es, para corregirla antes.
+- **C166 (P1).** DADO la lista de Instrumentos, CUANDO se mira, ENTONCES cada instrumento muestra su mercado.
 - **C88 (P1).** DADO la pantalla Instrumentos, CUANDO se la abre, ENTONCES no ofrece "Nuevo instrumento", y la dirección de esa pantalla ya no existe. Editar y borrar un activo siguen igual. Si no hay activos, dice que se cargan al cargar una operación, con el enlace a "Nueva operación".
 
 ### Operaciones y posición
@@ -230,8 +242,8 @@ Rinde del fondo:
 
 Traer el precio al abrir:
 
-- **C148 (P0).** DADO una acción, un CEDEAR o una ON cargados como instrumento, CUANDO alguien del grupo abre la app y el último pedido de precios fue hace más de 20 minutos, ENTONCES se le pide a PPI el último precio de cada uno, se guarda, y Inversiones y el Resumen muestran el valor actual (C34) y el rendimiento (C42) sin que nadie cargue nada.
-- **C149 (P0).** DADO que el último pedido de precios fue hace 20 minutos o menos, CUANDO alguien abre la app, ENTONCES no se le pide nada a PPI y se muestran los precios guardados con su fecha. Si dos personas abren la app a la vez, PPI recibe un solo pedido.
+- **C148 (P0).** DADO una acción, un CEDEAR o una ON cargados como instrumento, CUANDO alguien del grupo abre la app y el último pedido de precios fue hace más de 20 minutos, ENTONCES se le pide a PPI el último precio de cada uno, se guarda, y Inversiones y el Resumen muestran el valor actual (C34) y el rendimiento (C42) sin que nadie cargue nada. Solo se le piden a PPI las del mercado argentino: una acción de USA o una cripto no se le piden ni aparecen en su mail. _Modificado el 2026-12-11 por el cambio de USA y cripto._
+- **C149 (P0).** DADO que el último pedido de precios fue hace 20 minutos o menos, CUANDO alguien abre la app, ENTONCES no se le pide nada ni a PPI ni a Alpaca y se muestran los precios guardados con su fecha. El tope vale para las dos fuentes juntas: si dos personas abren la app a la vez, cada fuente recibe un solo pedido. _Modificado el 2026-12-11 por el cambio de USA y cripto._
 - **C150 (P1).** DADO que se abre la app y hace falta pedir precios, CUANDO se muestra la pantalla, ENTONCES no espera a PPI: se ve enseguida con los precios guardados y se actualiza sola cuando llegan los nuevos.
 - **C151 (P0).** DADO un instrumento, CUANDO se pide su precio, ENTONCES se pide por su ticker exacto, y el precio se guarda solo si la especie que encontró PPI está en la moneda del instrumento. Si está en otra, si PPI no dice en qué moneda está, o si la especie no se encuentra, no se guarda nada y el instrumento sigue con su último precio o "Sin precio" (C37). Nunca se guarda un precio en una moneda que no es la del instrumento (regla 2).
 - **C152 (P0).** DADO una ON, CUANDO llega su precio, ENTONCES se guarda cada 100 de valor nominal, así su valor sale como dice C36.
@@ -240,14 +252,32 @@ Traer el precio al abrir:
 
 Cuando algo falla:
 
-- **C155 (P0).** DADO que PPI no responde, rechaza las claves o devuelve un error, CUANDO alguien abre la app, ENTONCES la app funciona igual y cada instrumento muestra su último precio con su fecha, o "Sin precio". Nunca muestra $ 0 ni un error que impida usarla.
-- **C156 (P1).** DADO un día en que PPI falló o algún instrumento no recibió precio (especie que no existe o moneda que no coincide), CUANDO pasa, ENTONCES llega un mail a la dueña del proceso que dice qué falló y nombra cada instrumento con su motivo en palabras ("PPI no encontró la especie YCA6O"). Llega como mucho un mail de instrumentos sin precio y uno de falla por día, aunque la app se abra muchas veces. _Modificado el 2026-12-11 en la revisión de código: eran un solo mail por día entre los dos, y un aviso de la mañana tapaba una falla de la tarde._
+- **C155 (P0).** DADO que PPI o Alpaca no responden, rechazan las claves o devuelven un error, CUANDO alguien abre la app, ENTONCES la app funciona igual y cada instrumento muestra su último precio con su fecha, o "Sin precio". Nunca muestra $ 0 ni un error que impida usarla. Cada fuente es independiente: si una falla, los precios de la otra se guardan igual. _Modificado el 2026-12-11 por el cambio de USA y cripto._
+- **C156 (P1).** DADO un día en que el pedido falló, alguna fuente (PPI o Alpaca) no respondió o algún instrumento no recibió precio (especie que no existe, moneda que no coincide, ticker o par que Alpaca no tiene), CUANDO pasa, ENTONCES llega un mail a la dueña del proceso que dice qué falló y nombra la fuente y cada instrumento con su motivo en palabras ("PPI no encontró la especie YCA6O", "Alpaca no encontró el ticker CRMX"). Llega como mucho un mail de instrumentos sin precio, uno de fuente que no respondió y uno de falla por día, aunque la app se abra muchas veces. _Modificado el 2026-12-11 en la revisión de código: eran un solo mail por día entre los dos, y un aviso de la mañana tapaba una falla de la tarde. Modificado otra vez el 2026-12-11 por el cambio de USA y cripto: se suma el de fuente, con su propio tope._
 
 Seguridad de la cuenta de PPI:
 
 - **C157 (P0).** DADO las claves de API de PPI, CUANDO la app pide precios, ENTONCES nunca llegan al navegador, a la app publicada ni al repo. Viven solo del lado del servidor, en la copia del grupo (regla 7). La contraseña de la cuenta de PPI no se usa ni se guarda en ningún lado.
 - **C158 (P0).** DADO alguien que no entró con un usuario del grupo, CUANDO intenta disparar un pedido de precios, ENTONCES se rechaza y no se le pide nada a PPI.
 - **C159 (P0).** DADO el pedido de precios, CUANDO habla con PPI, ENTONCES solo consulta precios y busca instrumentos. Nunca crea ni cancela órdenes, transfiere, toca cuentas bancarias ni consulta saldos.
+
+### Precio de USA y cripto (cambio del 2026-12-11)
+
+Traer el precio de USA al abrir:
+
+- **C167 (P0).** DADO una acción o un ETF de USA, CUANDO alguien del grupo abre la app y el último pedido de precios fue hace más de 20 minutos, ENTONCES se le pide a Alpaca el precio de todo el mercado de USA de cada uno, con 15 minutos de demora, se guarda en dólares, y Inversiones y el Resumen muestran el valor actual (C34) y el rendimiento (C42) sin que nadie cargue nada. Rigen igual C150 (la pantalla no espera) y C154 (una fila por instrumento y fecha).
+- **C168 (P0).** DADO el mercado de USA cerrado (fuera de horario, fin de semana o feriado de USA), CUANDO se pide el precio, ENTONCES se guarda el cierre de la última rueda, con la fecha de ese día en USA y nunca con la de hoy, así C38 lo marca como desactualizado cuando corresponde. Lo que se opera antes de la apertura o después del cierre no cuenta como precio.
+- **C169 (P0).** DADO un ticker que Alpaca no encuentra o para el que no hay precio, CUANDO se pide, ENTONCES no se guarda nada y el instrumento sigue con su último precio o "Sin precio" (C37).
+
+Traer el precio de la cripto al abrir:
+
+- **C172 (P0).** DADO una cripto cargada como instrumento, CUANDO alguien del grupo abre la app y el último pedido de precios fue hace más de 20 minutos, ENTONCES se le pide a Alpaca, en el mismo pedido, el último precio de esa moneda contra el dólar (`BTC` se pide como BTC/USD), se guarda en dólares, y Inversiones y el Resumen muestran el valor actual (C34) y el rendimiento (C42). Rigen igual C150 y C154.
+- **C173 (P0).** DADO que la cripto opera todos los días a toda hora, CUANDO llega su precio, ENTONCES se guarda el de la última operación, con la fecha del día argentino en que se operó.
+- **C174 (P0).** DADO una cripto que Alpaca no tiene contra el dólar, CUANDO se pide, ENTONCES no se guarda nada, el instrumento sigue con su último precio o "Sin precio" (C37), y el mail la nombra ("Alpaca no tiene el par XYZ/USD").
+
+Seguridad de la cuenta de Alpaca:
+
+- **C170 (P0).** DADO las claves de Alpaca, CUANDO la app pide precios, ENTONCES son las de una cuenta de práctica, sin plata real, y viven solo del lado del servidor, en la copia del grupo (regla 7). Nunca llegan al navegador, a la app publicada ni al repo. El pedido solo consulta precios, y la ruta del pedido rechaza a quien no entró con un usuario del grupo, como dice C158.
 
 ### Menú (cambio del 2026-12-09)
 
@@ -381,6 +411,7 @@ Pesaje no es parte del propósito financiero. Es un registro semanal del peso de
 - **C102 (P2).** DADO lo invertido, CUANDO se mira su reparto, ENTONCES se ve cuánto hay por tipo de instrumento, por moneda. Se define en otro cambio; este no debe impedirlo.
 - **C103 (P2).** DADO el gráfico de Gastos, CUANDO se elige una persona, ENTONCES muestra sus gastos propios y los comunitarios, con la misma cuenta que C25. Este cambio no debe impedirlo.
 - **C160 (P2).** DADO las acciones, los CEDEARs y las ONs, CUANDO se decida guardar su precio todos los días aunque nadie abra la app, ENTONCES se suma una corrida al cierre y con eso el gráfico y el rinde. Este cambio no debe impedirlo.
+- **C171 (P2).** DADO las acciones y los ETF de USA y la cripto, CUANDO se decida sumar su gráfico y su rinde, ENTONCES se rellenan los cierres diarios desde la primera compra con los históricos de Alpaca. Este cambio no debe impedirlo.
 - **C120 (P2).** DADO lo invertido por persona o del grupo, CUANDO estén los históricos de las demás fuentes, ENTONCES se ve su evolución en el Resumen. Este cambio no debe impedirlo.
 
 ## 7. Posibles errores y mitigaciones
@@ -470,6 +501,19 @@ Pesaje no es parte del propósito financiero. Es un registro semanal del peso de
 | Precio de acciones: un precio positivo pero tan chico que redondeado a 8 decimales da cero | No se guarda y el instrumento queda con su problema, así no frena a los demás. Decidido el 2026-12-11 en la revisión de código |
 | Precio de acciones: quien abrió la app queda registrado en el proceso | Las ejecuciones que salen bien no se guardan, porque llevan el token de sesión de quien abrió la app. Las que fallan sí, para ver qué pasó, y el token vence en una hora. Decidido el 2026-12-11 en la revisión de código |
 | Precio de acciones: un grupo con muchos instrumentos (unos 40 o más) | Límite conocido: el pedido puede pasar los 60 segundos que espera la app, y la pantalla no se actualiza sola. Los precios se guardan igual y se ven al volver a entrar. Con 4 instrumentos tarda 2 segundos. Se revisa si un grupo llega a tantos. Anotado el 2026-12-11 en la revisión de código |
+| Precio de USA y cripto: Una acción de USA cargada con mercado Argentina | PPI no la encuentra y el mail la nombra, como hoy. Se corrige el mercado en Instrumentos (C164) |
+| Precio de USA y cripto: Una acción argentina cargada con mercado USA (`YPFD` en USA) | Alpaca no la encuentra, o encuentra el ADR `YPF` si el ticker coincide. El mail nombra la que no encuentra. Un ticker que coincide con otro papel de USA no se puede detectar: se mitiga porque la acción arranca en Argentina (C161) |
+| Precio de USA y cripto: Alpaca caído, claves anuladas o cambia su plan gratis | La app sigue con los últimos precios (C155) y llega un mail ese día (C156). Alpaca ya cambió sus planes de datos otras veces |
+| Precio de USA y cripto: Alguien consigue las claves de Alpaca | Solo puede operar con plata de mentira en la cuenta de práctica. Se anulan y se generan otras desde la cuenta |
+| Precio de USA y cripto: Feriado de USA que no es feriado en Argentina, o al revés | El precio va con la fecha del día que operó en USA (C168), no con el calendario argentino |
+| Precio de USA y cripto: Una copia de otro grupo sin claves de Alpaca | Sus acciones y ETF de USA quedan en "Sin precio" (regla 5), y lo argentino sigue con PPI. Nada de Alpaca queda fijo en el código: las claves son de cada copia (regla 6) |
+| Precio de USA y cripto: Alpaca no permite redistribuir sus datos | Los precios se ven solo dentro del grupo, con login (C158), y nunca se publican |
+| Precio de USA y cripto: Un ticker de USA con punto o barra (`BRK.B`) | Se pide como lo escribe Alpaca. Si no lo encuentra, el mail lo nombra y se corrige el ticker |
+| Precio de USA y cripto: Una cripto cargada con el par en el ticker (`BTC/USD` o `BTCUSD`) | Alpaca no encuentra el par y el mail la nombra. Se corrige el ticker a `BTC` |
+| Precio de USA y cripto: Una stablecoin (`USDT`, `USDC`) | Se pide igual que cualquier cripto. Su precio ronda US$ 1 y se muestra como tal, nunca como $ 0 |
+| Precio de USA y cripto: Una cripto en pesos ya cargada en el real | El cambio no se sube hasta corregirla (C165), así ninguna queda en pesos sin que se note |
+| Precio de USA y cripto: La migración rellena el mercado de lo ya cargado | El trigger de autoría marcó cada instrumento como "Modificado el 11/12/2026" sin autor. Decidido por Noelia el 2026-12-11: se deja así. Quién lo cargó no se perdió. La próxima migración que rellene una columna tiene que apagar el trigger `<tabla>_autoria` alrededor del update |
+| Precio de USA y cripto: Se cambia el mercado mientras se piden precios | Rige lo que ya existe para el ticker y la moneda: el pedido con el mercado viejo se saltea y los precios viejos se borran |
 | Precio de acciones: alguien golpea la ruta del pedido de precios desde afuera | Además del tope de 20 minutos de la base (C149), el servidor acepta como mucho 10 pedidos por minuto desde una misma dirección, y solo POST. Decidido el 2026-12-11, al verificar: manda el código |
 | Precio de acciones: al subir las migraciones al real, una dice que algo "already exists" | Pasó el 2026-12-11: dos migraciones del 2026-12-10 estaban aplicadas pero no anotadas en la lista de migraciones del proyecto. Se comprobó que existían sus funciones y su vista, y se anotaron como aplicadas sin volver a correrlas. La guía lo explica en "Para tener en cuenta" |
 
@@ -478,6 +522,7 @@ Pesaje no es parte del propósito financiero. Es un registro semanal del peso de
 La moneda de la operación quedó resuelta en el plan: se guarda en la operación y tiene que ser la del instrumento.
 
 - **No bloqueante.** ¿Las ON que ya amortizaron cotizan cada 100 de valor nominal original o del residual? Cambia la cuenta de C36 para esas ON. Se confirma con un precio real de PPI cuando el grupo cargue una ON (cambio del 2026-12-11).
+- **No bloqueante.** ¿Una cuenta de práctica de Alpaca sin uso se da de baja después de un tiempo? Si pasa, el mail de fuente que no respondió (C156) lo avisa (cambio del 2026-12-11). Las otras preguntas de ese cambio quedaron resueltas con Alpaca real: un solo pedido trae varios tickers con 15 minutos de demora, y el cierre de la barra diaria es el de la rueda regular.
 - **No bloqueante.** ¿Siete días es el umbral correcto para "desactualizado" (C38)? Se ajusta después de usarlo.
 - **No bloqueante.** ¿4 días es un buen umbral para avisar que la planilla de la CAFCI está vieja (C113)? Con un fin de semana largo puede avisar de más. Se ajusta después de usarlo. Los otros dos puntos abiertos del cambio del 2026-12-03 quedaron resueltos: el mail va a la dirección de la variable `MAIL_AVISOS` de n8n, y la Clase D de IOL Dólar Ahorro Plus viene en dólares (comprobado el 2026-12-03 contra el banco).
 - **No bloqueante.** En Pesaje, ¿300 kg es un buen tope (C51)? Se ajusta si molesta al usarlo.

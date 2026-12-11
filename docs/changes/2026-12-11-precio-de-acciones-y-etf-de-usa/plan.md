@@ -1,6 +1,8 @@
 # Plan del cambio: precio de las acciones y los ETF de USA, y de la cripto
 
 > Cambio sobre la v1. Fecha 2026-12-11. Implementa la spec `docs/changes/2026-12-11-precio-de-acciones-y-etf-de-usa/spec.md`. La spec dice qué se construye. Este plan dice cómo, con qué herramientas y en qué orden.
+>
+> Aprobado el 2026-12-11. Implementado (T1 a T11), probado contra Alpaca y PPI reales y en el sitio publicado, y cerrado el mismo día con la fusión en la spec principal.
 
 ## 1. Objetivo
 
