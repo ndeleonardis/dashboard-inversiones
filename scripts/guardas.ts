@@ -33,6 +33,10 @@ export function buscarEmailsReales(texto: string): string[] {
 export function revisarRuta(ruta: string): string | null {
   if (ruta.startsWith('data/real/')) return 'archivo de datos reales'
   if (/\.xlsx$/i.test(ruta) && !ruta.startsWith('data/sample/')) return 'Excel fuera de data/sample/'
+  // Un PDF puede ser el resumen real de una tarjeta. Solo van los de prueba, que arma un script.
+  if (/\.pdf$/i.test(ruta) && !ruta.startsWith('tests/fixtures/resumenes/')) {
+    return 'PDF fuera de tests/fixtures/resumenes/'
+  }
   const nombre = ruta.split('/').pop() ?? ''
   if ((nombre === '.env' || nombre.startsWith('.env.')) && nombre !== '.env.example') {
     return 'archivo de entorno con valores'

@@ -8,6 +8,11 @@ data/real/
 # temporales/lock de Excel (archivos "~$...") nunca se guardan
 ~$*.xlsx
 
+# Los PDFs: un resumen de tarjeta real tiene nombre, documento y domicilio
+*.pdf
+# excepción: los de prueba (inventados, los arma scripts/resumenes-de-prueba.mjs)
+!tests/fixtures/resumenes/*.pdf
+
 # === Secretos / entorno ===
 .env
 .env.*
