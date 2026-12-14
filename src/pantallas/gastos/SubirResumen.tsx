@@ -29,8 +29,8 @@ import {
   type ResumenLeido,
 } from '../../dominio/resumenes/resumen.ts'
 import { RUTAS, rutaDeResumen, rutaDelMes } from '../../rutas.ts'
+import { volverAResumenes } from './Resumenes.tsx'
 
-const volverALaLista = { a: RUTAS.gastos, texto: 'Gastos' }
 
 /** Lo que pasó al leer el PDF elegido. */
 type Lectura =
@@ -102,7 +102,7 @@ export function SubirResumen() {
 
   return (
     <>
-      <Encabezado titulo="Subir resumen de tarjeta" volver={volverALaLista} />
+      <Encabezado titulo="Subir resumen de tarjeta" volver={volverAResumenes} />
       <Carga cargado={cargado}>
         {(catalogos) =>
           catalogos.tarjetas.length === 0 ? (

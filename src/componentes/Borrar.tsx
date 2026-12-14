@@ -8,9 +8,11 @@ type PropsBorrar = {
   pregunta: string
   borrar: () => Promise<void>
   alBorrar: () => void
+  /** El texto del botón, si "Borrar" solo no alcanza: "Borrar resumen". */
+  texto?: string
 }
 
-export function Borrar({ pregunta, borrar, alBorrar }: PropsBorrar) {
+export function Borrar({ pregunta, borrar, alBorrar, texto = 'Borrar' }: PropsBorrar) {
   const [estado, setEstado] = useState<'quieto' | 'preguntando' | 'borrando'>('quieto')
   const [error, setError] = useState<string | null>(null)
 
@@ -51,7 +53,7 @@ export function Borrar({ pregunta, borrar, alBorrar }: PropsBorrar) {
             setEstado('preguntando')
           }}
         >
-          {estado === 'borrando' ? 'Borrando…' : 'Borrar'}
+          {estado === 'borrando' ? 'Borrando…' : texto}
         </button>
       )}
     </div>

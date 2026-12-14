@@ -15,7 +15,7 @@ import { Formulario, type Errores, type Valores } from '../../componentes/Formul
 import { Monto } from '../../componentes/Monto.tsx'
 import { RepartoDeGastos } from '../../componentes/RepartoDeGastos.tsx'
 import { SelectorDeMes, useMesDeLaRuta } from '../../componentes/SelectorDeMes.tsx'
-import { delMes, useCambios, useFila, useListas } from '../../datos/consultas.ts'
+import { delMes, useCambios, useFila, useLineasDelResumen, useListas } from '../../datos/consultas.ts'
 import { MENSAJE_NO_SE_ENCONTRO, MENSAJES_DE_COLUMNA } from '../../datos/errores.ts'
 import type { Fila } from '../../datos/repositorio.ts'
 import { hoy } from '../../dominio/fechas.ts'
@@ -23,7 +23,7 @@ import { formatearFecha, formatearMes } from '../../dominio/formato.ts'
 import { NOMBRE_DE_MONEDA, type Moneda } from '../../dominio/moneda.ts'
 import { porNombre } from '../../dominio/nombres.ts'
 import { monedaInicial, monedasDelMes, repartoDelMes } from '../../dominio/reparto.ts'
-import { RUTAS, rutaDeGasto, rutaDelMes } from '../../rutas.ts'
+import { RUTAS, rutaDeGasto, rutaDelMes, rutaDeResumen } from '../../rutas.ts'
 import {
   CampoDeDescripcion,
   CamposDeMonto,
@@ -35,6 +35,7 @@ import {
   valoresDeMovimiento,
   type ValoresDeMovimiento,
 } from '../movimientos.tsx'
+import { DetalleDeMoneda } from './Resumenes.tsx'
 
 const volverALaLista = { a: RUTAS.gastos, texto: 'Gastos' }
 
@@ -58,20 +59,31 @@ function datosDe(valores: ValoresDeGasto) {
 
 type Catalogos = { personas: Fila<'persona'>[]; tipos: Fila<'tipo_gasto'>[] }
 
+const opciones = (filas: { id: string; nombre: string }[]) =>
+  porNombre(filas).map((fila) => ({ valor: fila.id, texto: fila.nombre }))
+
+function CampoDeCategoria({ tipos }: Pick<Catalogos, 'tipos'>) {
+  return <Campo nombre="tipo_gasto_id" etiqueta="Categoría" opciones={opciones(tipos)} sinElegir="Elegí la categoría" />
+}
+
+function CampoDePersona({ personas }: Pick<Catalogos, 'personas'>) {
+  return (
+    <Campo
+      nombre="persona_id"
+      etiqueta="Persona (opcional)"
+      opciones={opciones(personas)}
+      sinElegir={COMUNITARIO}
+      ayuda="Sin persona, el gasto es de todo el grupo"
+    />
+  )
+}
+
 function CamposDeGasto({ personas, tipos }: Catalogos) {
-  const opciones = (filas: { id: string; nombre: string }[]) =>
-    porNombre(filas).map((fila) => ({ valor: fila.id, texto: fila.nombre }))
   return (
     <>
-      <Campo nombre="tipo_gasto_id" etiqueta="Categoría" opciones={opciones(tipos)} sinElegir="Elegí la categoría" />
+      <CampoDeCategoria tipos={tipos} />
       <CamposDeMonto />
-      <Campo
-        nombre="persona_id"
-        etiqueta="Persona (opcional)"
-        opciones={opciones(personas)}
-        sinElegir={COMUNITARIO}
-        ayuda="Sin persona, el gasto es de todo el grupo"
-      />
+      <CampoDePersona personas={personas} />
       <CampoDeDescripcion />
     </>
   )
@@ -113,6 +125,9 @@ export function ListaDeGastos() {
     <>
       {/* El mes viaja a Nuevo gasto, para volver a él sin guardar (C104). */}
       <Encabezado titulo="Gastos" accion={{ a: rutaDelMes(RUTAS.gastoNuevo, mes), texto: 'Nuevo gasto' }} />
+      <p className="enlace-secundario">
+        <Link to={RUTAS.resumenes}>Resúmenes de tarjeta</Link>
+      </p>
       <SelectorDeMes mes={mes} alCambiar={cambiarMes} />
       <Carga cargado={cargado}>
         {({ gastos, personas, tipos }) => {
@@ -227,6 +242,9 @@ export function EditarGasto() {
                   </p>
                 )
               }
+              if (gasto.resumen_tarjeta_id) {
+                return <GastoDeResumen gasto={gasto} resumenId={gasto.resumen_tarjeta_id} {...catalogos} />
+              }
               return (
                 <div className="detalle">
                   <Formulario
@@ -259,5 +277,57 @@ export function EditarGasto() {
         )}
       </Carga>
     </>
+  )
+}
+
+/**
+ * El gasto de un resumen de tarjeta: el detalle de su moneda, que suma su
+ * monto (C183). El monto, la moneda y la fecha salen del resumen y no se
+ * editan; la categoría y la persona sí (C189). Se borra con el resumen (C188).
+ */
+function GastoDeResumen({ gasto, resumenId, personas, tipos }: Catalogos & { gasto: Fila<'gasto'>; resumenId: string }) {
+  const cargadoResumen = useFila('resumen_tarjeta', resumenId)
+  const cargado = useListas({ tarjetas: 'tarjeta' })
+  const cargadoLineas = useLineasDelResumen(resumenId)
+  const { editar } = useCambios()
+  const navegar = useNavigate()
+
+  return (
+    <div className="detalle">
+      <Carga cargado={cargado}>
+        {({ tarjetas }) => (
+          <Carga cargado={cargadoResumen}>
+            {(resumen) => {
+              const tarjeta = tarjetas.find((fila) => fila.id === resumen?.tarjeta_id)?.nombre ?? 'la tarjeta'
+              return (
+                <p className="nota">
+                  {`El monto, la moneda y la fecha salen del resumen de ${tarjeta} que vence el ${formatearFecha(gasto.fecha)}. Para corregirlos, borrá el resumen y subilo de nuevo. `}
+                  <Link to={rutaDeResumen(resumenId)}>Ver el resumen</Link>
+                </p>
+              )
+            }}
+          </Carga>
+        )}
+      </Carga>
+      <Formulario
+        key={gasto.id}
+        clave={`gasto-${gasto.id}`}
+        inicial={{ tipo_gasto_id: gasto.tipo_gasto_id, persona_id: gasto.persona_id ?? '' }}
+        validar={(valores) => ({
+          tipo_gasto_id: valores.tipo_gasto_id ? undefined : MENSAJES_DE_COLUMNA.tipo_gasto_id,
+        })}
+        guardar={async (valores) => {
+          await editar('gasto', gasto.id, { tipo_gasto_id: valores.tipo_gasto_id, persona_id: valores.persona_id || null })
+        }}
+        alGuardar={() => navegar(rutaDelMes(RUTAS.gastos, gasto.fecha))}
+      >
+        <CampoDeCategoria tipos={tipos} />
+        <CampoDePersona personas={personas} />
+      </Formulario>
+      <Carga cargado={cargadoLineas}>
+        {(lineas) => <DetalleDeMoneda moneda={gasto.moneda} total={gasto.monto} lineas={lineas} />}
+      </Carga>
+      <Autoria fila={gasto} personas={personas} />
+    </div>
   )
 }

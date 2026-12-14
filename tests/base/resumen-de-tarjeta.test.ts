@@ -234,6 +234,15 @@ describe('guardar un resumen (C176, C181, C187)', () => {
     expect(await gastosDe(id)).toEqual([])
     expect(await cuantos('resumen_tarjeta', id)).toBe(1)
   })
+  it('el Resumen del mes cuenta el resumen en el mes del vencimiento, no en el del cierre (C187)', async () => {
+    const tarjeta = await crearTarjeta(anaId, 'Visa que vence en marzo')
+    await guardado(tarjeta, { ...EN_DOS_MONEDAS('2027-02-26'), vencimiento: '2027-03-10' })
+    const gastosDelMes = async (mes: string) =>
+      (await ana.consultar<{ moneda: string; gastos: string }>('select moneda::text, gastos::text from public.resumen_mes($1)', [mes]))
+        .map((fila) => [fila.moneda, Number(fila.gastos)])
+    expect(await gastosDelMes('2027-03-01')).toEqual(expect.arrayContaining([['ARS', 105000], ['USD', 12]]))
+    expect(await gastosDelMes('2027-02-01')).toEqual(expect.arrayContaining([['ARS', 0], ['USD', 0]]))
+  })
 })
 
 describe('si no cuadra, no se guarda nada (C177)', () => {

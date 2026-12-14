@@ -15,6 +15,7 @@ import { DetalleDeTarjeta, NuevaTarjeta } from './pantallas/cuentas/Tarjetas.tsx
 import { Inversiones } from './pantallas/inversiones/Inversiones.tsx'
 import { Entrar } from './pantallas/Entrar.tsx'
 import { EditarGasto, ListaDeGastos, NuevoGasto } from './pantallas/gastos/Gastos.tsx'
+import { DetalleDeResumen, ListaDeResumenes } from './pantallas/gastos/Resumenes.tsx'
 import { SubirResumen } from './pantallas/gastos/SubirResumen.tsx'
 import { EditarIngreso, ListaDeIngresos, NuevoIngreso } from './pantallas/ingresos/Ingresos.tsx'
 import { EditarInstrumento, ListaDeInstrumentos } from './pantallas/instrumentos/Instrumentos.tsx'
@@ -26,7 +27,7 @@ import { EditarIntegrante, ListaDeIntegrantes, NuevoIntegrante } from './pantall
 import { ListaDePesajes } from './pantallas/pesaje/Pesajes.tsx'
 import { Privacidad } from './pantallas/Privacidad.tsx'
 import { Resumen } from './pantallas/Resumen.tsx'
-import { RUTAS, rutaDeCategoria, rutaDeIntegranteDePesaje, rutaDeNuevaCategoria, rutaDePesaje, rutaDeTarjeta } from './rutas.ts'
+import { RUTAS, rutaDeCategoria, rutaDeIntegranteDePesaje, rutaDeNuevaCategoria, rutaDePesaje, rutaDeResumen, rutaDeTarjeta } from './rutas.ts'
 
 type PropsApp = {
   autenticacion: Autenticacion
@@ -64,7 +65,9 @@ export default function App({ autenticacion, repositorio, avisoInicial = null, p
                     <Route index element={<Resumen />} />
                     <Route path={RUTAS.gastos} element={<ListaDeGastos />} />
                     <Route path={RUTAS.gastoNuevo} element={<NuevoGasto />} />
+                    <Route path={RUTAS.resumenes} element={<ListaDeResumenes />} />
                     <Route path={RUTAS.resumenNuevo} element={<SubirResumen />} />
+                    <Route path={rutaDeResumen(':id')} element={<DetalleDeResumen />} />
                     <Route path={`${RUTAS.gastos}/:id`} element={<EditarGasto />} />
                     <Route path={RUTAS.ingresos} element={<ListaDeIngresos />} />
                     <Route path={RUTAS.ingresoNuevo} element={<NuevoIngreso />} />

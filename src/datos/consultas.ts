@@ -121,6 +121,13 @@ export function useOperacionesVigentes(instrumentoId: string): Cargado<Operacion
   return comoCargado([resultado], () => resultado.data ?? [])
 }
 
+/** Las líneas de un resumen de tarjeta, en el orden del PDF. */
+export function useLineasDelResumen(resumenId: string): Cargado<Fila<'resumen_tarjeta_linea'>[]> {
+  const repositorio = useRepositorio()
+  const resultado = useQuery({ queryKey: ['lineasDelResumen', resumenId], queryFn: () => repositorio.lineasDelResumen(resumenId) })
+  return comoCargado([resultado], () => resultado.data ?? [])
+}
+
 export function useCambios() {
   const repositorio = useRepositorio()
   const consultas = useQueryClient()
