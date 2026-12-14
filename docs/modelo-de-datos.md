@@ -33,6 +33,11 @@ erDiagram
   TIPO_INGRESO ||--o{ INGRESO : clasifica
   PERSONA |o--o{ GASTO : "vacío es comunitario"
   TIPO_GASTO ||--o{ GASTO : clasifica
+  PERSONA ||--o{ TARJETA : "es dueña de"
+  TARJETA ||--o{ RESUMEN_TARJETA : "tiene"
+  RESUMEN_TARJETA ||--o{ RESUMEN_TARJETA_LINEA : detalla
+  RESUMEN_TARJETA ||--o{ RESUMEN_TARJETA_TOTAL : "a pagar"
+  RESUMEN_TARJETA |o--o{ GASTO : "deja uno por moneda"
   OPERACION {
     date fecha
     numeric cantidad
@@ -89,6 +94,24 @@ erDiagram
 - `totales_de_inversiones(persona, cuenta)` devuelve una fila por moneda con algo invertido, con los mismos filtros. Con algún instrumento sin precio, el valor es parcial, dice cuántos faltan y no hay rendimiento, igual que `invertido_grupo`.
 - `operacion_vigente` (vista) tiene cada operación de la tenencia actual de cada cuenta e instrumento: las que vienen después de la última vez que la cuenta quedó en cero. Una compra trae lo invertido (con la comisión), su valor con el último precio y su rendimiento. Una venta los trae vacíos, porque el costo sigue el precio promedio y una venta no sale de una compra en particular.
 
+### Resumen de tarjeta
+
+> Cambio `docs/changes/2026-12-14-resumen-de-tarjeta/`. El PDF se lee en el navegador y no se guarda: a la base llegan solo las fechas, las líneas y los totales, sin el titular.
+
+| Entidad | Qué guarda | Campos principales |
+|---|---|---|
+| `tarjeta` | Una tarjeta de crédito de una persona. No es una cuenta: ninguna operación ni ingreso la usa | persona (dueña), nombre ("Visa Santander"), único por persona sin importar mayúsculas |
+| `resumen_tarjeta` | Un resumen subido | tarjeta, formato (qué lector lo leyó), fecha de cierre, fecha de vencimiento. Uno por tarjeta y cierre |
+| `resumen_tarjeta_total` | El total a pagar de cada moneda, como lo dice el resumen | resumen, moneda, total (puede ser cero o a favor) |
+| `resumen_tarjeta_linea` | Cada línea del resumen, en el orden del PDF | resumen, orden, sección (`saldo_anterior`, `pagos`, `consumos`, `impuestos`, `ajustes`), fecha (opcional), descripción, tarjeta ("terminada en 3013", opcional), cuota (número y de cuántas), monto con signo, moneda |
+
+`gasto.resumen_tarjeta_id` enlaza el gasto que deja cada moneda con total mayor que cero, con la fecha de vencimiento y la categoría elegida al subirlo. Así el Resumen del mes y el gráfico de Gastos lo cuentan como cualquier gasto.
+
+- `guardar_resumen_tarjeta(tarjeta, categoría, resumen)` es la única forma de cargar un resumen. Vuelve a cuadrarlo: si las líneas de una moneda no suman su total al centavo, falla con `LH008` y no guarda nada. El mismo cierre de la misma tarjeta da `LH009`, con el id del que ya está.
+- Un trigger protege el gasto de un resumen (`LH010`): no se le cambia el monto, la moneda ni la fecha, no se engancha ni se desengancha de un resumen, y no se borra suelto. La categoría, la persona y la descripción sí se cambian.
+- Borrar el resumen borra en cascada sus totales, sus líneas y sus gastos. Una tarjeta con resúmenes no se borra.
+- Las líneas y los totales solo se leen. Nadie los edita: son la copia de lo que dice el banco.
+
 ### Pesaje, aparte de lo financiero
 
 Pesaje es un módulo opcional (`docs/changes/2026-11-03-pesaje/`). Sus tablas no se relacionan con ninguna financiera: quienes se pesan no son personas del grupo, así una mascota nunca aparece en cuentas, gastos ni ingresos.
@@ -125,6 +148,9 @@ Las reglas del PRD no se confían a la interfaz. La base las impide.
 - **El ticker define la moneda.** AAPL cotiza en pesos, AAPLD en dólar MEP y AAPLC en dólar cable. Las ONs siguen el mismo patrón (O en pesos, D en MEP, C en cable).
 - **Las ONs cotizan cada 100 de valor nominal.** El valor de una posición sería cantidad × precio / 100. Es la convención que se ve en los datos y la que adopta la v1. Si hiciera falta corregirla, es un dato de `tipo_instrumento`, no código.
 - **El valor de un FCI que da la CAFCI es por mil cuotapartes.** El valor de una posición es cantidad × valor / 1000. Las operaciones se cargan por cuotaparte, así que `tipo_instrumento.precio_cada` del FCI vale 1. Por eso el "cada mil" de la CAFCI va en cada precio (`precio.cada`), tal como lo publica la fuente, y no en el tipo de instrumento.
+
+- **El PDF de un resumen no se lee como se ve.** pdf.js devuelve el texto en el orden en que el banco lo escribió, no por posición. Santander dibuja algunos montos en otra fila que la de su consumo, así que se leen en el orden del archivo y nunca se ordenan por altura. ICBC dibuja algunas líneas dos veces, una encima de otra, para que se vean en negrita: un texto igual a uno anterior en el mismo lugar se descarta. Si algo de esto se escapara, el resumen no cuadra y no se guarda.
+- **Mercado Pago no trae el año.** Sus fechas dicen día y mes. El cierre toma el año del día en que se sube el resumen, sin pasar de hoy, y las demás fechas lo toman del cierre.
 
 ## Cómo se escala a cuentas compartidas
 

@@ -45,6 +45,7 @@ Valen para todas las versiones. Cambiar una de estas reglas es cambiar el produc
 | Ingreso        | Una entrada de plata de una persona, como un sueldo o un cobro                                                             |
 | Categoría      | Clasificación de gastos e ingresos que arma cada grupo                                                                     |
 | Precio         | Valor de un instrumento en un momento, con su fuente                                                                       |
+| Resumen de tarjeta | El detalle de lo que se paga en un vencimiento de una tarjeta de crédito, leído del PDF del banco |
 
 ## 5. Fuentes externas de precios
 
@@ -71,7 +72,7 @@ Cada instrumento dice en qué mercado cotiza (Argentina, USA o Cripto), y de ah�
 | Permisos por persona | En una copia por grupo todos ven todo |
 | Efectivo sin invertir de cada cuenta | Decidido dejarlo para después. Exige cargar saldos a mano o registrar cada movimiento |
 | Dividir gastos entre personas | Los gastos comunes se comparten sin saldar cuentas entre quienes los pagan |
-| Importar resúmenes bancarios | Cada banco tiene su formato, y mantener esos importadores no se justifica para la carga de un grupo chico |
+| Importar movimientos de cajas de ahorro o de bancos sin formato reconocido | Cada banco tiene su formato, y mantener esos importadores no se justifica para la carga de un grupo chico. El resumen de la tarjeta de crédito en PDF sí se importa, solo de los bancos que la app reconoce (cambio `docs/changes/2026-12-14-resumen-de-tarjeta/`) |
 | Comprar o vender desde la app | LemonHouse registra lo que ya se hizo en el broker. Operar exigiría guardar credenciales del broker |
 | Varios grupos en una misma copia | Cada grupo levanta la suya, y así nadie tiene que aislar datos ajenos |
 | Cálculo de impuestos | Ganancias y Bienes Personales tienen reglas propias que exceden el seguimiento |

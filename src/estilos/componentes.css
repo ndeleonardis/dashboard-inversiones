@@ -1191,3 +1191,129 @@ a.boton {
     justify-content: flex-end;
   }
 }
+
+/* Resúmenes de tarjeta: la vista previa al subir y el detalle de cada moneda.
+   Cada línea en dos renglones si hace falta: fecha y descripción a la
+   izquierda, el monto a la derecha, y la cuota o la tarjeta debajo. Sin
+   desplazamiento de costado en 360 px: la descripción corta renglón. */
+.enlace-secundario {
+  margin: 0 0 var(--space-4);
+  font-size: var(--font-size-caption);
+  font-weight: var(--font-weight-semibold);
+}
+
+.subir-resumen,
+.detalle-resumen {
+  display: grid;
+  gap: var(--space-6);
+  max-width: var(--layout-form-width);
+}
+
+.vista-previa-resumen,
+.resumen-moneda {
+  display: grid;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+.vista-previa-resumen h2,
+.resumen-moneda h2 {
+  margin: 0;
+  font-size: var(--font-size-subhead);
+}
+
+.vista-previa-resumen h3,
+.resumen-grupo h3 {
+  margin: 0;
+  font-size: var(--font-size-body);
+}
+
+.resumen-fechas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-6);
+  margin: 0;
+}
+
+.resumen-fechas dt {
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-caption);
+}
+
+.resumen-fechas dd {
+  margin: 0;
+  font-weight: var(--font-weight-semibold);
+  font-variant-numeric: tabular-nums;
+}
+
+.resumen-grupo {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-card-subtle);
+}
+
+.lineas-del-resumen,
+.totales-del-resumen {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.linea-del-resumen {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 2px var(--space-3);
+  padding-top: var(--space-2);
+  border-top: 1px solid var(--color-border-highlight);
+  font-variant-numeric: tabular-nums;
+}
+
+.linea-fecha,
+.linea-detalle {
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-caption);
+}
+
+.linea-descripcion {
+  overflow-wrap: anywhere;
+}
+
+.linea-monto {
+  grid-column: 3;
+  grid-row: 1;
+  text-align: right;
+  white-space: nowrap;
+}
+
+/* La cuota va debajo de la descripción, en su columna. */
+.linea-del-resumen > .linea-detalle {
+  grid-column: 2;
+}
+
+.totales-del-resumen li,
+.resumen-total,
+.resumen-subtotal {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--space-1) var(--space-4);
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.totales-del-resumen li,
+.resumen-total {
+  font-weight: var(--font-weight-semibold);
+}
+
+.resumen-subtotal {
+  padding-top: var(--space-2);
+  border-top: 1px solid var(--color-border-highlight);
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-caption);
+}
