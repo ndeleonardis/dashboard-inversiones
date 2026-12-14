@@ -3,6 +3,7 @@
 // probar las pantallas sin red ni base.
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { mesDe, mesSiguiente } from '../dominio/fechas.ts'
+import { resumenParaGuardar, type ResumenLeido } from '../dominio/resumenes/resumen.ts'
 import type { Cliente } from './cliente.ts'
 import { ErrorDeLaApp, MENSAJE_NO_SE_ENCONTRO } from './errores.ts'
 import type { Database } from './tipos-base.ts'
@@ -139,6 +140,15 @@ export interface Repositorio {
    */
   guardarPesajes(fecha: string, pesos: PesoParaGuardar[]): Promise<number>
   /**
+   * Guarda un resumen de tarjeta leído del PDF, entero o nada: la base vuelve
+   * a comprobar que cuadra (C177), rechaza el mismo cierre (C179) y deja un
+   * gasto por moneda con total mayor que cero en la categoría elegida (C176).
+   * Devuelve el id del resumen.
+   */
+  guardarResumenDeTarjeta(tarjetaId: string, tipoGastoId: string, resumen: ResumenLeido): Promise<string>
+  /** Las líneas de un resumen de tarjeta, en el orden del PDF (C183). */
+  lineasDelResumen(resumenId: string): Promise<Fila<'resumen_tarjeta_linea'>[]>
+  /**
    * Ingresos, gastos y lo que queda, una fila por moneda (C21). El mes es
    * cualquier día del mes. Con una persona, sus ingresos, sus gastos y los
    * comunitarios del grupo (C25).
@@ -249,6 +259,26 @@ export function crearRepositorioSupabase(
 
     async guardarPesajes(fecha, pesos) {
       const { data, error } = await cliente.rpc('guardar_pesajes', { p_fecha: fecha, p_pesos: pesos })
+      if (error) throw error
+      return data
+    },
+
+    async guardarResumenDeTarjeta(tarjetaId, tipoGastoId, resumen) {
+      const { data, error } = await cliente.rpc('guardar_resumen_tarjeta', {
+        p_tarjeta_id: tarjetaId,
+        p_tipo_gasto_id: tipoGastoId,
+        p_resumen: resumenParaGuardar(resumen),
+      })
+      if (error) throw error
+      return data
+    },
+
+    async lineasDelResumen(resumenId) {
+      const { data, error } = await cliente
+        .from('resumen_tarjeta_linea')
+        .select('*')
+        .eq('resumen_tarjeta_id', resumenId)
+        .order('orden')
       if (error) throw error
       return data
     },

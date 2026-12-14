@@ -54,3 +54,31 @@ export function sumaPorMoneda(lineas: Pick<LineaDelResumen, 'centavos' | 'moneda
   for (const linea of lineas) suma[linea.moneda] += linea.centavos
   return suma
 }
+
+/** Una línea como la recibe guardar_resumen_tarjeta: el monto en texto exacto. */
+export type LineaParaGuardar = Omit<LineaDelResumen, 'cuota' | 'centavos'> & {
+  cuota_numero: number | null
+  cuota_de: number | null
+  monto: string
+}
+
+/** El resumen como lo recibe guardar_resumen_tarjeta. Sin BigInt, para que viaje en JSON. */
+export type ResumenParaGuardar = Omit<ResumenLeido, 'lineas' | 'totales'> & {
+  lineas: LineaParaGuardar[]
+  totales: Record<Moneda, string>
+}
+
+export function resumenParaGuardar({ formato, cierre, vencimiento, lineas, totales }: ResumenLeido): ResumenParaGuardar {
+  return {
+    formato,
+    cierre,
+    vencimiento,
+    totales: Object.fromEntries(MONEDAS.map((moneda) => [moneda, centavosATexto(totales[moneda])])) as Record<Moneda, string>,
+    lineas: lineas.map(({ cuota, centavos, ...linea }) => ({
+      ...linea,
+      cuota_numero: cuota?.numero ?? null,
+      cuota_de: cuota?.de ?? null,
+      monto: centavosATexto(centavos),
+    })),
+  }
+}

@@ -85,6 +85,7 @@ export type Database = {
           moneda: Database["public"]["Enums"]["moneda"]
           monto: number
           persona_id: string | null
+          resumen_tarjeta_id: string | null
           tipo_gasto_id: string
         }
         Insert: {
@@ -98,6 +99,7 @@ export type Database = {
           moneda: Database["public"]["Enums"]["moneda"]
           monto: number
           persona_id?: string | null
+          resumen_tarjeta_id?: string | null
           tipo_gasto_id: string
         }
         Update: {
@@ -111,6 +113,7 @@ export type Database = {
           moneda?: Database["public"]["Enums"]["moneda"]
           monto?: number
           persona_id?: string | null
+          resumen_tarjeta_id?: string | null
           tipo_gasto_id?: string
         }
         Relationships: [
@@ -126,6 +129,13 @@ export type Database = {
             columns: ["persona_id"]
             isOneToOne: false
             referencedRelation: "persona"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "gasto_resumen_tarjeta_fk"
+            columns: ["resumen_tarjeta_id"]
+            isOneToOne: false
+            referencedRelation: "resumen_tarjeta"
             referencedColumns: ["id"]
           },
           {
@@ -658,6 +668,198 @@ export type Database = {
           },
         ]
       }
+      resumen_tarjeta: {
+        Row: {
+          creado_en: string
+          creado_por: string | null
+          fecha_cierre: string
+          fecha_vencimiento: string
+          formato: string
+          id: string
+          modificado_en: string | null
+          modificado_por: string | null
+          tarjeta_id: string
+        }
+        Insert: {
+          creado_en?: string
+          creado_por?: string | null
+          fecha_cierre: string
+          fecha_vencimiento: string
+          formato: string
+          id?: string
+          modificado_en?: string | null
+          modificado_por?: string | null
+          tarjeta_id: string
+        }
+        Update: {
+          creado_en?: string
+          creado_por?: string | null
+          fecha_cierre?: string
+          fecha_vencimiento?: string
+          formato?: string
+          id?: string
+          modificado_en?: string | null
+          modificado_por?: string | null
+          tarjeta_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "resumen_tarjeta_tarjeta_fk"
+            columns: ["tarjeta_id"]
+            isOneToOne: false
+            referencedRelation: "tarjeta"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      resumen_tarjeta_linea: {
+        Row: {
+          creado_en: string
+          creado_por: string | null
+          cuota_de: number | null
+          cuota_numero: number | null
+          descripcion: string
+          fecha: string | null
+          id: string
+          modificado_en: string | null
+          modificado_por: string | null
+          moneda: Database["public"]["Enums"]["moneda"]
+          monto: number
+          orden: number
+          resumen_tarjeta_id: string
+          seccion: string
+          tarjeta: string | null
+        }
+        Insert: {
+          creado_en?: string
+          creado_por?: string | null
+          cuota_de?: number | null
+          cuota_numero?: number | null
+          descripcion: string
+          fecha?: string | null
+          id?: string
+          modificado_en?: string | null
+          modificado_por?: string | null
+          moneda: Database["public"]["Enums"]["moneda"]
+          monto: number
+          orden: number
+          resumen_tarjeta_id: string
+          seccion: string
+          tarjeta?: string | null
+        }
+        Update: {
+          creado_en?: string
+          creado_por?: string | null
+          cuota_de?: number | null
+          cuota_numero?: number | null
+          descripcion?: string
+          fecha?: string | null
+          id?: string
+          modificado_en?: string | null
+          modificado_por?: string | null
+          moneda?: Database["public"]["Enums"]["moneda"]
+          monto?: number
+          orden?: number
+          resumen_tarjeta_id?: string
+          seccion?: string
+          tarjeta?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "resumen_tarjeta_linea_resumen_fk"
+            columns: ["resumen_tarjeta_id"]
+            isOneToOne: false
+            referencedRelation: "resumen_tarjeta"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      resumen_tarjeta_total: {
+        Row: {
+          creado_en: string
+          creado_por: string | null
+          id: string
+          modificado_en: string | null
+          modificado_por: string | null
+          moneda: Database["public"]["Enums"]["moneda"]
+          resumen_tarjeta_id: string
+          total: number
+        }
+        Insert: {
+          creado_en?: string
+          creado_por?: string | null
+          id?: string
+          modificado_en?: string | null
+          modificado_por?: string | null
+          moneda: Database["public"]["Enums"]["moneda"]
+          resumen_tarjeta_id: string
+          total: number
+        }
+        Update: {
+          creado_en?: string
+          creado_por?: string | null
+          id?: string
+          modificado_en?: string | null
+          modificado_por?: string | null
+          moneda?: Database["public"]["Enums"]["moneda"]
+          resumen_tarjeta_id?: string
+          total?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "resumen_tarjeta_total_resumen_fk"
+            columns: ["resumen_tarjeta_id"]
+            isOneToOne: false
+            referencedRelation: "resumen_tarjeta"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      tarjeta: {
+        Row: {
+          creado_en: string
+          creado_por: string | null
+          id: string
+          modificado_en: string | null
+          modificado_por: string | null
+          nombre: string
+          persona_id: string
+        }
+        Insert: {
+          creado_en?: string
+          creado_por?: string | null
+          id?: string
+          modificado_en?: string | null
+          modificado_por?: string | null
+          nombre: string
+          persona_id: string
+        }
+        Update: {
+          creado_en?: string
+          creado_por?: string | null
+          id?: string
+          modificado_en?: string | null
+          modificado_por?: string | null
+          nombre?: string
+          persona_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "tarjeta_persona_fk"
+            columns: ["persona_id"]
+            isOneToOne: false
+            referencedRelation: "invertido_por_persona"
+            referencedColumns: ["persona_id"]
+          },
+          {
+            foreignKeyName: "tarjeta_persona_fk"
+            columns: ["persona_id"]
+            isOneToOne: false
+            referencedRelation: "persona"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       tipo_cuenta: {
         Row: {
           creado_en: string
@@ -1002,6 +1204,10 @@ export type Database = {
       guardar_pesajes: {
         Args: { p_fecha: string; p_pesos: Json }
         Returns: number
+      }
+      guardar_resumen_tarjeta: {
+        Args: { p_resumen: Json; p_tarjeta_id: string; p_tipo_gasto_id: string }
+        Returns: string
       }
       guardar_precios: {
         Args: { p_precios: Json }

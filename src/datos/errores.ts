@@ -288,6 +288,16 @@ function esFallaDeRed(mensaje: string): boolean {
   return /Failed to fetch|NetworkError|Load failed|Network request failed/i.test(mensaje)
 }
 
+/**
+ * El id del resumen de tarjeta que ya estaba cargado, si el error es ese
+ * (LH009), para enlazarlo (C179). Cualquier otro error da null.
+ */
+export function idDelResumenYaCargado(error: unknown): string | null {
+  if (typeof error !== 'object' || error === null) return null
+  const { code, details } = error as ErrorDeLaBase
+  return code === 'LH009' && details ? details : null
+}
+
 export function traducirError(error: unknown): ErrorParaMostrar {
   if (error instanceof ErrorDeLaApp) {
     return error.campo ? enCampo(error.message, error.campo) : sinCampo(error.message)

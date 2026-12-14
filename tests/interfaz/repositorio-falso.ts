@@ -24,6 +24,9 @@ import type {
   TotalDeInversiones,
 } from '../../src/datos/repositorio.ts'
 import { mesDe, mesSiguiente } from '../../src/dominio/fechas.ts'
+import { MONEDAS } from '../../src/dominio/moneda.ts'
+import { cuadrar } from '../../src/dominio/resumenes/cuadrar.ts'
+import { centavosATexto, resumenParaGuardar } from '../../src/dominio/resumenes/resumen.ts'
 
 export type DatosFalsos = { [T in Origen]?: Fila<T>[] } & {
   resumenMes?: FilaResumenMes[]
@@ -86,14 +89,23 @@ const POR_DEFECTO: { [T in TablaConId]?: Partial<Fila<T>> } = {
   cuenta: { nombre: null },
   instrumento: { vencimiento: null },
   operacion: { comision: 0 },
-  gasto: { persona_id: null, descripcion: null },
+  gasto: { persona_id: null, descripcion: null, resumen_tarjeta_id: null },
   ingreso: { cuenta_id: null, descripcion: null },
   pesaje_integrante: { objetivo: 'ninguno', activo: true },
   pesaje: { observaciones: null },
 }
 
 // Columnas numeric: la app las manda como texto y la API las devuelve como número.
-const NUMERICAS = new Set(['cantidad', 'precio_unitario', 'comision', 'monto', 'ratio', 'valor_nominal_residual', 'peso'])
+const NUMERICAS = new Set([
+  'cantidad',
+  'precio_unitario',
+  'comision',
+  'monto',
+  'ratio',
+  'valor_nominal_residual',
+  'peso',
+  'total',
+])
 
 // Las tablas de detalle de cada tipo de instrumento, con sus columnas (C10).
 const DETALLES = {
@@ -113,6 +125,24 @@ const INTEGRANTE_CON_PESAJES = {
   message:
     'update or delete on table "pesaje_integrante" violates foreign key constraint "pesaje_pesaje_integrante_fk" on table "pesaje"',
 }
+
+// Resumen de tarjeta (T6): los mismos errores que la base.
+const RESUMEN_YA_CARGADO = (id: string) => ({ code: 'LH009', message: 'Este resumen ya está cargado', details: id })
+const GASTO_DE_RESUMEN_CAMBIADO = {
+  code: 'LH010',
+  message:
+    'El monto, la moneda y la fecha salen del resumen de la tarjeta. Para corregirlos, borrá el resumen y subilo de nuevo',
+}
+const GASTO_DE_RESUMEN_BORRADO = {
+  code: 'LH010',
+  message: 'Este gasto sale de un resumen de tarjeta. Para sacarlo, borrá el resumen entero',
+}
+const TARJETA_CON_RESUMENES = {
+  code: '23503',
+  message:
+    'update or delete on table "tarjeta" violates foreign key constraint "resumen_tarjeta_tarjeta_fk" on table "resumen_tarjeta"',
+}
+const DEL_RESUMEN = ['resumen_tarjeta_linea', 'resumen_tarjeta_total', 'gasto'] as const
 
 function comoLaBase(datos: object): FilaSuelta {
   return Object.fromEntries(
@@ -199,6 +229,13 @@ export function crearRepositorioFalso(datos: DatosFalsos = {}): Repositorio {
 
     async editar<T extends TablaConId>(tabla: T, id: string, cambios: Cambios<T>) {
       const fila = buscar(tabla, id)
+      if (tabla === 'gasto' && fila.resumen_tarjeta_id) {
+        const nuevos = comoLaBase(cambios)
+        const cambia = (['monto', 'moneda', 'fecha', 'resumen_tarjeta_id'] as const).some(
+          (columna) => columna in nuevos && nuevos[columna] !== fila[columna],
+        )
+        if (cambia) throw GASTO_DE_RESUMEN_CAMBIADO
+      }
       Object.assign(fila, comoLaBase(cambios), { modificado_por: email, modificado_en: new Date().toISOString() })
       return { ...fila } as Fila<T>
     },
@@ -206,6 +243,16 @@ export function crearRepositorioFalso(datos: DatosFalsos = {}): Repositorio {
     async borrar(tabla, id) {
       if (tabla === 'pesaje_integrante' && filasDe('pesaje').some((p) => p.pesaje_integrante_id === id)) {
         throw INTEGRANTE_CON_PESAJES
+      }
+      if (tabla === 'tarjeta' && filasDe('resumen_tarjeta').some((r) => r.tarjeta_id === id)) throw TARJETA_CON_RESUMENES
+      if (tabla === 'gasto' && buscar('gasto', id).resumen_tarjeta_id) throw GASTO_DE_RESUMEN_BORRADO
+      // Como el on delete cascade: las líneas, los totales y los gastos se van con el resumen (C188).
+      if (tabla === 'resumen_tarjeta') {
+        buscar(tabla, id)
+        for (const deResumen of DEL_RESUMEN) {
+          const filas = filasDe(deResumen)
+          filas.splice(0, filas.length, ...filas.filter((fila) => fila.resumen_tarjeta_id !== id))
+        }
       }
       const filas = filasDe(tabla)
       filas.splice(filas.indexOf(buscar(tabla, id)), 1)
@@ -268,6 +315,57 @@ export function crearRepositorioFalso(datos: DatosFalsos = {}): Repositorio {
       if (ids.some((id, i) => yaCargados.includes(id) || ids.indexOf(id) !== i)) throw PESAJE_REPETIDO
       for (const peso of pesos) await repositorio.crear('pesaje', { ...peso, fecha })
       return pesos.length
+    },
+
+    // Como guardar_resumen_tarjeta: vuelve a cuadrar, rechaza el mismo cierre y
+    // deja un gasto por moneda con total mayor que cero. Todo o nada.
+    async guardarResumenDeTarjeta(tarjetaId, tipoGastoId, resumen) {
+      const tarjeta = buscar('tarjeta', tarjetaId)
+      const yaCargado = filasDe('resumen_tarjeta').find((r) => r.tarjeta_id === tarjetaId && r.fecha_cierre === resumen.cierre)
+      if (yaCargado) throw RESUMEN_YA_CARGADO(yaCargado.id as string)
+      const cuadre = cuadrar(resumen)
+      if (!cuadre.ok) {
+        const [diferencia] = cuadre.diferencias
+        throw {
+          code: 'LH008',
+          message: `No se guardó: en ${diferencia?.moneda} las líneas suman ${centavosATexto(diferencia?.suma ?? 0n)} y el resumen dice ${centavosATexto(diferencia?.total ?? 0n)}`,
+        }
+      }
+      const { formato, cierre, vencimiento, lineas, totales } = resumenParaGuardar(resumen)
+      const { id } = await repositorio.crear('resumen_tarjeta', {
+        tarjeta_id: tarjetaId,
+        formato,
+        fecha_cierre: cierre,
+        fecha_vencimiento: vencimiento,
+      })
+      for (const moneda of MONEDAS) {
+        await repositorio.crear('resumen_tarjeta_total', { resumen_tarjeta_id: id, moneda, total: totales[moneda] })
+      }
+      for (const [indice, linea] of lineas.entries()) {
+        // El orden lo pone la base, igual que en la función.
+        const guardada = await repositorio.crear('resumen_tarjeta_linea', { ...linea, resumen_tarjeta_id: id })
+        buscar('resumen_tarjeta_linea', guardada.id).orden = indice + 1
+      }
+      for (const moneda of MONEDAS) {
+        if (resumen.totales[moneda] <= 0n) continue
+        await repositorio.crear('gasto', {
+          tipo_gasto_id: tipoGastoId,
+          persona_id: null,
+          fecha: vencimiento,
+          monto: totales[moneda],
+          moneda,
+          descripcion: `Resumen de ${tarjeta.nombre}`,
+          resumen_tarjeta_id: id,
+        })
+      }
+      return id
+    },
+
+    async lineasDelResumen(resumenId) {
+      return filasDe('resumen_tarjeta_linea')
+        .filter((linea) => linea.resumen_tarjeta_id === resumenId)
+        .sort((a, b) => Number(a.orden) - Number(b.orden))
+        .map((linea) => ({ ...linea })) as Fila<'resumen_tarjeta_linea'>[]
     },
 
     async resumenMes() {

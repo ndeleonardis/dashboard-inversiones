@@ -2,7 +2,8 @@ import { createClient } from '@supabase/supabase-js'
 import { describe, expect, expectTypeOf, it, vi } from 'vitest'
 import { crearRepositorioFalso } from '../../tests/interfaz/repositorio-falso.ts'
 import { MONEDAS } from '../dominio/moneda.ts'
-import { ErrorDeLaApp, traducirError } from './errores.ts'
+import { resumenParaGuardar, type ResumenLeido } from '../dominio/resumenes/resumen.ts'
+import { ErrorDeLaApp, idDelResumenYaCargado, traducirError } from './errores.ts'
 import {
   crearRepositorioSupabase,
   type Fila,
@@ -30,6 +31,27 @@ const FCI_NUEVO = {
   // Sin mercado: la base pone el de su tipo (C162).
   mercado: null,
 } as const
+
+// Un resumen de tarjeta inventado: un consumo en pesos, una devolución y uno en dólares.
+const RESUMEN: ResumenLeido = {
+  formato: 'icbc',
+  cierre: '2026-11-26',
+  vencimiento: '2026-12-09',
+  lineas: [
+    {
+      seccion: 'consumos',
+      fecha: '2026-11-10',
+      descripcion: 'COMERCIO DE EJEMPLO',
+      tarjeta: 'terminada en 1111',
+      cuota: { numero: 2, de: 12 },
+      centavos: 10000000n,
+      moneda: 'ARS',
+    },
+    { seccion: 'ajustes', fecha: null, descripcion: 'DEVOLUCION', tarjeta: null, cuota: null, centavos: -5050n, moneda: 'ARS' },
+    { seccion: 'consumos', fecha: '2026-11-12', descripcion: 'SERVICIO', tarjeta: null, cuota: null, centavos: 1200n, moneda: 'USD' },
+  ],
+  totales: { ARS: 9994950n, USD: 1200n },
+}
 
 type Pedido = { metodo: string; url: string }
 
@@ -292,6 +314,25 @@ describe('repositorio con Supabase', () => {
   })
 })
 
+describe('resumen de tarjeta con Supabase (T7)', () => {
+  it('se guarda en una sola llamada, con la tarjeta, la categoría y los montos como texto exacto (C176)', async () => {
+    const { repositorio, pedidos, enviados } = conRespuesta(200, ID)
+    await expect(repositorio.guardarResumenDeTarjeta('tarjeta-1', 'categoria-1', RESUMEN)).resolves.toBe(ID)
+    expect(pedidos).toEqual([{ metodo: 'POST', url: expect.stringContaining('/rest/v1/rpc/guardar_resumen_tarjeta') }])
+    expect(enviados).toEqual([
+      { p_tarjeta_id: 'tarjeta-1', p_tipo_gasto_id: 'categoria-1', p_resumen: resumenParaGuardar(RESUMEN) },
+    ])
+  })
+
+  it('las líneas se piden de un solo resumen, en el orden del PDF (C183)', async () => {
+    const { repositorio, pedidos } = conRespuesta(200, [])
+    await repositorio.lineasDelResumen(ID)
+    expect(pedidos[0]?.url).toContain('/rest/v1/resumen_tarjeta_linea?')
+    expect(pedidos[0]?.url).toContain(`resumen_tarjeta_id=eq.${ID}`)
+    expect(pedidos[0]?.url).toContain('order=orden')
+  })
+})
+
 describe('repositorio falso', () => {
   it('guarda, lista, edita y borra en memoria, con la autoría completa', async () => {
     const repositorio = crearRepositorioFalso({ email: 'ana@example.com' })
@@ -521,5 +562,91 @@ describe('pedirPreciosDeMercado', () => {
     expect(await crearRepositorioFalso().pedirPreciosDeMercado()).toBeNull()
     const falso = crearRepositorioFalso({ preciosDeMercado: async () => ({ pedido: true, guardados: 2 }) })
     expect(await falso.pedirPreciosDeMercado()).toEqual({ pedido: true, guardados: 2 })
+  })
+})
+
+describe('resumen de tarjeta en el repositorio falso, igual que la base (T6, T7)', () => {
+  async function conTarjeta() {
+    const repositorio = crearRepositorioFalso()
+    const persona = await repositorio.crear('persona', { nombre: 'Ana Ejemplo' })
+    const tarjeta = await repositorio.crear('tarjeta', { persona_id: persona.id, nombre: 'Visa de ejemplo' })
+    const categoria = await repositorio.crear('tipo_gasto', { nombre: 'Tarjeta' })
+    return { repositorio, tarjeta: tarjeta.id, categoria: categoria.id }
+  }
+
+  it('deja un gasto por moneda con el total, el vencimiento y sin persona, y las líneas en orden (C176, C181)', async () => {
+    const { repositorio, tarjeta, categoria } = await conTarjeta()
+    const id = await repositorio.guardarResumenDeTarjeta(tarjeta, categoria, RESUMEN)
+    const gastos = (await repositorio.listar('gasto')).filter((g) => g.resumen_tarjeta_id === id)
+    expect(gastos.map(({ monto, moneda, fecha, persona_id, tipo_gasto_id, descripcion }) => [
+      monto, moneda, fecha, persona_id, tipo_gasto_id, descripcion,
+    ])).toEqual([
+      [99949.5, 'ARS', '2026-12-09', null, categoria, 'Resumen de Visa de ejemplo'],
+      [12, 'USD', '2026-12-09', null, categoria, 'Resumen de Visa de ejemplo'],
+    ])
+    const lineas = await repositorio.lineasDelResumen(id)
+    expect(lineas.map((l) => [l.orden, l.monto, l.cuota_numero, l.cuota_de])).toEqual([
+      [1, 100000, 2, 12],
+      [2, -50.5, null, null],
+      [3, 12, null, null],
+    ])
+    expect(await repositorio.listar('resumen_tarjeta_total')).toHaveLength(2)
+  })
+
+  it('un total en cero no deja gasto', async () => {
+    const { repositorio, tarjeta, categoria } = await conTarjeta()
+    const sinDolares = { ...RESUMEN, lineas: RESUMEN.lineas.slice(0, 2), totales: { ARS: 9994950n, USD: 0n } }
+    await repositorio.guardarResumenDeTarjeta(tarjeta, categoria, sinDolares)
+    expect((await repositorio.listar('gasto')).map((g) => g.moneda)).toEqual(['ARS'])
+  })
+
+  it('si no cuadra, rechaza con el error de la base y no guarda nada (C177)', async () => {
+    const { repositorio, tarjeta, categoria } = await conTarjeta()
+    const error = await repositorio
+      .guardarResumenDeTarjeta(tarjeta, categoria, { ...RESUMEN, totales: { ARS: 9994951n, USD: 1200n } })
+      .catch((e: unknown) => e)
+    expect(error).toMatchObject({ code: 'LH008' })
+    expect(await repositorio.listar('resumen_tarjeta')).toEqual([])
+    expect(await repositorio.listar('gasto')).toEqual([])
+  })
+
+  it('el mismo cierre dos veces da LH009 con el resumen que ya está (C179)', async () => {
+    const { repositorio, tarjeta, categoria } = await conTarjeta()
+    const id = await repositorio.guardarResumenDeTarjeta(tarjeta, categoria, RESUMEN)
+    const error = await repositorio.guardarResumenDeTarjeta(tarjeta, categoria, RESUMEN).catch((e: unknown) => e)
+    expect(idDelResumenYaCargado(error)).toBe(id)
+    expect(await repositorio.listar('gasto')).toHaveLength(2)
+  })
+
+  it('el gasto no cambia monto, moneda ni fecha ni se borra suelto; la categoría sí cambia (C189)', async () => {
+    const { repositorio, tarjeta, categoria } = await conTarjeta()
+    await repositorio.guardarResumenDeTarjeta(tarjeta, categoria, RESUMEN)
+    const [gasto] = await repositorio.listar('gasto')
+    for (const cambio of [{ monto: '1' }, { moneda: 'USD' as const }, { fecha: '2026-12-10' }]) {
+      const error = await repositorio.editar('gasto', gasto!.id, cambio).catch((e: unknown) => e)
+      expect(error, JSON.stringify(cambio)).toMatchObject({ code: 'LH010' })
+    }
+    expect(await repositorio.borrar('gasto', gasto!.id).catch((e: unknown) => e)).toMatchObject({ code: 'LH010' })
+    const otra = await repositorio.crear('tipo_gasto', { nombre: 'Otra' })
+    await expect(repositorio.editar('gasto', gasto!.id, { tipo_gasto_id: otra.id })).resolves.toMatchObject({
+      tipo_gasto_id: otra.id,
+      monto: 99949.5,
+    })
+  })
+
+  it('borrar el resumen se lleva sus líneas, sus totales y sus gastos (C188)', async () => {
+    const { repositorio, tarjeta, categoria } = await conTarjeta()
+    const id = await repositorio.guardarResumenDeTarjeta(tarjeta, categoria, RESUMEN)
+    await repositorio.borrar('resumen_tarjeta', id)
+    for (const tabla of ['resumen_tarjeta', 'resumen_tarjeta_linea', 'resumen_tarjeta_total', 'gasto'] as const) {
+      expect(await repositorio.listar(tabla), tabla).toEqual([])
+    }
+  })
+
+  it('una tarjeta con resúmenes no se borra, igual que en la base', async () => {
+    const { repositorio, tarjeta, categoria } = await conTarjeta()
+    await repositorio.guardarResumenDeTarjeta(tarjeta, categoria, RESUMEN)
+    const error = await repositorio.borrar('tarjeta', tarjeta).catch((e: unknown) => e)
+    expect(traducirError(error)).toEqual({ mensaje: 'No se puede borrar: esta tarjeta tiene resúmenes cargados' })
   })
 })

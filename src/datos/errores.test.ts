@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import { ErrorDeLaApp, MENSAJE_GENERICO, MENSAJE_SESION_VENCIDA, MENSAJE_SIN_CONEXION, traducirError } from './errores.ts'
+import {
+  ErrorDeLaApp,
+  MENSAJE_GENERICO,
+  MENSAJE_SESION_VENCIDA,
+  MENSAJE_SIN_CONEXION,
+  idDelResumenYaCargado,
+  traducirError,
+} from './errores.ts'
 
 describe('borrar algo en uso (C7)', () => {
   it('dice qué tiene en uso a la cuenta', () => {
@@ -135,5 +142,30 @@ describe('nunca se muestra texto de Postgres (regla 1)', () => {
 
   it('los errores propios de la app pasan con su campo', () => {
     expect(traducirError(new ErrorDeLaApp('No se encontró', 'monto'))).toEqual({ mensaje: 'No se encontró', campo: 'monto' })
+  })
+})
+
+describe('resumen de tarjeta (T7)', () => {
+  it('si no cuadra, el mensaje de la base pasa tal cual (C177)', () => {
+    const mensaje = 'No se guardó: en ARS las líneas suman 100.01 y el resumen dice 100.00'
+    expect(traducirError({ code: 'LH008', message: mensaje })).toEqual({ mensaje })
+  })
+
+  it('un resumen ya cargado lo dice, y se sabe cuál es para enlazarlo (C179)', () => {
+    const error = { code: 'LH009', message: 'Este resumen ya está cargado', details: 'id-del-resumen' }
+    expect(traducirError(error)).toEqual({ mensaje: 'Este resumen ya está cargado' })
+    expect(idDelResumenYaCargado(error)).toBe('id-del-resumen')
+  })
+
+  it('cualquier otro error no es un resumen ya cargado', () => {
+    expect(idDelResumenYaCargado({ code: 'LH008', message: 'No cuadra', details: 'algo' })).toBeNull()
+    expect(idDelResumenYaCargado(new Error('Failed to fetch'))).toBeNull()
+    expect(idDelResumenYaCargado({ code: 'LH009', message: 'Este resumen ya está cargado' })).toBeNull()
+  })
+
+  it('cambiar el monto del gasto de un resumen explica cómo corregirlo (C189)', () => {
+    const mensaje =
+      'El monto, la moneda y la fecha salen del resumen de la tarjeta. Para corregirlos, borrá el resumen y subilo de nuevo'
+    expect(traducirError({ code: 'LH010', message: mensaje })).toEqual({ mensaje })
   })
 })
