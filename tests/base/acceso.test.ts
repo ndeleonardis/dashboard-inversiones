@@ -20,6 +20,7 @@ const FUNCIONES_PARA_MIEMBROS = [
   'guardar_instrumento',
   'guardar_operacion_con_instrumento',
   'guardar_pesajes',
+  'guardar_resumen_tarjeta',
   'inversiones',
   // Al abrir la app se reserva el pedido de precios de mercado (C149, C158).
   'reservar_pedido_de_precios',

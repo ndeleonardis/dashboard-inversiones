@@ -95,6 +95,23 @@ export const MENSAJES_DE_RESTRICCION: Record<string, ErrorParaMostrar> = {
   pesaje_peso_valido: enCampo('El peso tiene que ser mayor que 0 y no pasar de 300 kg', 'peso'),
   pesaje_peso_decimales: enCampo('Usá hasta 2 decimales', 'peso'),
   pesaje_integrante_fecha_unico: enCampo('Ya tiene un pesaje ese día', 'fecha'),
+  tarjeta_nombre_no_vacio: enCampo('Poné un nombre', 'nombre'),
+  tarjeta_nombre_unico: enCampo('Esta persona ya tiene una tarjeta con ese nombre', 'nombre'),
+  // El resumen lo arma la app al leer el PDF, no la persona: si algo de esto
+  // falla, el PDF no se pudo leer bien.
+  resumen_tarjeta_formato_no_vacio: sinCampo('No puedo leer este resumen'),
+  resumen_tarjeta_vencimiento_despues_del_cierre: sinCampo(
+    'No puedo leer este resumen: el vencimiento da antes que el cierre',
+  ),
+  resumen_tarjeta_cierre_unico: sinCampo('Este resumen ya está cargado'),
+  resumen_tarjeta_total_decimales: sinCampo('No puedo leer este resumen: un total tiene más de 2 decimales'),
+  resumen_tarjeta_total_moneda_unica: sinCampo('No puedo leer este resumen: trae dos totales en la misma moneda'),
+  resumen_tarjeta_linea_seccion_valida: sinCampo('No puedo leer este resumen'),
+  resumen_tarjeta_linea_descripcion_no_vacia: sinCampo('No puedo leer este resumen: una línea no tiene descripción'),
+  resumen_tarjeta_linea_cuota_valida: sinCampo('No puedo leer este resumen: una cuota no tiene sentido'),
+  resumen_tarjeta_linea_decimales: sinCampo('No puedo leer este resumen: un monto tiene más de 2 decimales'),
+  resumen_tarjeta_linea_orden_unico: sinCampo('No puedo leer este resumen'),
+  gasto_resumen_tarjeta_moneda_unica: sinCampo('Este resumen ya tiene su gasto en esa moneda'),
 }
 
 type MensajesDeClaveForanea = {
@@ -185,6 +202,28 @@ export const CLAVES_FORANEAS: Record<string, MensajesDeClaveForanea> = {
     enUso: MENSAJE_GENERICO,
     alGuardar: sinCampo('El precio tiene que estar en la moneda del instrumento'),
   },
+  tarjeta_persona_fk: {
+    enUso: 'No se puede borrar: esta persona tiene tarjetas',
+    alGuardar: enCampo('La persona elegida ya no existe. Puede que alguien la haya borrado', 'persona_id'),
+  },
+  resumen_tarjeta_tarjeta_fk: {
+    enUso: 'No se puede borrar: esta tarjeta tiene resúmenes cargados',
+    alGuardar: enCampo('La tarjeta elegida ya no existe. Puede que alguien la haya borrado', 'tarjeta_id'),
+  },
+  // Las líneas, los totales y los gastos se van con su resumen: no hay nada
+  // que borrar antes.
+  resumen_tarjeta_total_resumen_fk: {
+    enUso: MENSAJE_GENERICO,
+    alGuardar: sinCampo(MENSAJE_NO_SE_ENCONTRO),
+  },
+  resumen_tarjeta_linea_resumen_fk: {
+    enUso: MENSAJE_GENERICO,
+    alGuardar: sinCampo(MENSAJE_NO_SE_ENCONTRO),
+  },
+  gasto_resumen_tarjeta_fk: {
+    enUso: MENSAJE_GENERICO,
+    alGuardar: sinCampo(MENSAJE_NO_SE_ENCONTRO),
+  },
   pesaje_pesaje_integrante_fk: {
     enUso: 'No se puede borrar: tiene pesajes cargados. Desactivalo para que no aparezca en la carga',
     alGuardar: enCampo('Ya no está en la lista. Puede que alguien lo haya borrado', 'pesaje_integrante_id'),
@@ -216,6 +255,16 @@ export const MENSAJES_DE_COLUMNA: Record<string, string> = {
   fuente: 'Poné la fuente',
   pesaje_integrante_id: 'Elegí a quién se pesó',
   peso: 'Poné el peso',
+  tarjeta_id: 'Elegí la tarjeta',
+  // Lo que sigue lo completa la app al leer el resumen.
+  formato: 'No puedo leer este resumen',
+  fecha_cierre: 'No encuentro la fecha de cierre del resumen',
+  fecha_vencimiento: 'No encuentro el vencimiento del resumen',
+  total: 'No encuentro el total a pagar del resumen',
+  resumen_tarjeta_id: 'No se encontró el resumen',
+  orden: 'No puedo leer este resumen',
+  seccion: 'No puedo leer este resumen',
+  descripcion: 'No puedo leer este resumen: una línea no tiene descripción',
 }
 
 type ErrorDeLaBase = { code?: string; message?: string; details?: string | null }
