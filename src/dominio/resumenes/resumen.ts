@@ -3,6 +3,9 @@
 // van en centavos enteros con signo; las devoluciones y el pago son negativos.
 import { MONEDAS, type Moneda } from '../moneda.ts'
 
+/** Un pedazo de texto del PDF y dónde está dibujado, en puntos desde abajo a la izquierda. */
+export type Pieza = { texto: string; x: number; y: number }
+
 export const FORMATOS = ['santander', 'icbc', 'mercado_pago'] as const
 export type Formato = (typeof FORMATOS)[number]
 

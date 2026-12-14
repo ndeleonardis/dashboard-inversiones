@@ -420,7 +420,7 @@ async function mercadoPago() {
   escribir('No tenés ajustes ni reembolsos', 242, 618)
   escribir('Total a pagar', 40, 562)
   escribir('$ 88.016,40', 428, 562)
-  escribir('US$ 0,00', 520, 562)
+  escribir('US$ 5,00', 520, 562)
   escribir('Este resumen pertenece a Ana Ejemplo, CUIL 20000000001, DNI 00000000 y domicilio en Calle Falsa 123.', 32, 71, 6)
   return guardar(pdf)
 }

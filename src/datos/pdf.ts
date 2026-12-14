@@ -9,8 +9,9 @@
 //   descarta: ICBC dibuja algunas líneas dos veces para que se vean en
 //   negrita. Dos compras iguales están en filas distintas y quedan las dos.
 import urlDelWorker from 'pdfjs-dist/build/pdf.worker.min.mjs?url'
+import type { Pieza } from '../dominio/resumenes/resumen.ts'
 
-export type Pieza = { texto: string; x: number; y: number }
+export type { Pieza }
 export type MotivoDeError = 'contraseña' | 'sin_texto' | 'ilegible'
 export type TextoDelPdf = { ok: true; paginas: Pieza[][] } | { ok: false; motivo: MotivoDeError }
 
