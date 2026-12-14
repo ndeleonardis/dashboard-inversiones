@@ -10,6 +10,7 @@ import { ProveedorDeRepositorio } from './datos/contexto.tsx'
 import type { Repositorio } from './datos/repositorio.ts'
 import { EditarCategoria, ListaDeCategorias, NuevaCategoria } from './pantallas/categorias/Categorias.tsx'
 import { DetalleDeCuenta, ListaDeCuentas, NuevaCuenta } from './pantallas/cuentas/Cuentas.tsx'
+import { DetalleDeTarjeta, NuevaTarjeta } from './pantallas/cuentas/Tarjetas.tsx'
 import { Inversiones } from './pantallas/inversiones/Inversiones.tsx'
 import { Entrar } from './pantallas/Entrar.tsx'
 import { EditarGasto, ListaDeGastos, NuevoGasto } from './pantallas/gastos/Gastos.tsx'
@@ -23,7 +24,7 @@ import { EditarIntegrante, ListaDeIntegrantes, NuevoIntegrante } from './pantall
 import { ListaDePesajes } from './pantallas/pesaje/Pesajes.tsx'
 import { Privacidad } from './pantallas/Privacidad.tsx'
 import { Resumen } from './pantallas/Resumen.tsx'
-import { RUTAS, rutaDeCategoria, rutaDeIntegranteDePesaje, rutaDeNuevaCategoria, rutaDePesaje } from './rutas.ts'
+import { RUTAS, rutaDeCategoria, rutaDeIntegranteDePesaje, rutaDeNuevaCategoria, rutaDePesaje, rutaDeTarjeta } from './rutas.ts'
 
 type PropsApp = {
   autenticacion: Autenticacion
@@ -69,6 +70,8 @@ export default function App({ autenticacion, repositorio, avisoInicial = null, p
                   <Route path={RUTAS.cuentas} element={<ListaDeCuentas />} />
                   <Route path={RUTAS.cuentaNueva} element={<NuevaCuenta />} />
                   <Route path={`${RUTAS.cuentas}/:id`} element={<DetalleDeCuenta />} />
+                  <Route path={RUTAS.tarjetaNueva} element={<NuevaTarjeta />} />
+                  <Route path={rutaDeTarjeta(':id')} element={<DetalleDeTarjeta />} />
                   <Route path={RUTAS.instrumentos} element={<ListaDeInstrumentos />} />
                   <Route path={`${RUTAS.instrumentos}/:id`} element={<EditarInstrumento />} />
                   <Route path={RUTAS.operaciones} element={<ListaDeOperaciones />} />

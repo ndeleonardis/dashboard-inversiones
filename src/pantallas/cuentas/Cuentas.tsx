@@ -13,7 +13,7 @@ import { useCambios, useListas } from '../../datos/consultas.ts'
 import { MENSAJE_NO_SE_ENCONTRO, MENSAJES_DE_COLUMNA } from '../../datos/errores.ts'
 import type { Fila } from '../../datos/repositorio.ts'
 import { compararTextos, nombreDeCuenta, porNombre } from '../../dominio/nombres.ts'
-import { RUTAS, rutaDeCuenta, rutaDeInversiones, rutaDeNuevaOperacion } from '../../rutas.ts'
+import { RUTAS, rutaDeCuenta, rutaDeInversiones, rutaDeNuevaOperacion, rutaDeTarjeta } from '../../rutas.ts'
 
 const volverALaLista = { a: RUTAS.cuentas, texto: 'Cuentas' }
 
@@ -49,31 +49,63 @@ function CamposDeCuenta({ personas, tipos }: Catalogos) {
 }
 
 export function ListaDeCuentas() {
-  const cargado = useListas({ cuentas: 'cuenta', personas: 'persona', tipos: 'tipo_cuenta' })
+  const cargado = useListas({ cuentas: 'cuenta', personas: 'persona', tipos: 'tipo_cuenta', tarjetas: 'tarjeta' })
+  const idTarjetas = useId()
 
   return (
     <>
       <Encabezado titulo="Cuentas" accion={{ a: RUTAS.cuentaNueva, texto: 'Nueva cuenta' }} />
       <Carga cargado={cargado}>
-        {({ cuentas, personas, tipos }) => {
-          if (cuentas.length === 0) return <p className="vacio">Todavía no hay cuentas cargadas.</p>
-          const dueno = (cuenta: Fila<'cuenta'>) => personas.find((p) => p.id === cuenta.persona_id)?.nombre ?? ''
+        {({ cuentas, personas, tipos, tarjetas }) => {
+          const dueno = (fila: { persona_id: string }) => personas.find((p) => p.id === fila.persona_id)?.nombre ?? ''
           const tipo = (cuenta: Fila<'cuenta'>) => tipos.find((t) => t.id === cuenta.tipo_cuenta_id)?.nombre ?? ''
           const ordenadas = [...cuentas].sort(
             (a, b) => compararTextos(dueno(a), dueno(b)) || compararTextos(nombreDeCuenta(a), nombreDeCuenta(b)),
           )
+          const tarjetasOrdenadas = [...tarjetas].sort(
+            (a, b) => compararTextos(dueno(a), dueno(b)) || compararTextos(a.nombre, b.nombre),
+          )
           return (
-            <ul className="grilla">
-              {ordenadas.map((cuenta) => (
-                <li key={cuenta.id}>
-                  <Link to={rutaDeCuenta(cuenta.id)} className="tarjeta tarjeta-enlace">
-                    <span className="tarjeta-titulo">{nombreDeCuenta(cuenta)}</span>
-                    <span className="tarjeta-detalle">{tipo(cuenta)}</span>
-                    <span className="tarjeta-detalle">De {dueno(cuenta)}</span>
+            <>
+              {cuentas.length === 0 ? (
+                <p className="vacio">Todavía no hay cuentas cargadas.</p>
+              ) : (
+                <ul className="grilla">
+                  {ordenadas.map((cuenta) => (
+                    <li key={cuenta.id}>
+                      <Link to={rutaDeCuenta(cuenta.id)} className="tarjeta tarjeta-enlace">
+                        <span className="tarjeta-titulo">{nombreDeCuenta(cuenta)}</span>
+                        <span className="tarjeta-detalle">{tipo(cuenta)}</span>
+                        <span className="tarjeta-detalle">De {dueno(cuenta)}</span>
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {/* Las tarjetas de crédito tienen dueño, pero no son cuentas: no tienen operaciones (regla 4). */}
+              <section className="seccion" aria-labelledby={idTarjetas}>
+                <div className="seccion-titulo">
+                  <h2 id={idTarjetas}>Tarjetas de crédito</h2>
+                  <Link to={RUTAS.tarjetaNueva} className="boton boton-secundario">
+                    Nueva tarjeta
                   </Link>
-                </li>
-              ))}
-            </ul>
+                </div>
+                {tarjetas.length === 0 ? (
+                  <p className="vacio">Todavía no hay tarjetas cargadas.</p>
+                ) : (
+                  <ul className="grilla">
+                    {tarjetasOrdenadas.map((tarjeta) => (
+                      <li key={tarjeta.id}>
+                        <Link to={rutaDeTarjeta(tarjeta.id)} className="tarjeta tarjeta-enlace">
+                          <span className="tarjeta-titulo">{tarjeta.nombre}</span>
+                          <span className="tarjeta-detalle">De {dueno(tarjeta)}</span>
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </section>
+            </>
           )
         }}
       </Carga>

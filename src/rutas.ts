@@ -12,6 +12,8 @@ export const RUTAS = {
   inversiones: '/inversiones',
   cuentas: '/cuentas',
   cuentaNueva: '/cuentas/nueva',
+  // Las tarjetas de crédito tienen dueño como una cuenta, pero no son cuentas (resumen de tarjeta).
+  tarjetaNueva: '/cuentas/tarjetas/nueva',
   personas: '/personas',
   personaNueva: '/personas/nueva',
   instrumentos: '/instrumentos',
@@ -30,6 +32,7 @@ export const rutaDeCategoria = (clase: ClaseDeCategoria, id: string) => `${RUTAS
 
 export const rutaDePersona = (id: string) => `${RUTAS.personas}/${id}`
 export const rutaDeCuenta = (id: string) => `${RUTAS.cuentas}/${id}`
+export const rutaDeTarjeta = (id: string) => `${RUTAS.cuentas}/tarjetas/${id}`
 export const rutaDeInstrumento = (id: string) => `${RUTAS.instrumentos}/${id}`
 export const rutaDeOperacion = (id: string) => `${RUTAS.operaciones}/${id}`
 /** La lista de operaciones ya filtrada (C15), por ejemplo por cuenta e instrumento. */
