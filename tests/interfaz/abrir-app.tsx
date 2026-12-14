@@ -3,6 +3,8 @@
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import App from '../../src/App.tsx'
+import type { LeerPdf } from '../../src/datos/lector-de-pdf.tsx'
+import { textoDelPdf } from '../../src/datos/pdf.ts'
 import type { Fila, Repositorio } from '../../src/datos/repositorio.ts'
 import { crearAutenticacionFalsa } from './autenticacion-falsa.ts'
 import { crearRepositorioFalso } from './repositorio-falso.ts'
@@ -12,14 +14,17 @@ export { MERCADOS, TIPOS_DE_MERCADO } from './repositorio-falso.ts'
 /** El email de quien está conectado en los tests. Es el de Ana en cargarEjemplo. */
 export const EMAIL_CONECTADO = 'ana@example.com'
 
+/** pdf.js para Node: jsdom no corre el worker de la versión del navegador. */
+export const leerPdfDeNode: LeerPdf = (datos) => textoDelPdf(datos, () => import('pdfjs-dist/legacy/build/pdf.mjs'))
+
 export function abrirApp(
   ruta: string,
   repositorio: Repositorio = crearRepositorioFalso({ email: EMAIL_CONECTADO }),
-  { pesaje = false }: { pesaje?: boolean } = {},
+  { pesaje = false, leerPdf = leerPdfDeNode }: { pesaje?: boolean; leerPdf?: LeerPdf } = {},
 ) {
   window.history.replaceState(null, '', ruta)
   const usuario = userEvent.setup()
-  render(<App autenticacion={crearAutenticacionFalsa(EMAIL_CONECTADO)} repositorio={repositorio} pesajeActivo={pesaje} />)
+  render(<App autenticacion={crearAutenticacionFalsa(EMAIL_CONECTADO)} repositorio={repositorio} pesajeActivo={pesaje} leerPdf={leerPdf} />)
   return { usuario, repositorio }
 }
 

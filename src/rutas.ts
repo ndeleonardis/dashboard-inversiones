@@ -5,6 +5,9 @@ export const RUTAS = {
   resumen: '/',
   gastos: '/gastos',
   gastoNuevo: '/gastos/nuevo',
+  // Los resúmenes de tarjeta de crédito, que dejan sus gastos en Gastos.
+  resumenes: '/gastos/resumenes',
+  resumenNuevo: '/gastos/resumenes/subir',
   ingresos: '/ingresos',
   ingresoNuevo: '/ingresos/nuevo',
   operaciones: '/operaciones',
@@ -45,6 +48,7 @@ export const rutaDePesaje = (id: string) => `${RUTAS.pesaje}/${id}`
 export const rutaDeIntegranteDePesaje = (id: string) => `${RUTAS.pesajeIntegrantes}/${id}`
 /** La lista de pesajes de una sola persona o mascota, con su gráfico (C57, C58). */
 export const rutaDePesajesDe = (integranteId: string) => `${RUTAS.pesaje}?${new URLSearchParams({ quien: integranteId })}`
+export const rutaDeResumen = (id: string) => `${RUTAS.resumenes}/${id}`
 export const rutaDeGasto = (id: string) => `${RUTAS.gastos}/${id}`
 export const rutaDeIngreso = (id: string) => `${RUTAS.ingresos}/${id}`
 /** Una lista de a un mes, en el mes de esa fecha: rutaDelMes(RUTAS.gastos, '2026-03-10') → "/gastos?mes=2026-03". */
