@@ -47,7 +47,7 @@ function leer(paginas: Pieza[][], hoy: string): Lectura {
   let tarjeta: string | null = null
   let acumulado: string[] = []
   for (const texto of piezas.slice(piezas.indexOf('DETALLE DE MOVIMIENTOS'))) {
-    if (texto in SECCIONES) {
+    if (Object.hasOwn(SECCIONES, texto)) {
       ;[seccion, tarjeta, acumulado] = [SECCIONES[texto]!, null, []]
       continue
     }

@@ -4,7 +4,7 @@
 // se leyó (C175), y un resumen que no cuadra no tiene botón de guardar (C177).
 // La base vuelve a cuadrarlo y deja un gasto por moneda (C176).
 import { useQueryClient } from '@tanstack/react-query'
-import { useId, useState, type ChangeEvent, type ReactNode } from 'react'
+import { useId, useRef, useState, type ChangeEvent, type ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { Carga } from '../../componentes/Carga.tsx'
 import { Encabezado } from '../../componentes/Encabezado.tsx'
@@ -135,15 +135,21 @@ function Subir({ tarjetas, personas, tipos, resumenes }: Catalogos) {
   const navegar = useNavigate()
 
   const [tarjetaId, setTarjetaId] = useState('')
-  // Lo que se eligió a mano. Sin elegir, vale la del resumen anterior (C182).
-  const [categoriaElegida, setCategoriaElegida] = useState<string | null>(null)
+  // La categoría elegida a mano y con qué tarjeta elegida. Al cambiar de
+  // tarjeta, si la nueva tiene la categoría de su resumen anterior, gana esa
+  // (C182); si no, queda la que se eligió.
+  const [categoriaElegida, setCategoriaElegida] = useState<{ valor: string; tarjetaId: string } | null>(null)
   const [lectura, setLectura] = useState<Lectura | null>(null)
   const [guardado, setGuardado] = useState<Guardado | null>(null)
   const [faltan, setFaltan] = useState(false)
 
   const anterior = tarjetaId ? ultimoDe(resumenes, tarjetaId) : undefined
   const categoriaAnterior = useCategoriaAnterior(anterior)
-  const categoria = categoriaElegida ?? categoriaAnterior ?? ''
+  const elegidaConEstaTarjeta = categoriaElegida?.tarjetaId === tarjetaId
+  const categoria =
+    (elegidaConEstaTarjeta ? categoriaElegida.valor : (categoriaAnterior ?? categoriaElegida?.valor)) ?? ''
+  // Solo cuenta la última lectura: un PDF elegido antes que termine de leerse después no la pisa.
+  const ultimaLectura = useRef(0)
 
   const tarjeta = tarjetas.find((fila) => fila.id === tarjetaId)
   const nombreDePersona = (id: string) => personas.find((persona) => persona.id === id)?.nombre ?? ''
@@ -151,19 +157,19 @@ function Subir({ tarjetas, personas, tipos, resumenes }: Catalogos) {
   function elegirTarjeta(id: string) {
     setTarjetaId(id)
     setGuardado(null)
-    // Con un resumen anterior, su categoría reemplaza lo elegido. Sin él, queda lo elegido.
-    if (ultimoDe(resumenes, id)) setCategoriaElegida(null)
   }
 
   async function elegirArchivo(evento: ChangeEvent<HTMLInputElement>) {
     const archivo = evento.target.files?.[0]
+    const esta = ++ultimaLectura.current
     setGuardado(null)
     if (!archivo) {
       setLectura(null)
       return
     }
     setLectura({ estado: 'leyendo' })
-    setLectura(await leerResumen(archivo, leerPdf))
+    const leida = await leerResumen(archivo, leerPdf)
+    if (esta === ultimaLectura.current) setLectura(leida)
   }
 
   async function guardar(resumen: ResumenLeido) {
@@ -201,7 +207,7 @@ function Subir({ tarjetas, personas, tipos, resumenes }: Catalogos) {
         <Lista
           etiqueta="Categoría"
           valor={categoria}
-          alCambiar={setCategoriaElegida}
+          alCambiar={(valor) => setCategoriaElegida({ valor, tarjetaId })}
           sinElegir="Elegí la categoría"
           opciones={porNombre(tipos).map((fila) => ({ valor: fila.id, texto: fila.nombre }))}
           ayuda="La de los gastos que deja el resumen, uno por moneda"
@@ -311,7 +317,17 @@ function ElegirPdf({ alElegir }: { alElegir: (evento: ChangeEvent<HTMLInputEleme
   return (
     <div className="campo">
       <label htmlFor={id}>Resumen en PDF</label>
-      <input id={id} type="file" accept="application/pdf,.pdf" aria-describedby={`${id}-ayuda`} onChange={alElegir} />
+      <input
+        id={id}
+        type="file"
+        accept="application/pdf,.pdf"
+        aria-describedby={`${id}-ayuda`}
+        // Al abrir el selector se suelta el archivo anterior: elegir el mismo otra vez lo vuelve a leer.
+        onClick={(evento) => {
+          evento.currentTarget.value = ''
+        }}
+        onChange={alElegir}
+      />
       <p id={`${id}-ayuda`} className="campo-ayuda">
         Se lee en este dispositivo. El archivo no se guarda.
       </p>

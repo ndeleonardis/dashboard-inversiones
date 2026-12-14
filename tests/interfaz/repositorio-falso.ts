@@ -323,12 +323,13 @@ export function crearRepositorioFalso(datos: DatosFalsos = {}): Repositorio {
       const tarjeta = buscar('tarjeta', tarjetaId)
       const yaCargado = filasDe('resumen_tarjeta').find((r) => r.tarjeta_id === tarjetaId && r.fecha_cierre === resumen.cierre)
       if (yaCargado) throw RESUMEN_YA_CARGADO(yaCargado.id as string)
+      // Como la base: cuadra moneda por moneda. Un resumen sin líneas y con totales en cero se guarda.
       const cuadre = cuadrar(resumen)
-      if (!cuadre.ok) {
-        const [diferencia] = cuadre.diferencias
+      const [diferencia] = cuadre.ok ? [] : cuadre.diferencias
+      if (diferencia) {
         throw {
           code: 'LH008',
-          message: `No se guardó: en ${diferencia?.moneda} las líneas suman ${centavosATexto(diferencia?.suma ?? 0n)} y el resumen dice ${centavosATexto(diferencia?.total ?? 0n)}`,
+          message: `No se guardó: en ${diferencia.moneda} las líneas suman ${centavosATexto(diferencia.suma)} y el resumen dice ${centavosATexto(diferencia.total)}`,
         }
       }
       const { formato, cierre, vencimiento, lineas, totales } = resumenParaGuardar(resumen)

@@ -600,6 +600,14 @@ describe('resumen de tarjeta en el repositorio falso, igual que la base (T6, T7)
     expect((await repositorio.listar('gasto')).map((g) => g.moneda)).toEqual(['ARS'])
   })
 
+  it('un resumen sin líneas y con los totales en cero se guarda sin gastos, como en la base', async () => {
+    const { repositorio, tarjeta, categoria } = await conTarjeta()
+    const vacio = { ...RESUMEN, lineas: [], totales: { ARS: 0n, USD: 0n } }
+    await repositorio.guardarResumenDeTarjeta(tarjeta, categoria, vacio)
+    expect(await repositorio.listar('resumen_tarjeta')).toHaveLength(1)
+    expect(await repositorio.listar('gasto')).toEqual([])
+  })
+
   it('si no cuadra, rechaza con el error de la base y no guarda nada (C177)', async () => {
     const { repositorio, tarjeta, categoria } = await conTarjeta()
     const error = await repositorio

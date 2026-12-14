@@ -192,6 +192,42 @@ describe('subir un resumen de tarjeta', () => {
     expect(categoria).toHaveDisplayValue('Comida')
   })
 
+  it('una tarjeta cuyo resumen anterior no dejó gasto no cambia la categoría elegida (C182)', async () => {
+    const { repositorio, visa, comida } = await conTarjeta()
+    await repositorio.guardarResumenDeTarjeta(visa.id, comida.id, {
+      formato: 'santander',
+      cierre: '2026-10-26',
+      vencimiento: '2026-11-09',
+      lineas: [],
+      totales: { ARS: 0n, USD: 0n },
+    })
+    const { usuario } = abrirApp(RUTA, repositorio)
+
+    await usuario.selectOptions(await screen.findByLabelText('Categoría'), 'Tarjeta de crédito')
+    await usuario.selectOptions(screen.getByLabelText('Tarjeta'), 'Visa Santander, de Ana')
+    expect(screen.getByLabelText('Categoría')).toHaveDisplayValue('Tarjeta de crédito')
+  })
+
+  it('si se elige otro PDF antes de que termine de leerse el primero, queda el último', async () => {
+    const { repositorio } = await conTarjeta()
+    let soltarElPrimero = () => {}
+    const primeroLento: LeerPdf = async (datos) => {
+      if (datos.byteLength === readFileSync('tests/fixtures/resumenes/santander.pdf').byteLength) {
+        await new Promise<void>((soltar) => (soltarElPrimero = soltar))
+      }
+      return leerPdfDeNode(datos)
+    }
+    const { usuario } = abrirApp(RUTA, repositorio, { leerPdf: primeroLento })
+
+    await subir(usuario, 'santander.pdf')
+    await usuario.upload(screen.getByLabelText('Resumen en PDF'), pdf('icbc.pdf'))
+    expect(await screen.findByText('Leído como Visa de ICBC. Revisá cada línea antes de guardar.')).toBeInTheDocument()
+    soltarElPrimero()
+    await new Promise((listo) => setTimeout(listo, 50))
+    expect(screen.getByText('Leído como Visa de ICBC. Revisá cada línea antes de guardar.')).toBeInTheDocument()
+    expect(screen.queryByText(/Leído como Visa de Santander/)).not.toBeInTheDocument()
+  })
+
   it('sin tarjeta ni categoría elegidas no guarda y dice qué falta', async () => {
     const { repositorio } = await conTarjeta()
     const { usuario } = abrirApp(RUTA, repositorio)
