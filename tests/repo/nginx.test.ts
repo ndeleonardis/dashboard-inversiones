@@ -49,6 +49,22 @@ describe('/api/precios en el ejemplo de Nginx', () => {
   })
 })
 
+describe('el worker de pdf.js, que lee los resúmenes de tarjeta (C178)', () => {
+  // Vite lo publica como assets/pdf.worker.min-HASH.mjs. Nginx no conoce la
+  // extensión y lo manda como application/octet-stream: el navegador no
+  // ejecuta un worker que no viene como JavaScript, y ningún resumen se lee.
+  it('assets/ manda los .mjs como JavaScript', () => {
+    const assets = sinComentarios(bloque('location /assets/'))
+    expect(assets).toMatch(/location\s+~\s+\\\.mjs\$\s*\{/)
+    const mjs = sinComentarios(bloque('location ~ \\.mjs$'))
+    expect(mjs).toMatch(/types\s*\{\s*application\/javascript\s+mjs;\s*\}/)
+  })
+
+  it('no agrega encabezados: si lo hiciera, dejaría de mandar los de seguridad del sitio', () => {
+    expect(sinComentarios(bloque('location /assets/'))).not.toMatch(/add_header/)
+  })
+})
+
 describe('la CSP no cambia (C157)', () => {
   it('la app solo habla con su propio sitio y con su proyecto de Supabase', () => {
     const csp = /Content-Security-Policy "([^"]+)"/.exec(conf)?.[1] ?? ''
