@@ -64,7 +64,7 @@ Los resúmenes reales que se probaron (Visa de Santander, Visa de ICBC y la tarj
 - **C179 (P0) AGREGA.** DADO un resumen ya guardado de una tarjeta, CUANDO se sube otra vez el mismo (misma tarjeta y misma fecha de cierre), ENTONCES no se guarda de nuevo y se avisa que ya está cargado, con un enlace a él.
 - **C180 (P0) AGREGA.** DADO un resumen subido, CUANDO se guarda, ENTONCES LemonHouse guarda solo las fechas, las líneas y los totales. El archivo no se guarda ni se manda a ningún servicio de afuera, y no se guardan el nombre, el documento, el domicilio ni los números de cuenta del titular que trae el PDF.
 - **C181 (P0) AGREGA.** DADO la carga de un resumen, CUANDO se elige la tarjeta, ENTONCES la tarjeta tiene dueño, como una cuenta (C6). El gasto queda comunitario, como cualquier gasto (C16), y asignarlo a una persona sigue siendo opcional.
-- **C182 (P1) AGREGA.** DADO una tarjeta con un resumen ya cargado, CUANDO se sube el siguiente, ENTONCES la categoría viene elegida con la del resumen anterior de esa tarjeta.
+- **C182 (P1) AGREGA.** DADO un resumen ya cargado, CUANDO se sube otro, ENTONCES la categoría viene elegida: la del resumen anterior de esa tarjeta, y si la tarjeta todavía no tiene, la del último resumen de cualquier tarjeta. Cuenta el último que dejó algún gasto, porque la categoría va en el gasto. Una categoría elegida a mano no se pisa al pasar a una tarjeta sin resúmenes. Ampliado por Noelia el 2026-12-15: la categoría es un dato del grupo (regla 6) y el código no sabe cuál es la de la tarjeta, pero después del primer resumen no hace falta elegirla más.
 
 ### Ver el detalle
 

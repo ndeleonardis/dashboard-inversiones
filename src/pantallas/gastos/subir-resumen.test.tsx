@@ -7,6 +7,7 @@ import { abrirApp, cargarEjemplo, leerPdfDeNode } from '../../../tests/interfaz/
 import { crearRepositorioFalso } from '../../../tests/interfaz/repositorio-falso.ts'
 import type { LeerPdf } from '../../datos/lector-de-pdf.tsx'
 import { reconocer } from '../../dominio/resumenes/reconocer.ts'
+import type { ResumenLeido } from '../../dominio/resumenes/resumen.ts'
 
 const RUTA = '/gastos/resumenes/subir'
 
@@ -32,6 +33,17 @@ async function subir(usuario: Usuario, nombre: string, { tarjeta = 'Visa Santand
 }
 
 const guardar = () => screen.queryByRole('button', { name: 'Guardar resumen' })
+
+/** Un resumen chico que deja un gasto en pesos, así su categoría cuenta. */
+const conGasto = (cierre: string, vencimiento: string): ResumenLeido => ({
+  formato: 'santander',
+  cierre,
+  vencimiento,
+  lineas: [
+    { seccion: 'consumos', fecha: cierre, descripcion: 'Kiosco Ejemplo', tarjeta: null, cuota: null, centavos: 100000n, moneda: 'ARS' },
+  ],
+  totales: { ARS: 100000n, USD: 0n },
+})
 
 describe('subir un resumen de tarjeta', () => {
   it('antes de guardar muestra la tarjeta, las fechas, cada línea y el total de cada moneda (C175)', async () => {
@@ -172,21 +184,36 @@ describe('subir un resumen de tarjeta', () => {
     expect(await repositorio.listarDelMes('gasto', '2026-12-01')).toHaveLength(2)
   })
 
-  it('la categoría viene elegida con la del resumen anterior de esa tarjeta (C182)', async () => {
-    const { repositorio, visa, deTarjeta } = await conTarjeta()
+  it('la categoría viene elegida con la del resumen anterior de esa tarjeta, aunque otra tenga uno más nuevo (C182)', async () => {
+    const { repositorio, visa, master, deTarjeta, comida } = await conTarjeta()
     const leido = await leerPdfDeNode(readFileSync('tests/fixtures/resumenes/santander.pdf'))
     if (!leido.ok) throw new Error(leido.motivo)
     const reconocido = reconocer(leido.paginas, '2026-12-14')
     if (!reconocido.ok) throw new Error(reconocido.motivo)
     await repositorio.guardarResumenDeTarjeta(visa.id, deTarjeta.id, reconocido.resumen)
+    await repositorio.guardarResumenDeTarjeta(master.id, comida.id, conGasto('2026-12-26', '2027-01-09'))
     const { usuario } = abrirApp(RUTA, repositorio)
 
     const categoria = await screen.findByLabelText('Categoría')
-    expect(categoria).toHaveDisplayValue('Elegí la categoría')
     await usuario.selectOptions(screen.getByLabelText('Tarjeta'), 'Visa Santander, de Ana')
     expect(await screen.findByDisplayValue('Tarjeta de crédito')).toBe(categoria)
+    await usuario.selectOptions(screen.getByLabelText('Tarjeta'), 'Master Uno, de Beto')
+    expect(await screen.findByDisplayValue('Comida')).toBe(categoria)
+  })
 
-    // Una tarjeta sin resúmenes no cambia lo que se eligió.
+  it('sin resúmenes de la tarjeta, viene con la del último resumen de cualquier tarjeta (C182)', async () => {
+    const { repositorio, visa, deTarjeta } = await conTarjeta()
+    await repositorio.guardarResumenDeTarjeta(visa.id, deTarjeta.id, conGasto('2026-11-26', '2026-12-09'))
+    const { usuario } = abrirApp(RUTA, repositorio)
+
+    // Ya al abrir, antes de elegir la tarjeta, y con una que no tiene resúmenes.
+    const categoria = await screen.findByLabelText('Categoría')
+    expect(await screen.findByDisplayValue('Tarjeta de crédito')).toBe(categoria)
+    await usuario.selectOptions(screen.getByLabelText('Tarjeta'), 'Master Uno, de Beto')
+    expect(categoria).toHaveDisplayValue('Tarjeta de crédito')
+
+    // Una elegida a mano no se pisa al pasar a una tarjeta sin resúmenes.
+    await usuario.selectOptions(screen.getByLabelText('Tarjeta'), 'Visa Santander, de Ana')
     await usuario.selectOptions(categoria, 'Comida')
     await usuario.selectOptions(screen.getByLabelText('Tarjeta'), 'Master Uno, de Beto')
     expect(categoria).toHaveDisplayValue('Comida')
@@ -203,7 +230,9 @@ describe('subir un resumen de tarjeta', () => {
     })
     const { usuario } = abrirApp(RUTA, repositorio)
 
-    await usuario.selectOptions(await screen.findByLabelText('Categoría'), 'Tarjeta de crédito')
+    // Un resumen sin gasto no tiene categoría: no elige nada.
+    expect(await screen.findByLabelText('Categoría')).toHaveDisplayValue('Elegí la categoría')
+    await usuario.selectOptions(screen.getByLabelText('Categoría'), 'Tarjeta de crédito')
     await usuario.selectOptions(screen.getByLabelText('Tarjeta'), 'Visa Santander, de Ana')
     expect(screen.getByLabelText('Categoría')).toHaveDisplayValue('Tarjeta de crédito')
   })

@@ -166,6 +166,15 @@ Agregada el 2026-12-15, con C192.
 - **Test.** C192: desde el gasto en pesos se lee el monto en dólares y el enlace lleva al gasto en dólares, y desde el de dólares, al revés. Con un resumen sin dólares no aparece.
 - **Depende de.** T10.
 
+### T13. La categoría viene elegida también en una tarjeta sin resúmenes
+
+Agregada el 2026-12-15, con C182 ampliado.
+
+- **Archivo.** `src/pantallas/gastos/SubirResumen.tsx` y `subir-resumen.test.tsx`.
+- **Qué hace.** Con `resumen_tarjeta_total` se sabe qué resúmenes dejaron gasto (un total mayor que cero en alguna moneda). La categoría sale, en este orden, de la elegida a mano con esa tarjeta, del último resumen con gasto de esa tarjeta, de la elegida a mano con otra tarjeta y del último resumen con gasto de cualquier tarjeta. "Último" es por fecha de cierre. La categoría de un resumen es la de su gasto, en el mes del vencimiento.
+- **Test.** C182: con un resumen cargado, la pantalla abre con su categoría, también para una tarjeta sin resúmenes. La del resumen de la propia tarjeta gana a la de un resumen más nuevo de otra. Una elegida a mano no se pisa al pasar a una tarjeta sin resúmenes. Un resumen que no dejó gasto no elige nada.
+- **Depende de.** T9.
+
 ## 8. Cobertura
 
 | Criterio | Tarea | Test |
@@ -177,7 +186,7 @@ Agregada el 2026-12-15, con C192.
 | C179 (P0) | T6, T9 | `LH009` y el aviso con enlace |
 | C180 (P0) | T4, T5 | El resumen no tiene datos del titular. El archivo no se guarda: **solo navegador** confirma que no hay pedidos con el PDF (pestaña de red) |
 | C181 (P0) | T6, T8 | Tarjeta sin dueño rechazada. Gasto sin persona |
-| C182 (P1) | T9 | La categoría viene elegida |
+| C182 (P1) | T9, T13 | La categoría viene elegida: la de la tarjeta y, si no tiene, la del último resumen de cualquiera |
 | C183 (P0) | T10 | El detalle del gasto suma su total |
 | C184 (P0) | T10 | Saldo y pago ocultos si se cancelan, visibles si no |
 | C185 (P1) | T5, T10 | Agrupado por tarjeta con subtotal |

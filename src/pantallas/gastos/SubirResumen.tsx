@@ -20,6 +20,7 @@ import { formatearFecha } from '../../dominio/formato.ts'
 import { MONEDAS, NOMBRE_DE_MONEDA } from '../../dominio/moneda.ts'
 import { porNombre } from '../../dominio/nombres.ts'
 import { cuadrar, mensajeDeDiferencia, type Cuadre } from '../../dominio/resumenes/cuadrar.ts'
+import { aCentavos } from '../../dominio/resumenes/detalle.ts'
 import { reconocer } from '../../dominio/resumenes/reconocer.ts'
 import {
   centavosATexto,
@@ -75,20 +76,24 @@ async function leerResumen(archivo: File, leerPdf: LeerPdf): Promise<Lectura> {
 }
 
 /**
- * La categoría del resumen anterior de la tarjeta (C182): la de su gasto, que
- * está en el mes de su vencimiento. Sin resumen anterior, o sin gasto porque
- * el total quedó en cero, no hay.
+ * La categoría de un resumen ya cargado (C182): la de su gasto, que está en el
+ * mes de su vencimiento. Sin resumen no hay.
  */
-function useCategoriaAnterior(anterior: Fila<'resumen_tarjeta'> | undefined): string | undefined {
-  const cargado = useListas(anterior ? { gastos: delMes('gasto', anterior.fecha_vencimiento) } : {})
-  if (!anterior || cargado.estado !== 'listo') return undefined
+function useCategoriaDe(resumen: Fila<'resumen_tarjeta'> | undefined): string | undefined {
+  const cargado = useListas(resumen ? { gastos: delMes('gasto', resumen.fecha_vencimiento) } : {})
+  if (!resumen || cargado.estado !== 'listo') return undefined
   const gastos = (cargado.datos as { gastos?: Fila<'gasto'>[] }).gastos ?? []
-  return gastos.find((gasto) => gasto.resumen_tarjeta_id === anterior.id)?.tipo_gasto_id
+  return gastos.find((gasto) => gasto.resumen_tarjeta_id === resumen.id)?.tipo_gasto_id
 }
 
-function ultimoDe(resumenes: Fila<'resumen_tarjeta'>[], tarjetaId: string) {
+/**
+ * El resumen más nuevo, por cierre, que dejó algún gasto: un total mayor que
+ * cero en alguna moneda (C176). Uno sin gasto no tiene categoría.
+ */
+function ultimoConGasto(resumenes: Fila<'resumen_tarjeta'>[], totales: Fila<'resumen_tarjeta_total'>[]) {
+  const conGasto = new Set(totales.filter((total) => aCentavos(total.total) > 0n).map((total) => total.resumen_tarjeta_id))
   return resumenes
-    .filter((resumen) => resumen.tarjeta_id === tarjetaId)
+    .filter((resumen) => conGasto.has(resumen.id))
     .sort((a, b) => b.fecha_cierre.localeCompare(a.fecha_cierre))[0]
 }
 
@@ -98,6 +103,7 @@ export function SubirResumen() {
     personas: 'persona',
     tipos: 'tipo_gasto',
     resumenes: 'resumen_tarjeta',
+    totales: 'resumen_tarjeta_total',
   })
 
   return (
@@ -126,28 +132,33 @@ type Catalogos = {
   personas: Fila<'persona'>[]
   tipos: Fila<'tipo_gasto'>[]
   resumenes: Fila<'resumen_tarjeta'>[]
+  totales: Fila<'resumen_tarjeta_total'>[]
 }
 
-function Subir({ tarjetas, personas, tipos, resumenes }: Catalogos) {
+function Subir({ tarjetas, personas, tipos, resumenes, totales }: Catalogos) {
   const repositorio = useRepositorio()
   const consultas = useQueryClient()
   const leerPdf = useLeerPdf()
   const navegar = useNavigate()
 
   const [tarjetaId, setTarjetaId] = useState('')
-  // La categoría elegida a mano y con qué tarjeta elegida. Al cambiar de
-  // tarjeta, si la nueva tiene la categoría de su resumen anterior, gana esa
-  // (C182); si no, queda la que se eligió.
+  // La categoría elegida a mano y con qué tarjeta elegida. La categoría viene
+  // elegida (C182), en este orden: la elegida a mano con esta tarjeta, la del
+  // último resumen de esta tarjeta, la elegida a mano con otra tarjeta y la
+  // del último resumen de cualquier tarjeta.
   const [categoriaElegida, setCategoriaElegida] = useState<{ valor: string; tarjetaId: string } | null>(null)
   const [lectura, setLectura] = useState<Lectura | null>(null)
   const [guardado, setGuardado] = useState<Guardado | null>(null)
   const [faltan, setFaltan] = useState(false)
 
-  const anterior = tarjetaId ? ultimoDe(resumenes, tarjetaId) : undefined
-  const categoriaAnterior = useCategoriaAnterior(anterior)
+  const deLaTarjeta = resumenes.filter((resumen) => resumen.tarjeta_id === tarjetaId)
+  const categoriaDeLaTarjeta = useCategoriaDe(tarjetaId ? ultimoConGasto(deLaTarjeta, totales) : undefined)
+  const categoriaDelGrupo = useCategoriaDe(ultimoConGasto(resumenes, totales))
   const elegidaConEstaTarjeta = categoriaElegida?.tarjetaId === tarjetaId
   const categoria =
-    (elegidaConEstaTarjeta ? categoriaElegida.valor : (categoriaAnterior ?? categoriaElegida?.valor)) ?? ''
+    (elegidaConEstaTarjeta
+      ? categoriaElegida.valor
+      : (categoriaDeLaTarjeta ?? categoriaElegida?.valor ?? categoriaDelGrupo)) ?? ''
   // Solo cuenta la última lectura: un PDF elegido antes que termine de leerse después no la pisa.
   const ultimaLectura = useRef(0)
 
