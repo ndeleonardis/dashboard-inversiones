@@ -324,10 +324,32 @@ function GastoDeResumen({ gasto, resumenId, personas, tipos }: Catalogos & { gas
         <CampoDeCategoria tipos={tipos} />
         <CampoDePersona personas={personas} />
       </Formulario>
+      <EnOtroGasto gasto={gasto} resumenId={resumenId} />
       <Carga cargado={cargadoLineas}>
         {(lineas) => <DetalleDeMoneda moneda={gasto.moneda} total={gasto.monto} lineas={lineas} />}
       </Carga>
       <Autoria fila={gasto} personas={personas} />
     </div>
   )
+}
+
+/**
+ * Lo que el mismo resumen dejó en la otra moneda, aparte y sin sumarlo al
+ * total (C192, regla 2). Los gastos de un resumen llevan todos su
+ * vencimiento, así que están en el mismo mes. Es un aviso: mientras carga, o
+ * si falla, no se muestra, y el resumen entero sigue en "Ver el resumen".
+ */
+function EnOtroGasto({ gasto, resumenId }: { gasto: Fila<'gasto'>; resumenId: string }) {
+  const cargado = useListas({ gastos: delMes('gasto', gasto.fecha) })
+  if (cargado.estado !== 'listo') return null
+  const otros = cargado.datos.gastos.filter((otro) => otro.resumen_tarjeta_id === resumenId && otro.moneda !== gasto.moneda)
+  return otros.map((otro) => (
+    <p key={otro.id} className="nota">
+      {'Este resumen también tiene '}
+      <Link to={rutaDeGasto(otro.id)}>
+        <Monto valor={otro.monto} moneda={otro.moneda} /> en otro gasto
+      </Link>
+      .
+    </p>
+  ))
 }

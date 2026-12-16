@@ -190,6 +190,31 @@ describe('el gasto que sale de un resumen', () => {
     expect(screen.getByRole('link', { name: 'Ver el resumen' })).toBeInTheDocument()
   })
 
+  it('dice cuánto dejó el resumen en la otra moneda, con un enlace a ese gasto (C192)', async () => {
+    const { repositorio, gastoEn } = await conResumen()
+    const { usuario } = abrirApp(`/gastos/${gastoEn('ARS').id}`, repositorio)
+
+    const enDolares = await screen.findByRole('link', { name: /^US\$\s12,00 en otro gasto$/ })
+    expect(enDolares.parentElement).toHaveTextContent(/^Este resumen también tiene US\$\s12,00 en otro gasto\.$/)
+    // Aparte del total en pesos, que no cambia (regla 2).
+    const enPesos = screen.getByRole('region', { name: 'En pesos' })
+    expect(within(enPesos).getByText('Total a pagar').parentElement).toHaveTextContent('$ 10.000,00')
+
+    await usuario.click(enDolares)
+    expect(await screen.findByRole('region', { name: 'En dólares' })).toBeInTheDocument()
+    expect(await screen.findByRole('link', { name: /^\$\s10\.000,00 en otro gasto$/ })).toBeInTheDocument()
+  })
+
+  it('sin gasto en la otra moneda no dice nada (C192)', async () => {
+    const completo = resumen()
+    const soloPesos = completo.lineas.filter((l) => l.moneda === 'ARS')
+    const { repositorio, gastoEn } = await conResumen({ ...completo, lineas: soloPesos, totales: { ARS: completo.totales.ARS, USD: 0n } })
+    abrirApp(`/gastos/${gastoEn('ARS').id}`, repositorio)
+
+    expect(await screen.findByRole('region', { name: 'En pesos' })).toBeInTheDocument()
+    expect(screen.queryByText(/en otro gasto/)).not.toBeInTheDocument()
+  })
+
   it('el monto, la moneda y la fecha no se editan, y dice que vienen del resumen; la categoría y la persona sí (C189)', async () => {
     const { repositorio, gastoEn, beto } = await conResumen()
     const { usuario } = abrirApp(`/gastos/${gastoEn('USD').id}`, repositorio)

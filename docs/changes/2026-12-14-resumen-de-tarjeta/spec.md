@@ -73,6 +73,7 @@ Los resúmenes reales que se probaron (Visa de Santander, Visa de ICBC y la tarj
 - **C185 (P1) AGREGA.** DADO un resumen con más de una tarjeta (una adicional), CUANDO se mira el detalle, ENTONCES los consumos se ven agrupados por tarjeta, con el subtotal de cada una.
 - **C186 (P1) AGREGA.** DADO el detalle, CUANDO se mira, ENTONCES los consumos están ordenados por fecha, del más viejo al más nuevo, y una compra en cuotas dice qué cuota es ("cuota 2 de 12").
 - **C187 (P0) AGREGA.** DADO el gasto de un resumen, CUANDO se mira el Resumen del mes o el gráfico de Gastos, ENTONCES cuenta en el mes del vencimiento, en su categoría y en su moneda, como cualquier otro gasto (C21, C90).
+- **C192 (P1) AGREGA.** DADO el gasto de un resumen que también dejó un gasto en la otra moneda, CUANDO se toca, ENTONCES se lee "Este resumen también tiene US$ 1,99 en otro gasto", con un enlace a ese gasto. Ese monto se muestra aparte y no se suma al total (regla 2). Si la otra moneda quedó en cero o a favor, no hay otro gasto y no se dice nada. Decidido por Noelia el 2026-12-15, al cargar el primer resumen real.
 
 ### Borrar
 

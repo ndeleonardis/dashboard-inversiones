@@ -157,6 +157,15 @@ El stack no cambia: React, TypeScript, Supabase y Vitest. Se suman `pdfjs-dist` 
 - **Test.** **Solo navegador** (`verify-after-changes`): subir los tres resúmenes reales en la copia de desarrollo, ver que cuadran y que el detalle se lee en el celular. Los PDFs reales no se versionan. La suite completa sigue en verde.
 - **Depende de.** T10.
 
+### T12. El gasto de un resumen avisa del de la otra moneda
+
+Agregada el 2026-12-15, con C192.
+
+- **Archivo.** `src/pantallas/gastos/Gastos.tsx` y `resumenes.test.tsx`.
+- **Qué hace.** En el gasto de un resumen, busca entre los gastos del mes del vencimiento los del mismo resumen en otra moneda (todos llevan la fecha de vencimiento), y por cada uno dice "Este resumen también tiene US$ 1,99 en otro gasto", con enlace a ese gasto. Sin otro gasto no dice nada: el resumen entero sigue en "Ver el resumen".
+- **Test.** C192: desde el gasto en pesos se lee el monto en dólares y el enlace lleva al gasto en dólares, y desde el de dólares, al revés. Con un resumen sin dólares no aparece.
+- **Depende de.** T10.
+
 ## 8. Cobertura
 
 | Criterio | Tarea | Test |
@@ -176,6 +185,7 @@ El stack no cambia: React, TypeScript, Supabase y Vitest. Se suman `pdfjs-dist` 
 | C187 (P0) | T10 | El gasto cuenta en el mes del vencimiento |
 | C188 (P0) | T6, T10 | Borrar el resumen borra todo |
 | C189 (P0) | T6, T10 | Monto, moneda y fecha no se editan |
+| C192 (P1) | T12 | El gasto de cada moneda enlaza al de la otra, y sin otro gasto no dice nada |
 | C190 (P2) | No se construye | Cada línea es una fila propia, así que sumarle una categoría es una columna nueva |
 | C191 (P2) | No se construye | Un formato nuevo es un lector nuevo en `src/dominio/resumenes/` que devuelve el resumen neutro |
 | Sección 7: texto dibujado dos veces | T4 | El PDF de prueba de ICBC no da líneas duplicadas |
