@@ -13,6 +13,7 @@ import { ValorActual } from '../componentes/ValorActual.tsx'
 import { SelectorDeMes, useMesDeLaRuta } from '../componentes/SelectorDeMes.tsx'
 import { useInversiones, useListas, useResumenMes } from '../datos/consultas.ts'
 import type { Fila, FilaDeInversion, FiltroDeInversiones, TotalDeInversiones } from '../datos/repositorio.ts'
+import { estaDesactualizado } from '../dominio/fechas.ts'
 import { formatearFecha } from '../dominio/formato.ts'
 import { MONEDAS, NOMBRE_DE_MONEDA, type Moneda } from '../dominio/moneda.ts'
 import { compararTextos, porNombre } from '../dominio/nombres.ts'
@@ -197,7 +198,12 @@ function TarjetaDeMoneda({ moneda, filas, total, instrumentos }: PropsTarjetaDeM
               <span className="tabla-detalle">{instrumentoDe(fila)?.nombre}</span>
             </span>
             <span className="cartera-cifras">
-              <ValorActual valor={fila.valor} moneda={moneda} fecha={null} />
+              {/* La fecha solo si el valor está desactualizado (C197): la de hoy alarga el renglón sin decir nada. */}
+              <ValorActual
+                valor={fila.valor}
+                moneda={moneda}
+                fecha={fila.fecha_valor !== null && estaDesactualizado(fila.fecha_valor) ? fila.fecha_valor : null}
+              />
               <Rendimiento monto={fila.rendimiento} fraccion={fila.rendimiento_pct} moneda={moneda} />
             </span>
           </li>

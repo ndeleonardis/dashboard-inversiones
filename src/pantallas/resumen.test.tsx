@@ -275,6 +275,30 @@ describe('resumen', () => {
       expect(montos.every((m) => m.startsWith('US$'))).toBe(true)
     })
 
+    it('C197. un valor de más de 7 días dice su fecha y que está desactualizado; uno reciente no muestra fecha', async () => {
+      // Relativas a hoy, así el test no vence. Hace 7 días todavía no es desactualizado (C38).
+      const haceDias = (dias: number) => {
+        const fecha = new Date()
+        fecha.setDate(fecha.getDate() - dias)
+        return hoy(fecha)
+      }
+      const viejo = haceDias(30)
+      const cartera = [
+        activo('aapl', 'ARS', 1000, 1100, haceDias(7)),
+        activo('ahorro', 'ARS', 1000, 1200, viejo),
+        activo('ggal', 'ARS', 1000, 1300),
+      ]
+      abrirApp('/', crearRepositorioFalso({ resumenMes: SIN_MOVIMIENTOS, ...conCartera(cartera, [total('ARS', 3000, 3600)]) }))
+
+      const pesos = await tarjetaDeInversiones('Pesos')
+      const fondo = renglon(pesos, 'AHORRO')
+      expect(fondo).toContain(`Valor al ${viejo.slice(8, 10)}/${viejo.slice(5, 7)}`)
+      expect(fondo).toContain('desactualizado')
+      for (const ticker of ['GGAL', 'AAPL']) {
+        expect(renglon(pesos, ticker)).not.toContain('Valor al')
+      }
+    })
+
     it('C196. un instrumento sin ningún valor dice "Sin precio", nunca $ 0, y no tiene rendimiento', async () => {
       const cartera = [activo('ahorro', 'ARS', 3250000, null), activo('ggal', 'ARS', 1000000, 1240000)]
       abrirApp('/', crearRepositorioFalso({ resumenMes: SIN_MOVIMIENTOS, ...conCartera(cartera, [total('ARS', 4250000, 1240000, 1)]) }))
