@@ -14,13 +14,14 @@ import { Encabezado } from '../../componentes/Encabezado.tsx'
 import { FiltrosDePersonaYCuenta, useFiltros } from '../../componentes/Filtros.tsx'
 import { Monto } from '../../componentes/Monto.tsx'
 import { Rendimiento } from '../../componentes/Rendimiento.tsx'
+import { TodaviaSinInversiones } from '../../componentes/TodaviaSinInversiones.tsx'
 import { FechaDelValor, ValorActual } from '../../componentes/ValorActual.tsx'
 import { useInversiones, useListas } from '../../datos/consultas.ts'
 import type { Fila, FilaDeInversion, TotalDeInversiones } from '../../datos/repositorio.ts'
 import { formatearCantidad, formatearPrecioDeInversion } from '../../dominio/formato.ts'
 import { NOMBRE_DE_MONEDA } from '../../dominio/moneda.ts'
 import { compararTextos, nombreDeCuenta } from '../../dominio/nombres.ts'
-import { RUTAS, rutaDeInstrumento } from '../../rutas.ts'
+import { rutaDeInstrumento } from '../../rutas.ts'
 import { DetalleDeInversion } from './DetalleDeInversion.tsx'
 
 const CAMPOS_DE_FILTRO = ['persona', 'cuenta'] as const
@@ -107,11 +108,7 @@ function SinInversiones({ filtro, personas, cuentas }: Pick<PropsLista, 'filtro'
   if (cuenta) return <p className="vacio">{`Sin inversiones en ${nombreDeCuenta(cuenta)}.`}</p>
   const persona = personas.find((p) => p.id === filtro.persona)
   if (persona) return <p className="vacio">{`Sin inversiones de ${persona.nombre}.`}</p>
-  return (
-    <p className="vacio">
-      Todavía no hay inversiones. Se suman al cargar una compra. <Link to={RUTAS.operacionNueva}>Nueva operación</Link>
-    </p>
-  )
+  return <TodaviaSinInversiones />
 }
 
 /** Lo invertido de cada moneda, nunca sumadas entre sí (C131, C24). Con algo sin precio, el valor es parcial (C132). */

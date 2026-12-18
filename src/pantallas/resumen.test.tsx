@@ -353,6 +353,17 @@ describe('resumen', () => {
       }
     })
 
+    it('C199. sin inversiones lo dice y ofrece cargar una operación, sin tarjetas en $ 0', async () => {
+      abrirApp('/', crearRepositorioFalso({ resumenMes: SIN_MOVIMIENTOS, ...conCartera([], []) }))
+
+      const bloqueDeInversiones = await bloque('Inversiones')
+      expect(await within(bloqueDeInversiones).findByText(/Todavía no hay inversiones\./)).toBeInTheDocument()
+      expect(within(bloqueDeInversiones).getByRole('link', { name: 'Nueva operación' })).toHaveAttribute('href', '/operaciones/nueva')
+      expect(within(bloqueDeInversiones).queryByRole('group')).not.toBeInTheDocument()
+      expect(within(bloqueDeInversiones).queryByRole('link', { name: 'Ver de quién es cada uno' })).not.toBeInTheDocument()
+      expect(bloqueDeInversiones.textContent).not.toMatch(/\$\s0,00/)
+    })
+
     it('C196. un instrumento sin ningún valor dice "Sin precio", nunca $ 0, y no tiene rendimiento', async () => {
       const cartera = [activo('ahorro', 'ARS', 3250000, null), activo('ggal', 'ARS', 1000000, 1240000)]
       abrirApp('/', crearRepositorioFalso({ resumenMes: SIN_MOVIMIENTOS, ...conCartera(cartera, [total('ARS', 4250000, 1240000, 1)]) }))

@@ -9,6 +9,7 @@ import { Carga } from '../componentes/Carga.tsx'
 import { Encabezado } from '../componentes/Encabezado.tsx'
 import { Monto } from '../componentes/Monto.tsx'
 import { Rendimiento } from '../componentes/Rendimiento.tsx'
+import { TodaviaSinInversiones } from '../componentes/TodaviaSinInversiones.tsx'
 import { ValorActual } from '../componentes/ValorActual.tsx'
 import { SelectorDeMes, useMesDeLaRuta } from '../componentes/SelectorDeMes.tsx'
 import { useInversiones, useListas, useResumenMes } from '../datos/consultas.ts'
@@ -158,6 +159,8 @@ type PropsCartera = { filas: FilaDeInversion[]; totales: TotalDeInversiones[]; i
  * primero, y solo las monedas que tienen algo.
  */
 function Cartera({ filas, totales, instrumentos }: PropsCartera) {
+  // Sin nada en cartera, ni tarjetas en $ 0 ni el enlace: la invitación a cargar (C199).
+  if (filas.length === 0) return <TodaviaSinInversiones />
   const monedas = MONEDAS.filter((moneda) => filas.some((fila) => fila.moneda === moneda))
   return (
     <div className="tarjetas-resumen">
