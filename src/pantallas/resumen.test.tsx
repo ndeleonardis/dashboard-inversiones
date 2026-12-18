@@ -1,6 +1,6 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
-import { abrirApp, cargarEjemplo } from '../../tests/interfaz/abrir-app.tsx'
+import { abrirApp, cargarEjemplo, TIPOS_DE_INSTRUMENTO } from '../../tests/interfaz/abrir-app.tsx'
 import { crearRepositorioFalso } from '../../tests/interfaz/repositorio-falso.ts'
 import type { Fila, FilaDeInversion, FilaResumenMes, TotalDeInversiones } from '../datos/repositorio.ts'
 import { hoy, mesActual, mesAnterior } from '../dominio/fechas.ts'
@@ -296,6 +296,60 @@ describe('resumen', () => {
       expect(fondo).toContain('desactualizado')
       for (const ticker of ['GGAL', 'AAPL']) {
         expect(renglon(pesos, ticker)).not.toContain('Valor al')
+      }
+    })
+
+    it('C198. "Ver de quién es cada uno" abre Inversiones sin filtro de persona ni de cuenta', async () => {
+      const repositorio = crearRepositorioFalso({ resumenMes: SIN_MOVIMIENTOS, ...INVERSIONES, tipo_instrumento: TIPOS_DE_INSTRUMENTO })
+      await cargarEjemplo(repositorio)
+      const { usuario } = abrirApp('/', repositorio)
+
+      const enlace = await within(await bloque('Inversiones')).findByRole('link', { name: 'Ver de quién es cada uno' })
+      expect(enlace).toHaveAttribute('href', '/inversiones')
+      await usuario.click(enlace)
+
+      expect(await screen.findByRole('heading', { name: 'Inversiones', level: 1 })).toBeInTheDocument()
+      expect(await screen.findByLabelText('Persona')).toHaveValue('')
+      expect(screen.getByLabelText('Cuenta')).toHaveValue('')
+    })
+
+    it('C193. cada instrumento y cada total muestran lo mismo que Inversiones sin filtro', async () => {
+      const cartera = [...CARTERA, activo('bma', 'ARS', 5000, null)]
+      const totales = [total('ARS', 5087300, 5570818.35, 1), TOTALES[1]!]
+      const repositorio = crearRepositorioFalso({
+        resumenMes: SIN_MOVIMIENTOS,
+        ...conCartera(cartera, totales),
+        tipo_instrumento: TIPOS_DE_INSTRUMENTO,
+      })
+      const { usuario } = abrirApp('/', repositorio)
+      const espacios = (texto: string | null | undefined) => (texto ?? '').replace(/\s/g, ' ')
+
+      // En el resumen: las cifras de cada renglón y el total de cada moneda.
+      const enElResumen = new Map<string, string>()
+      for (const moneda of ['Pesos', 'Dólares']) {
+        const tarjeta = await tarjetaDeInversiones(moneda)
+        for (const item of within(tarjeta).getAllByRole('listitem')) {
+          enElResumen.set(espacios(item.querySelector('.cartera-ticker')?.textContent), espacios(item.querySelector('.cartera-cifras')?.textContent))
+        }
+        enElResumen.set(`Total ${moneda}`, monto(tarjeta, 'Total'))
+      }
+      expect(enElResumen.size).toBe(cartera.length + 2)
+
+      await usuario.click(within(await bloque('Inversiones')).getByRole('link', { name: 'Ver de quién es cada uno' }))
+
+      // En Inversiones: el valor actual y el rendimiento de cada fila, y los de la tabla de totales.
+      const celda = (contenedor: Element, etiqueta: string) => espacios(contenedor.querySelector(`[data-etiqueta="${etiqueta}"]`)?.textContent)
+      const cifras = (contenedor: Element) => celda(contenedor, 'Valor actual') + celda(contenedor, 'Rendimiento')
+      await screen.findByText('GGAL', { selector: '.inversion-ticker' })
+      for (const [clave, enResumen] of enElResumen) {
+        if (clave.startsWith('Total ')) continue
+        const fila = screen.getByText(clave, { selector: '.inversion-ticker' }).closest('[role="row"]')!
+        expect(enResumen, clave).toBe(cifras(fila))
+      }
+      const tablaDeTotales = screen.getByRole('table', { name: 'Totales' })
+      for (const fila of within(tablaDeTotales).getAllByRole('row').slice(1)) {
+        const moneda = within(fila).getAllByRole('cell')[0]!.textContent
+        expect(enElResumen.get(`Total ${moneda}`), moneda ?? '').toBe(cifras(fila))
       }
     })
 

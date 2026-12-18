@@ -17,7 +17,7 @@ import { estaDesactualizado } from '../dominio/fechas.ts'
 import { formatearFecha } from '../dominio/formato.ts'
 import { MONEDAS, NOMBRE_DE_MONEDA, type Moneda } from '../dominio/moneda.ts'
 import { compararTextos, porNombre } from '../dominio/nombres.ts'
-import { rutaDeGasto, rutaDeIngreso } from '../rutas.ts'
+import { RUTAS, rutaDeGasto, rutaDeIngreso } from '../rutas.ts'
 import { COMUNITARIO, ultimosCargadosPrimero } from './movimientos.tsx'
 
 /** Pesos primero y dólares después, siempre en el mismo orden. */
@@ -170,6 +170,10 @@ function Cartera({ filas, totales, instrumentos }: PropsCartera) {
           instrumentos={instrumentos}
         />
       ))}
+      {/* De quién es cada cosa se ve en Inversiones, con su filtro por persona (C198). */}
+      <p className="enlace-secundario">
+        <Link to={RUTAS.inversiones}>Ver de quién es cada uno</Link>
+      </p>
     </div>
   )
 }
