@@ -26,9 +26,11 @@
 
 > Actualizada el 2026-12-11 al cerrar el cambio `docs/changes/2026-12-11-precio-de-acciones-y-etf-de-usa/`: cada instrumento tiene mercado (Argentina, USA o Cripto, C161 a C166), y al abrir la app el mismo pedido trae de Alpaca el precio de las acciones y los ETF de USA, con 15 minutos de demora, y el de la cripto contra el dólar (C167 a C170, C172 a C174). Alpaca reemplaza a CoinGecko para la cripto, que se carga siempre en dólares. C148, C149, C155 y C156 se reescriben en su lugar. C171 va a "Futuro". Se suman las decisiones de la verificación y de la revisión de código (C161, C164, C156 y la tabla de errores).
 
+> Actualizada el 2026-12-18 al cerrar el cambio `docs/changes/2026-12-17-cartera-en-el-resumen/`: el bloque de inversiones del resumen deja las tarjetas por persona y del grupo, y muestra lo que hay en cartera, de todos, en una tarjeta por moneda con el valor y el rendimiento de cada instrumento y el total, y un enlace a Inversiones para ver de quién es cada cosa (C193 a C200). C193 reemplaza a C40. Sale de "Queda fuera" que el Resumen lleve a Inversiones. Se suma la decisión de la verificación (C199) y la tabla de errores.
+
 ## 1. Overview
 
-La v1 de LemonHouse permite entrar con usuario y registrar en un solo lugar las personas del grupo, sus cuentas, los instrumentos, las compras y ventas, los gastos y los ingresos, en pesos y en dólares. Una pantalla de resumen muestra cuánto quedó del mes para invertir y cuánto hay invertido a costo de compra, por persona y del grupo. Desde el 2026-11-03 muestra también cuánto vale hoy cada posición y lo invertido, con el último precio conocido y su fecha. Los precios los trae un proceso externo: los FCI cada noche y, desde el 2026-12-11, las acciones, los CEDEARs y las ONs al abrir la app.
+La v1 de LemonHouse permite entrar con usuario y registrar en un solo lugar las personas del grupo, sus cuentas, los instrumentos, las compras y ventas, los gastos y los ingresos, en pesos y en dólares. Una pantalla de resumen muestra cuánto quedó del mes para invertir y cuánto hay invertido a costo de compra, por persona y del grupo. Desde el 2026-11-03 muestra también cuánto vale hoy cada posición y lo invertido, con el último precio conocido y su fecha. Desde el 2026-12-18 el resumen muestra lo que hay en cartera, de todos, con el valor y el rendimiento de cada instrumento, y de quién es cada cosa se ve en Inversiones. Los precios los trae un proceso externo: los FCI cada noche y, desde el 2026-12-11, las acciones, los CEDEARs y las ONs al abrir la app.
 
 ## 2. Usuarios objetivo
 
@@ -55,7 +57,7 @@ Hoy los gastos están en una planilla o en la cabeza, las inversiones repartidas
 - Categorías de gastos e ingresos precargadas.
 - Inversiones: en qué está invertido todo, una fila por instrumento sumada entre las cuentas y agrupada por tipo, con el detalle de cada cuenta y de cada compra y venta, calculado de las operaciones. Filtros por persona y por cuenta, y totales separados en pesos y en dólares (cambio del 2026-12-09).
 - Un menú con lo de todos los días (Resumen, Gastos, Ingresos, Operaciones e Inversiones) y las tablas que se tocan poco (Cuentas, Instrumentos, Categorías y Personas) en el desplegable "Tablas Mant." (cambio del 2026-12-09).
-- Resumen con dos bloques: el mes (ingresos, gastos, lo que queda) y lo invertido a costo de compra, por persona y del grupo.
+- Resumen con dos bloques: el mes (ingresos, gastos, lo que queda) y lo que hay en cartera, de todos, en una tarjeta por moneda con el valor y el rendimiento de cada instrumento y el total, con un enlace a Inversiones (cambio del 2026-12-17).
 - Registro de quién cargó cada cosa y cuándo.
 - Carga inicial de las tenencias actuales a mano, como una compra por tenencia.
 - Instalar la app en el celular desde el navegador, y usarla también desde la notebook.
@@ -131,8 +133,12 @@ Hoy los gastos están en una planilla o en la cabeza, las inversiones repartidas
 | Inversiones: compras y ventas de antes de que la cuenta quedara en cero | Poco impacto. Son de una tenencia que ya se cerró y siguen en Operaciones |
 | Inversiones: filtrar por tipo de instrumento o por moneda | Poco impacto. Las filas ya están agrupadas por tipo y los totales separados por moneda |
 | Inversiones: instrumentos vendidos por completo en Inversiones | Poco impacto. Inversiones muestra lo que se tiene hoy; lo vendido sigue en Operaciones |
-| Inversiones: cambiar el Resumen para que lleve a Inversiones | No se pidió. Se puede sumar después si hace falta |
 | Inversiones: recordar el filtro elegido al volver a entrar | Poco impacto. Se arranca siempre con todo |
+| Resumen: ver lo de cada persona en el bloque de inversiones | Está en Inversiones con el filtro por persona (C134). El principio del PRD "se ve por persona y para todo el grupo" se cumple ahí y en el bloque del mes (cambio del 2026-12-17) |
+| Resumen: lo invertido (costo de compra) en la cartera | Decidido por Noelia el 2026-12-17: valor y rendimiento. El costo sigue en Inversiones |
+| Resumen: agrupar la cartera por tipo de instrumento | Decidido por Noelia el 2026-12-17: por moneda. Por tipo ya está en Inversiones (C128) |
+| Resumen: cuánto pesa cada instrumento en la cartera (porcentaje) | No se pidió. Va en otro cambio si se decide |
+| Resumen: abrir el detalle de un instrumento desde la cartera | Inversiones ya lo hace (C129). Un enlace al bloque alcanza |
 | Menú: renombrar o reordenar entradas del menú desde la app | Muy complejo. Los nombres del menú son fijos |
 | Instalar la app en un iPhone y entrar con Google desde ahí | Poco impacto. El primer grupo usa celulares Samsung (Android) y una Mac, donde LemonHouse se usa desde Safari como página. Si otro grupo lo necesita, se suma como cambio |
 
@@ -341,8 +347,18 @@ Filtrar la grilla desde el gráfico:
 
 - **C21 (P0).** DADO ingresos y gastos de un mes, CUANDO se abre el resumen, ENTONCES el bloque del mes muestra para el grupo ingresos, gastos y lo que queda para invertir (ingresos menos gastos), por separado en pesos y en dólares.
 - **C22 (P0).** DADO el resumen, CUANDO se elige otro mes, ENTONCES el bloque del mes muestra los números de ese mes. Por defecto se muestra el mes en curso.
-- **C40 (P0).** DADO operaciones cargadas, CUANDO se abre el resumen, ENTONCES el bloque de inversiones muestra para cada persona y para el grupo el costo de compra y el valor actual, por separado en pesos y en dólares. Reemplaza a C23 desde el 2026-11-03.
-  - Si una persona no tiene nada invertido en una moneda, en esa moneda el costo y el valor son $ 0,00, no "Sin precio": no hay nada que valuar. Decidido el 2026-11-03, al verificar.
+- **C193 (P0).** DADO operaciones cargadas, CUANDO se abre el resumen, ENTONCES el bloque Inversiones muestra lo que hay en cartera de todo el grupo, sin decir de quién es: una tarjeta de pesos y después una de dólares, y en cada una los instrumentos de esa moneda con posición, cada uno una sola vez con lo de todas las cuentas sumado. Ya no hay tarjetas por persona ni tarjeta "Todo el grupo". Reemplaza a C40 desde el 2026-12-18.
+  - Cada instrumento muestra su ticker, su nombre, su valor actual y su rendimiento en monto y porcentaje (C42).
+  - Los números son los mismos que muestra Inversiones sin filtro, fila por fila.
+  - Una moneda sin instrumentos en cartera no muestra tarjeta.
+- **C194 (P0).** DADO una tarjeta de moneda, CUANDO se muestra, ENTONCES los instrumentos van de mayor a menor valor actual. Los que no tienen precio van al final, por ticker. Con el mismo valor, también por ticker.
+- **C195 (P0).** DADO una tarjeta de moneda, CUANDO se muestra, ENTONCES cierra con el total de esa moneda: el valor actual y el rendimiento, los mismos que los totales de Inversiones sin filtro. Si algún instrumento de esa moneda no tiene precio, el total se marca como parcial y dice cuántos (C41), y no muestra rendimiento (C42).
+- **C196 (P0).** DADO un instrumento sin ningún valor conocido, CUANDO se muestra en el resumen, ENTONCES dice "Sin precio", nunca $ 0, y no muestra rendimiento (C37, regla 5).
+- **C197 (P1).** DADO un instrumento cuyo valor tiene más de 7 días, CUANDO se muestra en el resumen, ENTONCES junto al valor dice la fecha y que está desactualizado (C38). Con un valor reciente no se muestra fecha, para que el renglón quede corto.
+- **C198 (P1).** DADO el bloque Inversiones del resumen, CUANDO se toca "Ver de quién es cada uno", ENTONCES se abre Inversiones sin filtro de persona ni de cuenta.
+- **C199 (P1).** DADO un grupo sin inversiones, CUANDO se abre el resumen, ENTONCES el bloque dice que todavía no hay inversiones y ofrece cargar una operación, sin tarjetas en $ 0.
+  - Tampoco muestra "Ver de quién es cada uno": no hay nada de quién ver. Decidido el 2026-12-18, al verificar.
+- **C200 (P1).** DADO un celular, CUANDO se mira el bloque, ENTONCES cada instrumento ocupa un renglón, con el ticker y el nombre a la izquierda y el valor y el rendimiento a la derecha, sin desplazamiento de costado. En la notebook el bloque sigue al lado del bloque del mes (C33).
 - **C41 (P0).** DADO un total con algún instrumento sin precio, CUANDO se muestra, ENTONCES el valor actual se marca como parcial y dice cuántos instrumentos no tienen precio. Nunca se muestra como si fuera completo.
   - Un instrumento que está en dos cuentas cuenta una vez. Si ninguno tiene precio, el total dice "Sin precio" y debajo cuántos faltan. Decidido el 2026-11-03, al verificar.
 - **C24 (P0).** DADO cualquier pantalla con montos, CUANDO se muestran, ENTONCES llevan su moneda visible (`$ 25.291,50` o `US$ 25.291,50`) y ningún total suma pesos con dólares.
@@ -516,6 +532,9 @@ Pesaje no es parte del propósito financiero. Es un registro semanal del peso de
 | Precio de USA y cripto: Se cambia el mercado mientras se piden precios | Rige lo que ya existe para el ticker y la moneda: el pedido con el mercado viejo se saltea y los precios viejos se borran |
 | Precio de acciones: alguien golpea la ruta del pedido de precios desde afuera | Además del tope de 20 minutos de la base (C149), el servidor acepta como mucho 10 pedidos por minuto desde una misma dirección, y solo POST. Decidido el 2026-12-11, al verificar: manda el código |
 | Precio de acciones: al subir las migraciones al real, una dice que algo "already exists" | Pasó el 2026-12-11: dos migraciones del 2026-12-10 estaban aplicadas pero no anotadas en la lista de migraciones del proyecto. Se comprobó que existían sus funciones y su vista, y se anotaron como aplicadas sin volver a correrlas. La guía lo explica en "Para tener en cuenta" |
+| Cartera en el resumen: el Resumen y Inversiones muestran números distintos para lo mismo | Salen de la misma cuenta de la base, pedida sin filtro. Un test compara cada instrumento y cada total de las dos pantallas |
+| Cartera en el resumen: alguien buscaba lo de una persona en el Resumen y no lo encuentra | El enlace "Ver de quién es cada uno" lleva a Inversiones, donde se filtra por persona (C134) |
+| Cartera en el resumen: con muchos instrumentos, el bloque se alarga en el celular y empuja los últimos movimientos | Un renglón por instrumento, sin costo ni cantidad. Verificado el 2026-12-18 con datos de ejemplo; falta mirarlo con la cartera real al publicar. Si queda largo, mostrar solo los más grandes va en otro cambio |
 
 ## 8. Preguntas abiertas
 

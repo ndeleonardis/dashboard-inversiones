@@ -2,7 +2,7 @@
 
 > Cambio sobre la v2. Fecha 2026-12-18. Implementa la spec `docs/changes/2026-12-17-cartera-en-el-resumen/spec.md`. La spec dice qué se construye. Este plan dice cómo, con qué herramientas y en qué orden.
 >
-> Aprobado el 2026-12-18.
+> Aprobado el 2026-12-18. Implementado (T1 a T6), verificado en el navegador con el repositorio falso en 360 y 1280 px, revisado con /code-review (se arregló la letra del total) y cerrado el mismo día con la fusión en la spec principal. Falta mirarlo con la cartera real en el celular al publicar.
 
 ## 1. Objetivo
 

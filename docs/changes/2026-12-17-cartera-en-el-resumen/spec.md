@@ -54,6 +54,7 @@ Hoy el bloque muestra una tarjeta "Todo el grupo" y una por persona, cada una co
 - **C197 (P1). AGREGA.** DADO un instrumento cuyo valor tiene más de 7 días, CUANDO se muestra en el resumen, ENTONCES junto al valor dice la fecha y que está desactualizado (C38). Con un valor reciente no se muestra fecha, para que el renglón quede corto.
 - **C198 (P1). AGREGA.** DADO el bloque Inversiones del resumen, CUANDO se toca "Ver de quién es cada uno", ENTONCES se abre Inversiones sin filtro de persona ni de cuenta.
 - **C199 (P1). AGREGA.** DADO un grupo sin inversiones, CUANDO se abre el resumen, ENTONCES el bloque dice que todavía no hay inversiones y ofrece cargar una operación, sin tarjetas en $ 0.
+  - Tampoco muestra "Ver de quién es cada uno": no hay nada de quién ver. Decidido el 2026-12-18, al verificar.
 - **C200 (P1). AGREGA.** DADO un celular, CUANDO se mira el bloque, ENTONCES cada instrumento ocupa un renglón, con el ticker y el nombre a la izquierda y el valor y el rendimiento a la derecha, sin desplazamiento de costado. En la notebook el bloque sigue al lado del bloque del mes (C33).
 
 ## 7. Posibles errores y mitigaciones
