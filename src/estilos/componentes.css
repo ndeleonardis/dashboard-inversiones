@@ -325,12 +325,24 @@ a.boton {
   letter-spacing: var(--letter-spacing-tight);
 }
 
-/* En el total de la cartera, el rendimiento va en el tamaño de la lista: grande
-   es el valor, que es lo que se viene a mirar. */
-.dato-destacado .rendimiento {
+/* En el total de la cartera, grande es solo el valor, que es lo que se viene a
+   mirar. El rendimiento, el aviso de parcial y "Sin precio" van con la letra de
+   la lista, no con la del número. */
+.dato-destacado .rendimiento,
+.dato-destacado .valor-parcial,
+.dato-destacado .sin-precio {
   font-family: var(--font-family-body);
-  font-size: var(--font-size-body);
   letter-spacing: normal;
+}
+
+.dato-destacado .rendimiento,
+.dato-destacado .sin-precio {
+  font-size: var(--font-size-body);
+}
+
+.dato-destacado .valor-parcial,
+.dato-destacado .sin-precio {
+  font-weight: var(--font-weight-regular);
 }
 
 /* Lo que hay en cartera, en el resumen (C200): un renglón por instrumento, el
