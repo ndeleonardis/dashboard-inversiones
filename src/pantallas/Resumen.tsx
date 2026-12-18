@@ -1,6 +1,7 @@
 // El resumen, en dos bloques: cuánto quedó del mes para invertir, del grupo o
-// de una persona (C21, C22, C25), y cuánto hay invertido a costo de compra y
-// cuánto vale hoy, por persona y del grupo (C40). Abajo, los últimos
+// de una persona (C21, C22, C25), y lo que hay en cartera, de todos, con el
+// valor y el rendimiento de cada instrumento y el total de cada moneda (C193 a
+// C199). De quién es cada cosa se ve en Inversiones. Abajo, los últimos
 // movimientos (C26). Todo va por moneda: pesos y dólares nunca se suman
 // (regla 2). Las cuentas las hace la base, y acá solo se muestran.
 import { useId, type ReactNode } from 'react'

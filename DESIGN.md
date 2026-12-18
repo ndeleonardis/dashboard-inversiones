@@ -347,6 +347,12 @@ En la posición de una cuenta, cada FCI con código CAFCI tiene un botón de tex
 
 Inversiones agrupa los instrumentos por tipo, cada grupo en una tarjeta con su título. En el celular cada instrumento es un bloque dentro de la tarjeta: arriba el ticker en negrita con el nombre debajo en `--color-text-secondary`, y abajo tres cifras en columnas (invertido, valor actual y rendimiento), cada una con su etiqueta chica arriba. Un chevron a la derecha del ticker abre el instrumento, y recién ahí aparecen la cantidad, el precio promedio y el precio actual con su fecha. Desde 768 px es una tabla de siete columnas, con las cifras a la derecha y tabulares, y los encabezados nombran las columnas según el tipo (cuotapartes y VCP en los FCI, precio cada 100 VN en las ON). Al abrir un instrumento aparece debajo cada cuenta en un bloque de `--color-surface-card-subtle` con radio `--radius-md`: el nombre de la cuenta y su dueño, el subtotal en un renglón y cada compra en dos renglones (fecha, cantidad y precio; después invertido → valor y rendimiento). Una venta va en `--color-text-secondary` con "Venta" en semibold, sin valor ni rendimiento. Arriba de los grupos, una tarjeta de totales con un renglón por moneda.
 
+### Cartera en el resumen
+
+> Agregado el 2026-12-18.
+
+El bloque Inversiones del resumen muestra lo que hay en cartera, sin decir de quién es. Hay una tarjeta por moneda, pesos primero, con el nombre de la moneda como título y solo si esa moneda tiene algo. Cada instrumento es un renglón: a la izquierda el ticker en negrita con el nombre debajo, chico y en `--color-text-secondary`; a la derecha el valor actual en semibold con el rendimiento debajo, en verde o en rojo, las dos cifras tabulares y sin cortar. Entre renglones, la línea fina de `--color-border-highlight`. Un nombre largo corta renglón y nunca empuja las cifras: en 360 px no hay desplazamiento de costado. La fecha del valor solo aparece debajo cuando está desactualizado. La tarjeta cierra con el total de la moneda como el "Queda para invertir" del bloque del mes: la etiqueta "Total" en semibold y el valor grande, con el rendimiento debajo en el tamaño de la lista. Debajo de las tarjetas, un enlace chico en semibold, "Ver de quién es cada uno", lleva a Inversiones.
+
 ### Resumen de tarjeta
 
 > Agregado el 2026-12-14.
