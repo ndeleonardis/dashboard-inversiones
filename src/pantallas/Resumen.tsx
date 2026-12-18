@@ -3,7 +3,7 @@
 // cuánto vale hoy, por persona y del grupo (C40). Abajo, los últimos
 // movimientos (C26). Todo va por moneda: pesos y dólares nunca se suman
 // (regla 2). Las cuentas las hace la base, y acá solo se muestran.
-import { Fragment, useId, type ReactNode } from 'react'
+import { useId, type ReactNode } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { Carga } from '../componentes/Carga.tsx'
 import { Encabezado } from '../componentes/Encabezado.tsx'
@@ -11,11 +11,11 @@ import { Monto } from '../componentes/Monto.tsx'
 import { Rendimiento } from '../componentes/Rendimiento.tsx'
 import { ValorActual } from '../componentes/ValorActual.tsx'
 import { SelectorDeMes, useMesDeLaRuta } from '../componentes/SelectorDeMes.tsx'
-import { useListas, useResumenMes } from '../datos/consultas.ts'
-import type { Fila } from '../datos/repositorio.ts'
+import { useInversiones, useListas, useResumenMes } from '../datos/consultas.ts'
+import type { Fila, FilaDeInversion, FiltroDeInversiones } from '../datos/repositorio.ts'
 import { formatearFecha } from '../dominio/formato.ts'
 import { MONEDAS, NOMBRE_DE_MONEDA, type Moneda } from '../dominio/moneda.ts'
-import { porNombre } from '../dominio/nombres.ts'
+import { compararTextos, porNombre } from '../dominio/nombres.ts'
 import { rutaDeGasto, rutaDeIngreso } from '../rutas.ts'
 import { COMUNITARIO, ultimosCargadosPrimero } from './movimientos.tsx'
 
@@ -136,75 +136,72 @@ function BloqueDelMes() {
   )
 }
 
-type InvertidoDePersona = { id: string; nombre: string; tieneInversiones: boolean; filas: Fila<'invertido_por_persona'>[] }
-
-/** La vista trae una fila por persona y moneda. Acá se juntan las de cada persona. */
-function porPersona(filas: Fila<'invertido_por_persona'>[]): InvertidoDePersona[] {
-  const personas = new Map<string, InvertidoDePersona>()
-  for (const fila of filas) {
-    const persona = personas.get(fila.persona_id) ?? {
-      id: fila.persona_id,
-      nombre: fila.nombre,
-      tieneInversiones: fila.tiene_inversiones,
-      filas: [],
-    }
-    persona.filas.push(fila)
-    personas.set(fila.persona_id, persona)
-  }
-  return porNombre([...personas.values()])
-}
-
-type Invertido = Pick<
-  Fila<'invertido_grupo'>,
-  'moneda' | 'costo' | 'valor' | 'instrumentos_sin_precio' | 'rendimiento' | 'rendimiento_pct'
->
-
-/** Por moneda, el costo de compra y el valor actual con su rendimiento (C40, C41, C42). */
-function Invertidos({ filas }: { filas: Invertido[] }) {
-  return (
-    <dl>
-      {porMoneda(filas).map((fila) => {
-        const moneda = NOMBRE_DE_MONEDA[fila.moneda].toLowerCase()
-        return (
-          <Fragment key={fila.moneda}>
-            <Dato etiqueta={`Costo en ${moneda}`} valor={fila.costo} moneda={fila.moneda} />
-            <Dato etiqueta={`Valor en ${moneda}`}>
-              <div className="celda-valor">
-                <ValorActual valor={fila.valor} moneda={fila.moneda} fecha={null} sinPrecio={fila.instrumentos_sin_precio} />
-                <Rendimiento monto={fila.rendimiento} fraccion={fila.rendimiento_pct} moneda={fila.moneda} />
-              </div>
-            </Dato>
-          </Fragment>
-        )
-      })}
-    </dl>
+/**
+ * De mayor a menor valor (C194). Los que no tienen precio van al final: no
+ * valen cero, no se sabe cuánto valen (regla 5). Empates y sin precio, por ticker.
+ */
+function porValor(filas: FilaDeInversion[], tickerDe: (fila: FilaDeInversion) => string): FilaDeInversion[] {
+  const sinPrecio = (fila: FilaDeInversion) => Number(fila.valor === null)
+  return [...filas].sort(
+    (a, b) =>
+      sinPrecio(a) - sinPrecio(b) ||
+      Number(b.valor ?? 0) - Number(a.valor ?? 0) ||
+      compararTextos(tickerDe(a), tickerDe(b)),
   )
 }
 
+type PropsCartera = { filas: FilaDeInversion[]; instrumentos: Fila<'instrumento'>[] }
+
+/**
+ * Lo que hay en cartera, de todos (C193): una tarjeta por moneda, solo las que
+ * tienen algo, y cada instrumento una sola vez con lo de todas las cuentas.
+ */
+function Cartera({ filas, instrumentos }: PropsCartera) {
+  const instrumentoDe = (fila: FilaDeInversion) => instrumentos.find((i) => i.id === fila.instrumento_id)
+  const tickerDe = (fila: FilaDeInversion) => instrumentoDe(fila)?.ticker ?? ''
+  const monedas = MONEDAS.filter((moneda) => filas.some((fila) => fila.moneda === moneda))
+  return (
+    <div className="tarjetas-resumen">
+      {monedas.map((moneda) => (
+        <Tarjeta key={moneda} titulo={NOMBRE_DE_MONEDA[moneda]}>
+          <ul className="cartera">
+            {porValor(
+              filas.filter((fila) => fila.moneda === moneda),
+              tickerDe,
+            ).map((fila) => (
+              <li key={fila.instrumento_id} className="cartera-activo">
+                <span className="cartera-instrumento">
+                  <span className="cartera-ticker">{tickerDe(fila)}</span>
+                  <span className="tabla-detalle">{instrumentoDe(fila)?.nombre}</span>
+                </span>
+                <span className="cartera-cifras">
+                  <ValorActual valor={fila.valor} moneda={fila.moneda} fecha={null} />
+                  <Rendimiento monto={fila.rendimiento} fraccion={fila.rendimiento_pct} moneda={fila.moneda} />
+                </span>
+              </li>
+            ))}
+          </ul>
+        </Tarjeta>
+      ))}
+    </div>
+  )
+}
+
+/** Lo mismo que Inversiones sin filtro: las mismas cuentas de la base, así los números coinciden (C193). */
+const SIN_FILTRO: FiltroDeInversiones = {}
+
 function BloqueDeInversiones() {
-  const cargado = useListas({ personas: 'invertido_por_persona', grupo: 'invertido_grupo' })
+  const listas = useListas({ instrumentos: 'instrumento' })
+  const inversiones = useInversiones(SIN_FILTRO)
   const idTitulo = useId()
 
   return (
     <section aria-labelledby={idTitulo} className="seccion">
       <h2 id={idTitulo}>Inversiones</h2>
-      <p className="seccion-nota">Costo de compra y valor con el último precio conocido de cada instrumento.</p>
-      <Carga cargado={cargado}>
-        {({ personas, grupo }) => (
-          <div className="tarjetas-resumen">
-            <Tarjeta titulo="Todo el grupo">
-              <Invertidos filas={grupo} />
-            </Tarjeta>
-            {porPersona(personas).map((persona) => (
-              <Tarjeta key={persona.id} titulo={persona.nombre}>
-                {persona.tieneInversiones ? (
-                  <Invertidos filas={persona.filas} />
-                ) : (
-                  <p className="tarjeta-detalle">Sin inversiones</p>
-                )}
-              </Tarjeta>
-            ))}
-          </div>
+      <p className="seccion-nota">Lo que hay en cartera, de todos, con el último precio conocido de cada instrumento.</p>
+      <Carga cargado={listas}>
+        {({ instrumentos }) => (
+          <Carga cargado={inversiones}>{({ filas }) => <Cartera filas={filas} instrumentos={instrumentos} />}</Carga>
         )}
       </Carga>
     </section>

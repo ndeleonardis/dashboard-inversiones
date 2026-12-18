@@ -2,7 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import { abrirApp, cargarEjemplo } from '../../tests/interfaz/abrir-app.tsx'
 import { crearRepositorioFalso } from '../../tests/interfaz/repositorio-falso.ts'
-import type { Fila, FilaResumenMes } from '../datos/repositorio.ts'
+import type { Fila, FilaDeInversion, FilaResumenMes, TotalDeInversiones } from '../datos/repositorio.ts'
 import { hoy, mesActual, mesAnterior } from '../dominio/fechas.ts'
 import { formatearMes } from '../dominio/formato.ts'
 import type { Moneda } from '../dominio/moneda.ts'
@@ -17,41 +17,98 @@ const delMes = (moneda: Moneda, ingresos: number, gastos: number, comunitarios =
 })
 const SIN_MOVIMIENTOS = [delMes('ARS', 0, 0), delMes('USD', 0, 0)]
 
-const invertido = (persona_id: string, nombre: string, moneda: Moneda, costo: number): Fila<'invertido_por_persona'> => ({
-  persona_id,
+const deFabrica = { creado_en: '2026-10-26T12:00:00Z', creado_por: null, modificado_en: null, modificado_por: null }
+
+const instrumento = (id: string, tipo: string, ticker: string, nombre: string, moneda: Moneda): Fila<'instrumento'> => ({
+  id,
+  tipo,
+  ticker,
   nombre,
   moneda,
-  costo,
-  tiene_inversiones: costo > 0,
-  ...sinPrecio(costo),
+  mercado: 'Argentina',
+  vencimiento: null,
+  ...deFabrica,
 })
 
-// Lo invertido todavía sin ningún precio: el valor falta y no hay rendimiento.
-// Sin inversiones, el valor es 0 (cambio valor-actual).
-function sinPrecio(costo: number) {
+const INSTRUMENTOS = [
+  instrumento('aapl', 'CEDEAR', 'AAPL', 'Apple', 'ARS'),
+  instrumento('ahorro', 'FCI', 'AHORRO', 'Fondo Ahorro Plus', 'ARS'),
+  instrumento('bma', 'ACCION', 'BMA', 'Banco Macro', 'ARS'),
+  instrumento('ggal', 'ACCION', 'GGAL', 'Grupo Galicia', 'ARS'),
+  instrumento('ypf', 'ACCION', 'YPFD', 'YPF', 'ARS'),
+  instrumento('onx', 'ON', 'ONX1D', 'ON Ejemplo', 'USD'),
+  instrumento('spy', 'ETF', 'SPY', 'SPDR S&P 500', 'USD'),
+]
+
+/** Un instrumento en cartera, sumado entre cuentas, como lo devuelve la base. Sin valor no hay precio ni rendimiento. */
+function activo(instrumento_id: string, moneda: Moneda, costo: number, valor: number | null, fecha = hoy()): FilaDeInversion {
   return {
-    valor: costo > 0 ? null : 0,
-    instrumentos_sin_precio: costo > 0 ? 1 : 0,
-    rendimiento: null,
-    rendimiento_pct: null,
+    instrumento_id,
+    tipo: INSTRUMENTOS.find((i) => i.id === instrumento_id)!.tipo,
+    moneda,
+    cantidad: 1,
+    costo,
+    precio_promedio: costo,
+    precio_actual: valor,
+    fecha_valor: valor === null ? null : fecha,
+    valor,
+    rendimiento: valor === null ? null : valor - costo,
+    rendimiento_pct: valor === null ? null : (valor - costo) / costo,
+    sin_codigo_cafci: false,
   }
 }
 
-// Ana invirtió en las dos monedas y Beto nunca invirtió.
-const INVERSIONES = {
-  invertido_por_persona: [
-    invertido('ana', 'Ana', 'ARS', 247702.5),
-    invertido('ana', 'Ana', 'USD', 301),
-    invertido('beto', 'Beto', 'ARS', 0),
-    invertido('beto', 'Beto', 'USD', 0),
-  ],
-  invertido_grupo: [
-    { moneda: 'ARS', costo: 247702.5, ...sinPrecio(247702.5) },
-    { moneda: 'USD', costo: 301, ...sinPrecio(301) },
-  ] satisfies Fila<'invertido_grupo'>[],
+/** El total de una moneda, como lo devuelve la base: con algo sin precio, sin rendimiento (C41, C42). */
+function total(moneda: Moneda, costo: number, valor: number | null, instrumentosSinPrecio = 0): TotalDeInversiones {
+  const completo = valor !== null && instrumentosSinPrecio === 0
+  return {
+    moneda,
+    costo,
+    valor,
+    instrumentos_sin_precio: instrumentosSinPrecio,
+    rendimiento: completo ? valor - costo : null,
+    rendimiento_pct: completo ? (valor - costo) / costo : null,
+  }
 }
 
+// Tres instrumentos en pesos y dos en dólares, todos con precio de hoy.
+// Vienen por ticker, como los devuelve la base, y no por valor.
+const CARTERA = [
+  activo('aapl', 'ARS', 832300, 812300),
+  activo('ahorro', 'ARS', 3250000, 3518518.35),
+  activo('ggal', 'ARS', 1000000, 1240000),
+  activo('onx', 'USD', 1000, 1025),
+  activo('spy', 'USD', 12000, 12400),
+]
+const TOTALES = [total('ARS', 5082300, 5570818.35), total('USD', 13000, 13425)]
+
+/** Lo que trae Inversiones sin filtro (clave "|"), y los instrumentos para el ticker y el nombre. */
+const conCartera = (cartera: FilaDeInversion[], totales: TotalDeInversiones[]) => ({
+  instrumento: INSTRUMENTOS,
+  inversiones: { '|': cartera },
+  totales: { '|': totales },
+})
+
+const INVERSIONES = conCartera(CARTERA, TOTALES)
+
 const bloque = (nombre: string) => screen.findByRole('region', { name: nombre })
+
+/** La tarjeta de una moneda en el bloque Inversiones. */
+const tarjetaDeInversiones = async (moneda: string) => within(await bloque('Inversiones')).findByRole('group', { name: moneda })
+
+/** Los tickers de una tarjeta, en el orden en que se ven. */
+const tickers = (tarjeta: HTMLElement) =>
+  within(tarjeta)
+    .getAllByRole('listitem')
+    .map((renglon) => renglon.querySelector('.cartera-ticker')?.textContent)
+
+/** El renglón de un instrumento, con espacios comunes. */
+function renglon(tarjeta: HTMLElement, ticker: string): string {
+  const item = within(tarjeta)
+    .getAllByRole('listitem')
+    .find((r) => r.querySelector('.cartera-ticker')?.textContent === ticker)
+  return item?.textContent?.replace(/\s/g, ' ') ?? ''
+}
 
 /** El monto que va con una etiqueta dentro de una tarjeta, con espacios comunes. */
 function monto(tarjeta: HTMLElement, etiqueta: string): string {
@@ -87,10 +144,11 @@ describe('resumen', () => {
     abrirApp('/', repositorio)
 
     await within(await bloque('El mes')).findByRole('group', { name: 'Pesos' })
-    await within(await bloque('Inversiones')).findByRole('group', { name: 'Ana' })
+    await tarjetaDeInversiones('Dólares')
     const texto = document.body.textContent?.replace(/\s/g, ' ') ?? ''
     expect(texto).toContain('-$ 1.500,75')
-    const sinLosMontos = texto.replace(/-?(US)?\$ [\d.]+,\d{2}/g, '')
+    // Los porcentajes del rendimiento no son montos: se sacan junto con los montos.
+    const sinLosMontos = texto.replace(/-?(US)?\$ [\d.]+,\d{2}/g, '').replace(/[+\-−]?[\d.]+(,\d+)?%/g, '')
     expect(sinLosMontos).not.toMatch(/\d,\d/)
   })
 
@@ -131,63 +189,74 @@ describe('resumen', () => {
     }
   })
 
-  it('cada persona y el grupo tienen su total en cada moneda, y quien no invirtió dice "Sin inversiones" (C23)', async () => {
-    const repositorio = crearRepositorioFalso({ resumenMes: SIN_MOVIMIENTOS, ...INVERSIONES })
-    abrirApp('/', repositorio)
+  describe('lo que hay en cartera (cambio cartera-en-el-resumen)', () => {
+    it('C193. una tarjeta por moneda con cada instrumento, su valor y su rendimiento, sin tarjetas por persona ni del grupo', async () => {
+      const repositorio = crearRepositorioFalso({ resumenMes: SIN_MOVIMIENTOS, ...INVERSIONES })
+      await cargarEjemplo(repositorio)
+      const inversiones = vi.spyOn(repositorio, 'inversiones')
+      const totales = vi.spyOn(repositorio, 'totalesDeInversiones')
+      abrirApp('/', repositorio)
 
-    const inversiones = await bloque('Inversiones')
-    const grupo = await within(inversiones).findByRole('group', { name: 'Todo el grupo' })
-    expect(monto(grupo, 'Costo en pesos')).toBe('$ 247.702,50')
-    expect(monto(grupo, 'Costo en dólares')).toBe('US$ 301,00')
-    const ana = within(inversiones).getByRole('group', { name: 'Ana' })
-    expect(monto(ana, 'Costo en pesos')).toBe('$ 247.702,50')
-    expect(monto(ana, 'Costo en dólares')).toBe('US$ 301,00')
-    const beto = within(inversiones).getByRole('group', { name: 'Beto' })
-    expect(beto).toHaveTextContent('Sin inversiones')
-    expect(within(beto).queryByText('Costo en pesos')).not.toBeInTheDocument()
-  })
+      const pesos = await tarjetaDeInversiones('Pesos')
+      const dolares = await tarjetaDeInversiones('Dólares')
+      expect(tickers(pesos)).toHaveLength(3)
+      expect(tickers(dolares)).toHaveLength(2)
+      const ggal = renglon(pesos, 'GGAL')
+      expect(ggal).toContain('Grupo Galicia')
+      expect(ggal).toContain('$ 1.240.000,00')
+      expect(ggal).toContain('+$ 240.000,00 (+24%)')
+      const spy = renglon(dolares, 'SPY')
+      expect(spy).toContain('SPDR S&P 500')
+      expect(spy).toContain('US$ 12.400,00')
+      expect(spy).toContain('+US$ 400,00 (+3,3%)')
 
-  describe('valor actual de lo invertido (cambio valor-actual)', () => {
-    // Ana tiene precio de todo en pesos, y en dólares le falta uno.
-    const CON_VALORES = {
-      invertido_por_persona: [
-        { ...invertido('ana', 'Ana', 'ARS', 247702.5), valor: 345000, instrumentos_sin_precio: 0, rendimiento: 97297.5, rendimiento_pct: 0.3928 },
-        { ...invertido('ana', 'Ana', 'USD', 301), valor: 280, instrumentos_sin_precio: 1 },
-        invertido('beto', 'Beto', 'ARS', 0),
-        invertido('beto', 'Beto', 'USD', 0),
-      ],
-      invertido_grupo: [
-        { moneda: 'ARS', costo: 247702.5, valor: 345000, instrumentos_sin_precio: 0, rendimiento: 97297.5, rendimiento_pct: 0.3928 },
-        { moneda: 'USD', costo: 301, valor: null, instrumentos_sin_precio: 2, rendimiento: null, rendimiento_pct: null },
-      ] satisfies Fila<'invertido_grupo'>[],
-    }
-
-    async function inversiones() {
-      abrirApp('/', crearRepositorioFalso({ resumenMes: SIN_MOVIMIENTOS, ...CON_VALORES }))
       const bloqueDeInversiones = await bloque('Inversiones')
-      return {
-        grupo: await within(bloqueDeInversiones).findByRole('group', { name: 'Todo el grupo' }),
-        ana: within(bloqueDeInversiones).getByRole('group', { name: 'Ana' }),
+      expect(within(bloqueDeInversiones).queryByRole('group', { name: 'Todo el grupo' })).not.toBeInTheDocument()
+      expect(bloqueDeInversiones).not.toHaveTextContent(/\bAna\b|\bBeto\b/)
+      // Lo mismo que Inversiones sin filtro: sin persona ni cuenta.
+      expect(inversiones).toHaveBeenCalled()
+      expect(totales).toHaveBeenCalled()
+      for (const [filtro] of [...inversiones.mock.calls, ...totales.mock.calls]) {
+        expect(filtro.persona ?? '').toBe('')
+        expect(filtro.cuenta ?? '').toBe('')
       }
-    }
-
-    it('cada persona y el grupo tienen costo y valor actual en cada moneda (C40)', async () => {
-      const { grupo, ana } = await inversiones()
-      expect(monto(ana, 'Costo en pesos')).toBe('$ 247.702,50')
-      expect(monto(ana, 'Valor en pesos')).toMatch(/^\$ 345\.000,00/)
-      expect(monto(grupo, 'Valor en pesos')).toMatch(/^\$ 345\.000,00/)
     })
 
-    it('un total con instrumentos sin precio se marca como parcial y dice cuántos faltan (C41)', async () => {
-      const { grupo, ana } = await inversiones()
-      expect(monto(ana, 'Valor en dólares')).toBe('US$ 280,00Parcial: 1 instrumento sin precio')
-      expect(monto(grupo, 'Valor en dólares')).toBe('Sin precioParcial: 2 instrumentos sin precio')
+    it('C193. una moneda sin instrumentos en cartera no tiene tarjeta', async () => {
+      const soloPesos = CARTERA.filter((fila) => fila.moneda === 'ARS')
+      abrirApp('/', crearRepositorioFalso({ resumenMes: SIN_MOVIMIENTOS, ...conCartera(soloPesos, [TOTALES[0]!]) }))
+
+      await tarjetaDeInversiones('Pesos')
+      expect(within(await bloque('Inversiones')).queryByRole('group', { name: 'Dólares' })).not.toBeInTheDocument()
     })
 
-    it('el total completo muestra su rendimiento, y el parcial no (C42)', async () => {
-      const { ana } = await inversiones()
-      expect(within(ana).getByText('+$ 97.297,50 (+39,3%)')).toHaveClass('rendimiento-gana')
-      expect(monto(ana, 'Valor en dólares')).not.toMatch(/%/)
+    it('C194. van de mayor a menor valor; con el mismo valor, por ticker, y los que no tienen precio al final', async () => {
+      // A propósito, ni por valor ni por ticker: YPFD antes que GGAL (mismo
+      // valor) y BMA antes que AHORRO (los dos sin precio).
+      const cartera = [
+        activo('ypf', 'ARS', 1000, 9000),
+        activo('bma', 'ARS', 1000, null),
+        activo('aapl', 'ARS', 1000, 500),
+        activo('ahorro', 'ARS', 1000, null),
+        activo('ggal', 'ARS', 1000, 9000),
+        activo('onx', 'USD', 100, null),
+        activo('spy', 'USD', 100, 120),
+      ]
+      const totales = [total('ARS', 5000, 18500, 2), total('USD', 200, 120, 1)]
+      abrirApp('/', crearRepositorioFalso({ resumenMes: SIN_MOVIMIENTOS, ...conCartera(cartera, totales) }))
+
+      expect(tickers(await tarjetaDeInversiones('Pesos'))).toEqual(['GGAL', 'YPFD', 'AAPL', 'AHORRO', 'BMA'])
+      expect(tickers(await tarjetaDeInversiones('Dólares'))).toEqual(['SPY', 'ONX1D'])
+    })
+
+    it('C196. un instrumento sin ningún valor dice "Sin precio", nunca $ 0, y no tiene rendimiento', async () => {
+      const cartera = [activo('ahorro', 'ARS', 3250000, null), activo('ggal', 'ARS', 1000000, 1240000)]
+      abrirApp('/', crearRepositorioFalso({ resumenMes: SIN_MOVIMIENTOS, ...conCartera(cartera, [total('ARS', 4250000, 1240000, 1)]) }))
+
+      const fondo = renglon(await tarjetaDeInversiones('Pesos'), 'AHORRO')
+      expect(fondo).toContain('Sin precio')
+      expect(fondo).not.toContain('$ 0,00')
+      expect(fondo).not.toContain('%')
     })
   })
 
