@@ -12,7 +12,7 @@ import { Rendimiento } from '../componentes/Rendimiento.tsx'
 import { ValorActual } from '../componentes/ValorActual.tsx'
 import { SelectorDeMes, useMesDeLaRuta } from '../componentes/SelectorDeMes.tsx'
 import { useInversiones, useListas, useResumenMes } from '../datos/consultas.ts'
-import type { Fila, FilaDeInversion, FiltroDeInversiones } from '../datos/repositorio.ts'
+import type { Fila, FilaDeInversion, FiltroDeInversiones, TotalDeInversiones } from '../datos/repositorio.ts'
 import { formatearFecha } from '../dominio/formato.ts'
 import { MONEDAS, NOMBRE_DE_MONEDA, type Moneda } from '../dominio/moneda.ts'
 import { compararTextos, porNombre } from '../dominio/nombres.ts'
@@ -150,40 +150,71 @@ function porValor(filas: FilaDeInversion[], tickerDe: (fila: FilaDeInversion) =>
   )
 }
 
-type PropsCartera = { filas: FilaDeInversion[]; instrumentos: Fila<'instrumento'>[] }
+type PropsCartera = { filas: FilaDeInversion[]; totales: TotalDeInversiones[]; instrumentos: Fila<'instrumento'>[] }
 
 /**
- * Lo que hay en cartera, de todos (C193): una tarjeta por moneda, solo las que
- * tienen algo, y cada instrumento una sola vez con lo de todas las cuentas.
+ * Lo que hay en cartera, de todos (C193): una tarjeta por moneda, pesos
+ * primero, y solo las monedas que tienen algo.
  */
-function Cartera({ filas, instrumentos }: PropsCartera) {
-  const instrumentoDe = (fila: FilaDeInversion) => instrumentos.find((i) => i.id === fila.instrumento_id)
-  const tickerDe = (fila: FilaDeInversion) => instrumentoDe(fila)?.ticker ?? ''
+function Cartera({ filas, totales, instrumentos }: PropsCartera) {
   const monedas = MONEDAS.filter((moneda) => filas.some((fila) => fila.moneda === moneda))
   return (
     <div className="tarjetas-resumen">
       {monedas.map((moneda) => (
-        <Tarjeta key={moneda} titulo={NOMBRE_DE_MONEDA[moneda]}>
-          <ul className="cartera">
-            {porValor(
-              filas.filter((fila) => fila.moneda === moneda),
-              tickerDe,
-            ).map((fila) => (
-              <li key={fila.instrumento_id} className="cartera-activo">
-                <span className="cartera-instrumento">
-                  <span className="cartera-ticker">{tickerDe(fila)}</span>
-                  <span className="tabla-detalle">{instrumentoDe(fila)?.nombre}</span>
-                </span>
-                <span className="cartera-cifras">
-                  <ValorActual valor={fila.valor} moneda={fila.moneda} fecha={null} />
-                  <Rendimiento monto={fila.rendimiento} fraccion={fila.rendimiento_pct} moneda={fila.moneda} />
-                </span>
-              </li>
-            ))}
-          </ul>
-        </Tarjeta>
+        <TarjetaDeMoneda
+          key={moneda}
+          moneda={moneda}
+          filas={filas.filter((fila) => fila.moneda === moneda)}
+          total={totales.find((fila) => fila.moneda === moneda)}
+          instrumentos={instrumentos}
+        />
       ))}
     </div>
+  )
+}
+
+type PropsTarjetaDeMoneda = {
+  moneda: Moneda
+  filas: FilaDeInversion[]
+  total: TotalDeInversiones | undefined
+  instrumentos: Fila<'instrumento'>[]
+}
+
+/**
+ * Cada instrumento una sola vez, con lo de todas las cuentas, y abajo el total
+ * de la moneda, que suma la base: acá no se suma nada (C195, regla 2).
+ */
+function TarjetaDeMoneda({ moneda, filas, total, instrumentos }: PropsTarjetaDeMoneda) {
+  const instrumentoDe = (fila: FilaDeInversion) => instrumentos.find((i) => i.id === fila.instrumento_id)
+  const tickerDe = (fila: FilaDeInversion) => instrumentoDe(fila)?.ticker ?? ''
+  return (
+    <Tarjeta titulo={NOMBRE_DE_MONEDA[moneda]}>
+      <ul className="cartera">
+        {porValor(filas, tickerDe).map((fila) => (
+          <li key={fila.instrumento_id} className="cartera-activo">
+            <span className="cartera-instrumento">
+              <span className="cartera-ticker">{tickerDe(fila)}</span>
+              <span className="tabla-detalle">{instrumentoDe(fila)?.nombre}</span>
+            </span>
+            <span className="cartera-cifras">
+              <ValorActual valor={fila.valor} moneda={moneda} fecha={null} />
+              <Rendimiento monto={fila.rendimiento} fraccion={fila.rendimiento_pct} moneda={moneda} />
+            </span>
+          </li>
+        ))}
+      </ul>
+      {total && (
+        <dl>
+          {/* Con algo sin precio, el valor es parcial y no hay rendimiento (C41, C42). */}
+          <Dato etiqueta="Total" destacado>
+            <div className="celda-valor">
+              <ValorActual valor={total.valor} moneda={moneda} fecha={null} sinPrecio={total.instrumentos_sin_precio} />
+              <Rendimiento monto={total.rendimiento} fraccion={total.rendimiento_pct} moneda={moneda} />
+            </div>
+          </Dato>
+        </dl>
+      )}
+    </Tarjeta>
   )
 }
 
@@ -201,7 +232,9 @@ function BloqueDeInversiones() {
       <p className="seccion-nota">Lo que hay en cartera, de todos, con el último precio conocido de cada instrumento.</p>
       <Carga cargado={listas}>
         {({ instrumentos }) => (
-          <Carga cargado={inversiones}>{({ filas }) => <Cartera filas={filas} instrumentos={instrumentos} />}</Carga>
+          <Carga cargado={inversiones}>
+            {({ filas, totales }) => <Cartera filas={filas} totales={totales} instrumentos={instrumentos} />}
+          </Carga>
         )}
       </Carga>
     </section>

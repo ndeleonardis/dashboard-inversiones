@@ -249,6 +249,32 @@ describe('resumen', () => {
       expect(tickers(await tarjetaDeInversiones('Dólares'))).toEqual(['SPY', 'ONX1D'])
     })
 
+    it('C195. cada tarjeta cierra con el total de su moneda: el valor actual y el rendimiento', async () => {
+      abrirApp('/', crearRepositorioFalso({ resumenMes: SIN_MOVIMIENTOS, ...INVERSIONES }))
+
+      expect(monto(await tarjetaDeInversiones('Pesos'), 'Total')).toBe('$ 5.570.818,35+$ 488.518,35 (+9,6%)')
+      expect(monto(await tarjetaDeInversiones('Dólares'), 'Total')).toBe('US$ 13.425,00+US$ 425,00 (+3,3%)')
+    })
+
+    it('C195. con un instrumento sin precio, el total es parcial, dice cuántos faltan y no muestra rendimiento (C41, C42)', async () => {
+      const cartera = [activo('ahorro', 'ARS', 3250000, null), activo('ggal', 'ARS', 1000000, 1240000)]
+      abrirApp('/', crearRepositorioFalso({ resumenMes: SIN_MOVIMIENTOS, ...conCartera(cartera, [total('ARS', 4250000, 1240000, 1)]) }))
+
+      expect(monto(await tarjetaDeInversiones('Pesos'), 'Total')).toBe('$ 1.240.000,00Parcial: 1 instrumento sin precio')
+    })
+
+    it('regla 2. la tarjeta de pesos no tiene dólares, y en la de dólares todo monto lleva US$', async () => {
+      abrirApp('/', crearRepositorioFalso({ resumenMes: SIN_MOVIMIENTOS, ...INVERSIONES }))
+
+      const pesos = (await tarjetaDeInversiones('Pesos')).textContent ?? ''
+      expect(pesos).not.toContain('US$')
+      const dolares = (await tarjetaDeInversiones('Dólares')).textContent?.replace(/\s/g, ' ') ?? ''
+      const montos = dolares.match(/(US)?\$ [\d.]+,\d{2}/g) ?? []
+      // Dos instrumentos y el total, cada uno con valor y rendimiento.
+      expect(montos).toHaveLength(6)
+      expect(montos.every((m) => m.startsWith('US$'))).toBe(true)
+    })
+
     it('C196. un instrumento sin ningún valor dice "Sin precio", nunca $ 0, y no tiene rendimiento', async () => {
       const cartera = [activo('ahorro', 'ARS', 3250000, null), activo('ggal', 'ARS', 1000000, 1240000)]
       abrirApp('/', crearRepositorioFalso({ resumenMes: SIN_MOVIMIENTOS, ...conCartera(cartera, [total('ARS', 4250000, 1240000, 1)]) }))
